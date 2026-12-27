@@ -11,7 +11,7 @@ public partial class MainWindow
     void Localize()
     {
         VersionTag.Text=VersionText;
-        string[] labels=["File","Task","Project","Format","Help","View"];
+        string[] labels=["File","Task","Project","Format","Data","Help","View"];
         for(int i=0;i<labels.Length;i++)((TabItem)Tools.Items[i]).Header=L.Tr(labels[i]);
         ChartTitle.Text=L.Tr("Gantt Chart");
         Tip.Text=L.T("Double-click a cell to edit   •   F2 details   •   Ctrl+S save","Двоен клик за промяна   •   F2 детайли   •   Ctrl+S запис");
@@ -25,11 +25,11 @@ public partial class MainWindow
     void LanguageSwitch(bool bg)
     {
         L.Set(bg);int i=Index;
-        foreach(var panel in new[]{Files,Tasks,Views,Formats,Projects,HelpBar})panel.Children.Clear();
+        foreach(var panel in new[]{Files,Tasks,Views,Formats,Projects,DataPanel,HelpBar})panel.Children.Clear();
         buttons.Clear();BuildRibbon();columnKey="";Refresh(i);
     }
     void Configure(Prefs settings){int i=Index;Plan.Set(Plan.Jobs,false,settings);Refresh(i);}
-    void ResetFormat()=>Configure(new Prefs{Week=Plan.Settings.Week,Holidays=Plan.Settings.Holidays});
+    void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles,Week=Plan.Settings.Week,Holidays=Plan.Settings.Holidays});
     void Baseline(bool clear)
     {
         if(Plan.Jobs.Any(j=>j.BaseStart!=null)&&MessageBox.Show(this,L.T("Replace or remove the current baseline?","Да се замени или изтрие базовият план?"),L.Tr("Baseline"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
@@ -59,6 +59,7 @@ public partial class MainWindow
     }
     void FindTask()
     {
+        ClearView();
         var f=new Form(this,"Find");var term=f.Text("Name","");f.Loaded+=(_,_)=>term.Focus();
         f.ShowForm(()=>{
             var row=Plan.Rows.Skip(Index+1).Concat(Plan.Rows.Take(Index+1)).FirstOrDefault(r=>r.Job.Name.Contains(term.Text,StringComparison.CurrentCultureIgnoreCase));
@@ -70,14 +71,15 @@ public partial class MainWindow
     string columnKey="";
     void SetupColumns()
     {
-        if(columnKey==Plan.Settings.Columns)return;
-        columnKey=Plan.Settings.Columns;
+        var key=Plan.Settings.Columns+string.Join("|",Plan.Settings.Titles);
+        if(columnKey==key)return;
+        columnKey=key;
         Table.FrozenColumnCount=0;
         while(Table.Columns.Count>1)Table.Columns.RemoveAt(0);
         Table.Columns.Insert(0,new DataGridTextColumn{Header="#",Width=42,Binding=new Binding("Id")});
-        foreach(var field in Fields.Parse(columnKey))
+        foreach(var field in Fields.Parse(Plan.Settings.Columns))
         {
-            var c=new DataGridTextColumn{Header=field.Key=="Progress"?"%":L.Tr(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
+            var c=new DataGridTextColumn{Header=Header(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
             Table.Columns.Insert(Table.Columns.Count-1,c);
         }
         Pin();
@@ -96,11 +98,12 @@ public partial class MainWindow
     internal void Commit(int i,string field,string text)
     {
         var j=Plan.Jobs[i];var r=Plan.Rows[i];
-        if(r.Summary&&field!="Name"&&field!="Notes")return;
+        if(r.Summary&&field!="Name"&&field!="Notes"&&!Rules.Extra.Contains(field))return;
         var cal=new WorkWeek(Plan.Settings);
         DateTime Date()=>DateTime.Parse(text,CultureInfo.GetCultureInfo("en-GB")).Date;
         int Duration(){var finish=Date();if(finish<r.Start||!cal.Working(finish))throw new FormatException(L.T("Choose a working day on or after start.","Изберете работен ден на или след началото."));return cal.Count(r.Start,finish);}
         j=field switch{
+            "Text 1"=>j with{Text1=text},"Text 2"=>j with{Text2=text},"Text 3"=>j with{Text3=text},"Number"=>j with{Number=Rules.Numeric(text)},
             "Name"=>j with{Name=text.Trim()},"Days"=>j with{Days=int.Parse(text)},"Progress"=>j with{Progress=int.Parse(text.TrimEnd('%'))},
             "Start"=>j with{Earliest=Date()},"Finish"=>j with{Days=Duration()},"Links"=>j.Link(text),"Notes"=>j with{Notes=text},_=>j};
         Plan.Change(i,j);Refresh(i);
@@ -111,7 +114,7 @@ public partial class MainWindow
         if(cell?.DataContext is not Row row)return;
         int i=row.Id-1;string key=cell.Column.SortMemberPath;
         if(row.Summary&&cell.Column==Table.Columns[0]){Fold();return;}
-        if(key is not ("Name" or "Days" or "Start" or "Finish" or "Progress" or "Links" or "Notes")||row.Summary&&key!="Name"&&key!="Notes")
+        if(!Rules.Extra.Contains(key)&&(key is not ("Name" or "Days" or "Start" or "Finish" or "Progress" or "Links" or "Notes")||row.Summary&&key!="Name"&&key!="Notes"))
         {Run(()=>EditJob(-1));return;}
         var box=new TextBox{Text=key=="Start"?row.Start.ToString("dd.MM.yyyy"):key=="Finish"?row.Finish.ToString("dd.MM.yyyy"):row.Text(key),
             Width=Math.Max(cell.ActualWidth,100),Height=cell.ActualHeight,Padding=new Thickness(4),VerticalContentAlignment=VerticalAlignment.Center};

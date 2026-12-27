@@ -12,6 +12,51 @@ public static class L
     public static void Set(bool bg){Directory.CreateDirectory(Home);File.WriteAllText(LanguageFile,bg?"bg":"en");Bg=bg;}
     static readonly Dictionary<string,string> Texts=new()
     {
+        ["Data"]="Данни",
+["Copy"]="Копирай",
+["Paste"]="Постави",
+["Bulk edit"]="Групова промяна",
+["Filter & sort"]="Филтър и ред",
+["Clear view"]="Изчисти",
+["Custom fields"]="Мои полета",
+["Save view"]="Запиши изглед",
+["Load view"]="Зареди изглед",
+["Print"]="Печат",
+["Export PDF"]="Експорт PDF",
+["Output"]="Изход",
+["Constraint"]="Ограничение",
+["Constraint date"]="Дата на ограничението",
+["Flexible"]="Без допълнително условие",
+["As late as possible"]="Възможно най-късно",
+["Must start on"]="Начало точно на",
+["Must finish on"]="Край точно на",
+["Start no earlier than"]="Начало не по-рано от",
+["Start no later than"]="Начало не по-късно от",
+["Finish no earlier than"]="Край не по-рано от",
+["Finish no later than"]="Край не по-късно от",
+["Text 1"]="Текст 1",
+["Text 2"]="Текст 2",
+["Text 3"]="Текст 3",
+["Number"]="Число",
+["Status"]="Състояние",
+["All"]="Всички",
+["Incomplete"]="Незавършени",
+["In progress"]="В изпълнение",
+["Descending"]="Низходящо",
+["Sort by"]="Сортиране по",
+["Contains"]="Съдържа",
+["Field"]="Поле",
+["Daily"]="Дневен",
+["Weekly"]="Седмичен",
+["Monthly"]="Месечен",
+["Auto"]="Автоматичен",
+["First day"]="Първи ден",
+["Pixels per day"]="Пиксели на ден",
+["Templates"]="Шаблони",
+["Copy and paste"]="Копиране и поставяне",
+["Link chain"]="Свържи поред",
+["Overdue"]="Просрочени",
+["Rows"]="Редове",
         ["File"]="Файл",
         ["Task"]="Задача",
         ["View"]="Изглед",
@@ -124,7 +169,7 @@ public static class L
 }
 public static class Fields
 {
-    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes"];
+    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date",..Rules.Extra];
     public static List<(string Key,int Width)> Parse(string text)
     {
         var list=new List<(string Key,int Width)>();
@@ -157,7 +202,7 @@ public class Form:Window
     }
     public TextBox Text(string label,string value)=>Field(label,new TextBox{Text=value});
     public CheckBox Check(string label,bool value)=>Field(label,new CheckBox{IsChecked=value});
-    public ComboBox Pick(string label,string value,string[] options)=>Field(label,new ComboBox{ItemsSource=options.Select(x=>new{Key=x,Name=L.Tr(x)}),DisplayMemberPath="Name",SelectedValuePath="Key",SelectedValue=value});
+    public ComboBox Pick(string label,string value,string[] options)=>Field(label,new ComboBox{ItemsSource=options.Select(x=>new{Key=x,Name=Owner is MainWindow m&&Rules.Extra.Contains(x)?m.Header(x):L.Tr(x)}),DisplayMemberPath="Name",SelectedValuePath="Key",SelectedValue=value});
     public void Buttons(params (string Name,Action Action)[] items)
     {
         var line=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
@@ -211,7 +256,7 @@ public partial class MainWindow
     {
         var f=new Form(this,"Columns");var list=Fields.Parse(Plan.Settings.Columns);
         var keys=list.Select(x=>x.Key).Concat(Fields.All.Except(list.Select(x=>x.Key))).ToList();
-        var rows=keys.Select(k=>(Key:k,Use:new CheckBox{IsChecked=list.Any(x=>x.Key==k),IsEnabled=k!="Name",Content=L.Tr(k),Width=158},
+        var rows=keys.Select(k=>(Key:k,Use:new CheckBox{IsChecked=list.Any(x=>x.Key==k),IsEnabled=k!="Name",Content=Header(k),Width=158},
             Width:new TextBox{Text=(list.Any(x=>x.Key==k)?list.First(x=>x.Key==k).Width:92).ToString(),Width=55})).ToList();
         var panel=new StackPanel();
         void Draw()

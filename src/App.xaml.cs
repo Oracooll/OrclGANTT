@@ -59,6 +59,37 @@ public partial class App:Application
         Check(Store.Load(db).Settings.Columns==prefs.Columns&&Store.Load(db).Jobs[1].BaseFinish!=null,"Settings and baseline persistence");
         p.Set(net,true);p.Move(0,1);Check(p.Rows[0].Links=="2SS+1","Reorder links");p.Insert(0,J("New",1));Check(p.Rows[1].Links=="3SS+1","Insert links");
         p.Set([J("Group",1),J("Child",3)],true);p.Indent(1,1);Check(p.Rows[0].Summary&&p.Rows[0].Job.Days==3,"Indent");p.Indent(1,-1);Check(!p.Rows[0].Summary,"Outdent");
+        var task=J("Fixed",3);
+        foreach(var rule in Rules.Types)
+        {
+            var dated=task with{Rule=rule,Limit=friday.AddDays(7)};
+            var result=Calendar.Calculate([dated,J("Other",10)])[0];
+            bool ok=rule switch{
+                "Must start on" or "Start no earlier than"=>result.Start==dated.Limit,
+                "Must finish on" or "Finish no earlier than"=>result.Finish==dated.Limit,
+                "As late as possible"=>result.Finish==Calendar.Shift(friday,9),
+                _=>result.Start==friday};
+            Check(ok,"Constraint "+rule);
+        }
+        try{Calendar.Calculate([task,J("Conflict",1,"1") with{Rule="Finish no later than",Limit=friday}]);throw new Exception("Missed date conflict");}
+        catch(InvalidDataException){Log("PASS Infeasible date rejected");}
+        var clipboard=ExcelRows.Parse("Task\tDays\nФаза\t2\t2026-12-25\t20%\t\t\"Two\nlines\"\tCode\tA\tB\t23,7\nReview\t1\t\t0\t1FS+2",friday,0,true);
+        Check(clipboard[0].Number==23.7m&&clipboard[0].Text1=="Code"&&clipboard[0].Notes.Contains("lines"),"Excel multiline and decimal");
+        var copied=ExcelRows.Parse(ExcelRows.Copy(Calendar.Calculate(clipboard)),friday,4);
+        Check(copied[1].After.Single()==5&&copied[1].Edges[0].Lag==2,"Clipboard predecessor remap");
+        var preview=new Query("Milestone",Sort:"Days",Desc:true).Show(Calendar.Calculate(demo));
+        Check(preview.Select(x=>x.Id).SequenceEqual(new[]{1,5,9}),"Filter keeps ancestors");
+        Check(new Query(Sort:"Days",Desc:true).Show(Calendar.Calculate(demo))[1].Id==3,"Sibling sort");
+        var meta=new Prefs{Titles=["Zone","Code","Stage","Qty"],Columns="Name:152,Number:60",ScaleMode="Monthly",Zoom=4};
+        Store.Write(db,clipboard,meta);
+        Check(Store.Load(db).Settings.Titles[0]=="Zone"&&Store.Load(db).Jobs[0].Number==23.7m,"Custom fields and scale persistence");
+        var restored=OrclGANTT.MainWindow.LoadView(OrclGANTT.MainWindow.SaveView(meta),prefs);
+        Check(restored.Holidays.SequenceEqual(prefs.Holidays)&&restored.ScaleMode=="Monthly"&&restored.Columns==meta.Columns,"View template preserves calendar");
+        var early=task with{Rule="Start no earlier than",Limit=friday.AddDays(-3)};
+        Check(Calendar.Calculate([early])[0].Start==friday,"Inactive date lower bound");
+        Check(ExcelRows.Copy(Calendar.Calculate([J("=1+1",1)])).StartsWith("'="),"Clipboard formula guard");
+        var oldFile=Environment.GetEnvironmentVariable("ORCL_OLD_PROJECT");
+        if(!string.IsNullOrWhiteSpace(oldFile))Check(Store.Load(oldFile).Jobs.Length>0,"Open 0.2.0 database");
         var w=new MainWindow{Width=1180,Height=670,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
         w.Show();
         void Capture(string name)
@@ -75,14 +106,28 @@ public partial class App:Application
         Check(viewer.HorizontalOffset>0,"Timeline horizontal navigation");
         w.Reset(demo,null,true);w.Commit(1,"Days","4");w.Drag(w.Plan.Rows[1],1,true);Check(w.Plan.Jobs[1].Days>=5,"Cell edit and resize");
         w.LinkRows(2,3);Check(w.Plan.Jobs[3].After.Contains(3),"Link gesture handler");
+        w.Reset(demo,null,true);
+        w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+        w.ApplySelection(j=>j with{Progress=42});
+        Check(w.Plan.Jobs.Count(j=>j.Progress==42)==2,"Multi-row progress");
+        w.Plan.Back(false);w.Refresh(1);Check(w.Plan.Jobs.Count(j=>j.Progress==42)==0,"Atomic undo");
+        w.Table.SelectedItems.Add(w.Plan.Rows[3]);w.DeleteSelection();
+        Check(w.Plan.Rows.Length==7&&w.Plan.Rows[2].Links=="2","Multi-row delete and link repair");
         w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});w.Width=1320;w.Height=790;Capture("overview");
+        w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+        w.Pages().WritePdf("schedule-test.pdf");
+        Check(File.ReadAllBytes("schedule-test.pdf").Length>5000,"PDF export");
+        w.Tools.SelectedIndex=4;Capture("data-tab");
         L.Bg=true;var bg=new MainWindow{Width=960,Height=680,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
         bg.Show();bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Left="ID",Above="Name",Right="None",Critical=true});
         bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
+        bg.Reset(Enumerable.Range(1,34).Select(i=>new Job("Дейност "+i,friday.AddDays(i*3),3,50,[])).ToArray(),null,true,new Prefs{ScaleMode="Monthly",Zoom=5});
+        var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
+        bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Table.SelectedIndex=1;
-        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar"})
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale"})
         {
             bool opened=false,applied=false;
             var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);
@@ -121,5 +166,3 @@ public partial class App:Application
         if(sample!=null){var m=Exchange.Import(sample);Check(m.Length>0,"MPP "+m.Length+" tasks");}
     }
 }
-
-

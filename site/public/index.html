@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrclGANTT • Project scheduling for Windows</title>
+<meta name="description" content="Build a project schedule on Windows. Link tasks, track the critical path and compare a baseline. Import Microsoft Project files, paste Excel rows and export PDFs.">
+<meta name="theme-color" content="#10283f"><link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:#142e44;background:#f6f8fa}a{color:inherit;text-underline-offset:4px}nav,section,footer{max-width:1180px;padding-inline:32px;margin:auto}nav,footer,.actions,.brand{display:flex;align-items:center;gap:24px}.brand{gap:10px;font-size:21px;font-weight:700;letter-spacing:-.7px;margin-right:auto;text-decoration:none}nav{height:82px;font-size:14px}nav a{text-decoration:none}nav a:hover,footer a:hover{color:#1dcbb3}button{background:none;border:1px solid #728497;border-radius:6px;color:inherit;padding:5px 12px;font:inherit;cursor:pointer}header{background:#10283f;color:white;overflow:hidden}header section{padding-block:62px 92px;display:grid;grid-template-columns:40% 60%;align-items:center;gap:32px}h1,h2,h3,p{margin:0}h1{font-size:clamp(38px,4.4vw,60px);letter-spacing:-.046em;line-height:1.07;font-weight:680;margin:19px 0 24px}em{color:#69e3cb;font-style:normal}.lede{color:#c3d4e4;font-size:18px;max-width:400px}small,.tag{font-size:12px;letter-spacing:1.5px;font-weight:650;color:#168373;text-transform:uppercase}.tag{color:#79e3ce}figure{margin:0;background:#10283f;position:relative;border-radius:9px;overflow:hidden;border:1px solid #4f708a;box-shadow:0 24px 55px #04142270}figure img{display:block;width:100%;height:auto;cursor:zoom-in}.actions{margin:30px 0 12px;gap:15px;flex-wrap:wrap;font-size:14px}.download{padding:14px 20px;display:inline-block;border-radius:7px;background:#67e7cb;color:#072e37;text-decoration:none;font-weight:700;font-size:16px}.download:hover{background:#9dfbe7}.requirements{font-size:13px;color:#b9c9dc}main section{padding-block:62px}h2{font-size:34px;line-height:1.2;letter-spacing:-1px;margin-block:8px 26px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:38px}article{padding-top:18px;border-top:2px solid #198579}h3{font-size:20px;line-height:1.35;margin-bottom:9px}article p,li,.note{color:#425d71}#install{background:#e5efef}ol{padding-left:22px;max-width:850px}li{margin-bottom:11px;padding-left:9px}li::marker{font-weight:bold;color:#14776c}.note{font-size:14px;margin-top:24px;max-width:850px}footer{padding-block:28px;font-size:14px;justify-content:space-between}dialog{border:0;padding:0;max-width:96vw;max-height:95vh;background:#10283f}dialog img{max-width:96vw;max-height:90vh;display:block}dialog::backdrop{background:#07192fe6}dialog button{position:absolute;right:5px;top:3px;color:white;background:#10283f}html[lang=bg] h1{font-size:clamp(34px,3.8vw,52px)}
+@media(max-width:980px){header section{grid-template-columns:1fr;padding-block:30px 54px}.lede{max-width:620px}.features{grid-template-columns:1fr;gap:25px}main section{padding-block:40px}}
+@media(max-width:600px){nav,section,footer{padding-inline:19px}nav{gap:12px;height:68px}.brand{font-size:18px}nav a.projects{display:none}.actions{gap:12px}h2{font-size:28px}footer{flex-wrap:wrap;gap:12px}.lede{font-size:16px}}
+</style></head>
+<body><header><nav><a class="brand" href="/"><img src="icon.svg" width="36" height="36" alt="">OrclGANTT</a><a href="https://www.oracooll.com/" class="projects" data-bg="Проекти">Projects</a><a href="https://github.com/Oracooll/OrclGANTT">GitHub ↗</a><button id="lang">БГ</button></nav>
+<section><div><div class="tag">Windows x64 &nbsp; / &nbsp; v0.3.0</div>
+<h1><span data-bg="Планирайте">Plan the work.</span><br><em data-bg="с диаграма на Гант.">See the timing.</em></h1>
+<p class="lede" data-bg="Свържете задачите, следете критичния път и сравнявайте сроковете с базовия план. Всеки проект се пази в един файл на вашия компютър.">Link tasks, follow the critical path and compare dates with your baseline. Each project stays in one local file.</p>
+<div class="actions"><a class="download" href="https://github.com/Oracooll/OrclGANTT/releases/download/v0.3.0/OrclGANTT-0.3.0-win-x64.zip" data-bg="↓ Изтегли за Windows">↓ Download for Windows</a><a href="#install" data-bg="Инсталиране">Setup guide</a></div>
+<div class="requirements" data-bg="ZIP архив · .NET 10 Desktop · Български и английски">ZIP archive · .NET 10 Desktop · English and Bulgarian</div></div>
+<figure><a id="zoom" href="schedule.png"><img alt="OrclGANTT project schedule" src="schedule.png" width="1320" height="790"></a></figure></section></header>
+<main><section><small data-bg="Ново във версия 0.3.0">New in 0.3.0</small><h2 data-bg="От таблицата до готов график">From spreadsheet to schedule</h2>
+<div class="features">
+<article><h3 data-bg="Пренесете задачите от Excel">Bring in rows from Excel</h3><p data-bg="Поставете наведнъж няколко реда. Изберете задачи с Ctrl или Shift и променете сроковете или напредъка им с една операция.">Paste several rows at once. Select tasks with Ctrl or Shift to change durations or progress in a single edit.</p></article>
+<article><h3 data-bg="Проверете крайните срокове">Check date constraints</h3><p data-bg="Задайте точна, най-ранна или най-късна дата за начало или край. Графикът отчита зависимостите и работния календар.">Set exact, earliest or latest start and finish dates. The scheduler checks them against dependencies and working days.</p></article>
+<article><h3 data-bg="Споделете избран изглед">Share a focused view</h3><p data-bg="Филтрирайте по статус, подредете задачите и настройте времевата скала. Запазете изгледа като шаблон или експортирайте диаграмата в PDF.">Filter by status, sort tasks and adjust the timescale. Save the view as a template or export the chart to PDF.</p></article>
+</div></section>
+<div id="install"><section><small data-bg="Първи стъпки">Getting started</small><h2 data-bg="Инсталиране на Windows">Set up on Windows</h2>
+<ol><li><a href="https://dotnet.microsoft.com/en-us/download/dotnet/10" data-bg="Инсталирайте .NET 10 Desktop Runtime за Windows x64, ако липсва.">Install .NET 10 Desktop Runtime for Windows x64 if needed.</a></li>
+<li data-bg="Разархивирайте целия ZIP в отделна папка. Стартирайте OrclGANTT.exe и изберете Help → Български.">Extract the full ZIP into its own folder. Open OrclGANTT.exe and choose Try sample.</li>
+<li data-bg="Отворете график от Файл → Отвори. Пазете копия на старите .ogantt файлове. Версия 0.2.0 не отваря записаното с 0.3.0.">Use File → Open to load a schedule. Back up older .ogantt files. Version 0.2.0 cannot read files saved by 0.3.0.</li></ol>
+<p class="note" data-bg="MPP файловете се импортират без инсталиран Microsoft Project. Проверете датите, календарите и ограниченията след импорт. Записвайте в .ogantt. Експортът към Microsoft Project е чрез XML. Пакетът няма цифров подпис.">MPP import works without Microsoft Project. Check dates, calendars and constraints after import. Save your project as .ogantt and export Microsoft Project XML for exchange. The package is unsigned.</p>
+</section></div></main>
+<footer><a href="https://www.oracooll.com/">Oracooll</a><a href="https://github.com/Oracooll/OrclGANTT/releases" data-bg="Всички версии">All releases</a><a href="https://github.com/Oracooll/OrclGANTT/issues" data-bg="Съобщете за проблем">Report an issue</a></footer>
+<dialog id="full"><button aria-label="Close">✕</button><img alt="OrclGANTT" src="schedule.png"></dialog>
+<script>
+const lang=document.querySelector('#lang'), full=document.querySelector('#full'), zoom=document.querySelector('#zoom');
+function setLanguage(bg){
+document.documentElement.lang=bg?'bg':'en';
+document.querySelectorAll('[data-bg]').forEach(x=>{x.dataset.en??=x.textContent;x.textContent=bg?x.dataset.bg:x.dataset.en});
+lang.textContent=bg?'EN':'БГ';
+zoom.href=bg?'grafik.png':'schedule.png';
+zoom.firstElementChild.src=full.querySelector('img').src=zoom.href;
+}
+lang.onclick=()=>setLanguage(document.documentElement.lang!=='bg');
+zoom.onclick=e=>{e.preventDefault();full.showModal()};full.onclick=()=>full.close();
+setLanguage(location.search==='?bg'||(location.search!=='?en'&&navigator.language.startsWith('bg')));
+</script></body></html>

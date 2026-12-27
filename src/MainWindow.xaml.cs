@@ -55,6 +55,12 @@ public partial class MainWindow:Window
         Group(Views,"Outline",("Expand all",0xE70D,()=>FoldAll(false)),("Collapse all",0xE70E,()=>FoldAll(true)),("Find",0xE721,FindTask));
         Group(HelpBar,"Language",("Български",0xE774,()=>LanguageSwitch(true)),("English",0xE774,()=>LanguageSwitch(false)));
         Group(HelpBar,"Updates",("Check for updates",0xE895,UpdateCheck),("Previous versions",0xE7A7,Previous),("About",0xE946,About));
+        Group(DataPanel,"Copy and paste",("Copy",0xE8C8,CopyRows),("Paste",0xE77F,PasteRows));
+        Group(DataPanel,"Selection",("Bulk edit",0xE70F,Bulk),("Link chain",0xE71B,Chain));
+        Group(DataPanel,"Rows",("Filter & sort",0xE71C,FilterDialog),("Clear view",0xE894,ClearView));
+        Group(DataPanel,"Grid",("Custom fields",0xE8A1,FieldsDialog));
+        Group(Formats,"Templates",("Save view",0xE74E,()=>ViewTemplate(true)),("Load view",0xE8DA,()=>ViewTemplate(false)),("Timescale",0xE787,ScaleDialog));
+        Group(Files,"Output",("Print",0xE749,()=>Output(false)),("Export PDF",0xE8A5,()=>Output(true)));
         Localize();
     }
     void Group(Panel host,string title,params (string Name,int Glyph,Action Action)[] items)
@@ -88,6 +94,12 @@ public partial class MainWindow:Window
             buttons["Indent"].IsEnabled=Index>0&&Plan.Jobs[Index-1].Level>=Plan.Jobs[Index].Level;
             buttons["Outdent"].IsEnabled=Plan.Jobs[Index].Level>0;
         }
+        buttons["Copy"].IsEnabled=buttons["Bulk edit"].IsEnabled=buttons["Complete"].IsEnabled=Selection().Any(r=>!r.Summary);
+        buttons["Link chain"].IsEnabled=Selection().Count(r=>!r.Summary)>1;
+        buttons["Print"].IsEnabled=buttons["Export PDF"].IsEnabled=Table.Items.Count>0;
+        if(query.Sort!="ID"||query.Desc||query.Status!="All"||query.Term!="")
+            foreach(string k in new[]{"Move up","Move down","Indent","Outdent"})buttons[k].IsEnabled=false;
+        if(Table.SelectedItems.Count>1)foreach(string key in new[]{"Edit","Move up","Move down","Link","Unlink","Fold","Indent","Outdent","Insert above"})buttons[key].IsEnabled=false;
         foreach(var b in buttons.Values)b.Opacity=b.IsEnabled?1:.45;
         foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
             buttons[key].Background=on?Brushes.AliceBlue:Brushes.Transparent;
@@ -97,7 +109,7 @@ public partial class MainWindow:Window
         if(e.OriginalSource is TextBox)return;
         if(e.Key==Key.Enter && !Table.IsKeyboardFocusWithin)return;
         string? command=Keyboard.Modifiers switch{
-            ModifierKeys.Control=>e.Key switch {Key.N=>"New",Key.O=>"Open",Key.S=>"Save",Key.Z=>"Undo",Key.Y=>"Redo",Key.F=>"Find",_=>null},
+            ModifierKeys.Control=>e.Key switch {Key.C=>"Copy",Key.V=>"Paste",Key.P=>"Print",Key.N=>"New",Key.O=>"Open",Key.S=>"Save",Key.Z=>"Undo",Key.Y=>"Redo",Key.F=>"Find",_=>null},
             ModifierKeys.None=>e.Key switch{Key.Insert=>"Add task",Key.Delete=>"Delete",Key.Enter or Key.F2=>"Edit",_=>null},_=>null};
         if(command!=null&&buttons[command].IsEnabled){e.Handled=true;buttons[command].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
     }
@@ -130,7 +142,7 @@ public partial class MainWindow:Window
     }
     internal void Reset(Job[] jobs,string? file,bool clean,Prefs? prefs=null)
     {
-        Plan.Set(jobs,true,prefs);path=file;saved=clean?Plan.Current:null;Tools.SelectedIndex=1;Refresh(0);if(jobs.Length==0)Scroll(0);else Scroll((Plan.Rows.Min(r=>r.Start)-Strip.Origin).Days*Strip.Zoom-(Plan.Settings.Left switch{"None"=>Strip.Zoom==10?70:Strip.Zoom==28?28:40,"ID"=>70,_=>180}));
+        Plan.Set(jobs,true,prefs);query=new();path=file;saved=clean?Plan.Current:null;Tools.SelectedIndex=1;Refresh(0);if(jobs.Length==0)Scroll(0);else Scroll((Plan.Rows.Min(r=>r.Start)-Strip.Origin).Days*Strip.Zoom-(Plan.Settings.Left switch{"None"=>Strip.Zoom==10?70:Strip.Zoom==28?28:40,"ID"=>70,_=>180}));
     }
     bool Save(bool copy)
     {
@@ -169,13 +181,13 @@ public partial class MainWindow:Window
     void Complete()
     {
         int i=Index;if(i<0)return;
-        var jobs=(Job[])Plan.Jobs.Clone();jobs[i]=jobs[i] with{Progress=100};Plan.Set(jobs);Refresh(i);
+        ApplySelection(j=>j with{Progress=100});
     }
     void Delete()
     {
         int i=Index;
-        if(i>=0&&MessageBox.Show(this,L.T("Delete this task, its children and links?","Изтриване на задачата, подзадачите и връзките?")+"\n"+Plan.Jobs[i].Name,L.Tr("Delete"),MessageBoxButton.YesNo)==MessageBoxResult.Yes)
-        {Plan.Delete(i+1);Refresh(i);}
+        if(i>=0&&MessageBox.Show(this,L.T("Delete all selected tasks, their children and links?","Изтриване на избраните задачи, подзадачи и връзки?")+"\n"+Plan.Jobs[i].Name,L.Tr("Delete"),MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+        {DeleteSelection();Refresh(i);}
     }
     void History(bool forward){int i=Index;Plan.Back(forward);Refresh(i);}
     void UpdateCaption()
@@ -188,16 +200,11 @@ public partial class MainWindow:Window
     internal void Refresh(int i)
     {
         var rows=Plan.Rows;var s=Plan.Settings;
-        var visible=new List<Row>();
-        for(int k=0;k<rows.Length;k++)
-        {
-            var r=rows[k];visible.Add(r);
-            if(r.Summary&&r.Job.Fold)k=Calendar.End(Plan.Jobs,k)-1;
-        }
-        var shown=visible.ToArray();
+        var shown=query.Show(rows);
+        ChartTitle.Text=L.Tr("Gantt Chart")+(query!=new Query()?$"  ·  {shown.Length}/{rows.Length}   "+L.Tr("Filter & sort"):"");
 
         var start=rows.Length==0?DateTime.Today:rows.Min(r=>r.Job.BaseStart is DateTime d&&d<r.Start?d:r.Start);
-        Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6)%7-7*Math.Ceiling((s.Left switch{"None"=>18,"ID"=>70,_=>180})/(7d*s.Zoom)));
+        Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6-s.FirstDay)%7-7*Math.Ceiling((s.Left switch{"None"=>18,"ID"=>70,_=>180})/(7d*s.Zoom)));
         Strip.Layout(s,shown);
         int days=rows.Length==0?0:(rows.Max(r=>r.Job.BaseFinish is DateTime d&&d>r.Finish?d:r.Finish)-Strip.Origin).Days;
         double width=Math.Max(2000,(days+40)*Strip.Zoom+250);
@@ -206,7 +213,7 @@ public partial class MainWindow:Window
         SetupColumns();
         Empty.Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
         Table.ItemsSource=shown;Table.Items.Refresh();
-        if(shown.Length>0){Table.SelectedItem=shown.LastOrDefault(r=>r.Id<=i+1)??shown[0];Table.ScrollIntoView(Table.SelectedItem);}
+        if(shown.Length>0){Table.SelectedItem=shown.FirstOrDefault(r=>r.Id==i+1)??shown.LastOrDefault(r=>r.Id<=i+1)??shown[0];Table.ScrollIntoView(Table.SelectedItem);}
         Legend.Inlines.Clear();
         void Mark(string symbol,string label,string colour)
         {
@@ -219,7 +226,7 @@ public partial class MainWindow:Window
         CalendarTag.Text=L.T("WORKDAYS  ","РАБОТНИ ДНИ  ")+string.Join(" ",s.Week.Select((c,n)=>c=='1'?(n+1).ToString():"·"));
         UpdateCaption();Enable();
     }
-    internal void Zoom(int n){Configure(Plan.Settings with{Zoom=n});GoToTask();}
+    internal void Zoom(int n){Configure(Plan.Settings with{Zoom=n,ScaleMode="Auto"});GoToTask();}
     static T? Ancestor<T>(DependencyObject? o) where T:DependencyObject
     {
         while(o!=null){if(o is T t)return t;o=o is Visual?VisualTreeHelper.GetParent(o):LogicalTreeHelper.GetParent(o);}return null;
@@ -233,6 +240,3 @@ public partial class MainWindow:Window
     void Scroll(double x)=>Find<ScrollViewer>(Table)?.ScrollToHorizontalOffset(Math.Max(0,x));
     void GoToTask(){if(Index>=0)Scroll((Plan.Rows[Index].Start-Strip.Origin).Days*Strip.Zoom-50);}
 }
-
-
-

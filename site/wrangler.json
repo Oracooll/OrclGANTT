@@ -1,0 +1,7 @@
+{
+  "name":"orclgantt",
+  "compatibility_date":"2026-12-12",
+  "assets":{"directory":"./public"},
+  "workers_dev":false,
+  "routes":[{"pattern":"gantt.oracooll.com","custom_domain":true}]
+}

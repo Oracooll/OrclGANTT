@@ -9,6 +9,9 @@ namespace OrclGANTT;
 
 public record Prefs
 {
+    public string[] Titles {get;init;}=["Text 1","Text 2","Text 3","Number"];
+    public int FirstDay {get;init;}
+    public string ScaleMode {get;init;}="Auto";
     public string Week {get;init;}="1111100";
     public DateTime[] Holidays {get;init;}=[];
     public string Above {get;init;}="None";
@@ -35,11 +38,13 @@ public record Prefs
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
-        if(Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is not (4 or 10 or 28)
+        if(Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily")
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
         foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
+        if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))
+            throw new InvalidDataException(L.T("Invalid view template.","Невалиден шаблон."));
         Fields.Parse(Columns);
     }
 }
@@ -60,6 +65,12 @@ public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] Afte
     public Edge[]? Relations {get;init;}
     public DateTime? BaseStart {get;init;}
     public DateTime? BaseFinish {get;init;}
+    public string Text1 {get;init;}="";
+    public string Text2 {get;init;}="";
+    public string Text3 {get;init;}="";
+    public decimal Number {get;init;}
+    public string Rule {get;init;}="Flexible";
+    public DateTime? Limit {get;init;}
     public string Notes {get;init;}="";
     public string Color {get;init;}="";
     [System.Text.Json.Serialization.JsonIgnore]
@@ -79,6 +90,8 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Progress"=>Percent,"Links"=>Links,"Slack"=>Summary?"":Slack.ToString(),"WBS"=>Wbs,"Notes"=>Job.Notes,
         "Baseline start"=>Job.BaseStart?.ToString("dd.MM.yy")??"","Baseline finish"=>Job.BaseFinish?.ToString("dd.MM.yy")??"",
         "Variance"=>Job.BaseFinish is DateTime d?(Finish-d).Days.ToString("+0;-0;0"):"",
+        "Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
+        "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
         "ID"=>Id.ToString(),_=>""};
     public string this[string field]=>field=="Name"?DisplayName:Text(field);
 }
@@ -105,6 +118,7 @@ public static class Calendar
         if(n>10000)throw new InvalidDataException(L.T("Maximum 10,000 tasks.","Максимум 10 000 задачи."));
         var cal=new WorkWeek(prefs);
         var rows=new Row[n];var degree=new int[n];var next=jobs.Select(_=>new List<(int Target,int Offset)>()).ToArray();
+        var caps=Enumerable.Repeat(int.MaxValue,n).ToArray();
         var starts=new int[n];var latest=new int[n];var ready=new Queue<int>();var order=new Stack<int>();
         var origin=jobs.Min(j=>j.Earliest.Date);var dates=new List<DateTime>();
         void Extend(int day)
@@ -127,6 +141,19 @@ public static class Calendar
             if(Group(jobs,i))continue;
             while(dates.Count==0||dates[^1]<j.Earliest.Date)Extend(dates.Count);
             int k=dates.BinarySearch(j.Earliest.Date);starts[i]=k<0?~k:k;
+            if(j.Rule!="Flexible"&&j.Rule!="As late as possible")
+            {
+                if(j.Limit is not DateTime limit||limit.Year is <1900 or >9800||limit.Date<origin&&!j.Rule.Contains("no earlier")||!Rules.Types.Contains(j.Rule))
+                    throw new InvalidDataException(L.T("Check constraint date on task ","Проверете датата на ограничението за задача ")+(i+1));
+                bool exact=j.Rule.StartsWith("Must"),upper=j.Rule.Contains("no later");
+                if(exact&&!cal.Working(limit))throw new InvalidDataException(L.T("An exact date must be a working day.","Точната дата трябва да е работен ден."));
+                while(dates[^1]<limit.Date)Extend(dates.Count);
+                int ix=dates.BinarySearch(limit.Date);
+                if(ix<0)ix=~ix-(upper?1:0);
+                if(j.Rule.Contains("finish",StringComparison.OrdinalIgnoreCase))ix-=Math.Max(0,j.Days-1);
+                if(!upper)starts[i]=Math.Max(starts[i],ix);
+                if(exact||upper)caps[i]=ix;
+            }
             foreach(var e in j.Edges)
             {
                 int a=e.Id-1;
@@ -150,8 +177,15 @@ public static class Calendar
         if(degree.Any(x=>x!=0))throw new InvalidDataException(L.T("Circular dependency.","Циклична зависимост."));
         foreach(int i in order)
         {
-            var j=jobs[i];latest[i]=end-j.Days;
+            var j=jobs[i];latest[i]=Math.Min(caps[i],end-j.Days);
             foreach(var (target,offset) in next[i])latest[i]=Math.Min(latest[i],latest[target]-offset);
+            if(latest[i]<starts[i])throw new InvalidDataException(L.T("Date constraint conflicts with schedule at task ","Конфликт между графика и ограничението за задача ")+(i+1));
+            if(j.Rule=="As late as possible")starts[i]=latest[i];
+        }
+        foreach(int i in order.Reverse())
+        {
+            var j=jobs[i];
+            foreach(var (target,offset) in next[i])starts[target]=Math.Max(starts[target],starts[i]+offset);
             rows[i]=new(i+1,j,dates[starts[i]],dates[starts[i]+Math.Max(j.Days-1,0)],latest[i]-starts[i]);
         }
         for(int i=n-1;i>=0;i--)if(Group(jobs,i))
@@ -239,7 +273,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),2=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),2 or 3=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -253,7 +287,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=2,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=3,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);
@@ -262,4 +296,3 @@ sealed class Store(string path,bool create) : DbContext
         finally {if(File.Exists(temp))File.Delete(temp);}
     }
 }
-

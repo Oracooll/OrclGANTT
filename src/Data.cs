@@ -1,0 +1,201 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.IO;
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Win32;
+using TextFieldParser=Microsoft.VisualBasic.FileIO.TextFieldParser;
+namespace OrclGANTT;
+public static class Rules
+{
+    internal static readonly string[] Types=["Flexible","Must start on","Must finish on","Start no earlier than","Start no later than","Finish no earlier than","Finish no later than","As late as possible"];
+    internal static readonly string[] Extra=["Text 1","Text 2","Text 3","Number"];
+    public static decimal Numeric(string text)=>string.IsNullOrWhiteSpace(text)?0:decimal.Parse(text.Replace(',','.'),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture);
+}
+public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false)
+{
+    public Row[] Show(Row[] rows)
+    {
+        bool match(Row r)=>r.Text(Field).Contains(Term,StringComparison.CurrentCultureIgnoreCase)&&(Status switch{
+            "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
+            "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
+            "Overdue"=>r.Job.Progress<100&&r.Finish<DateTime.Today,_=>true});
+        object? key(Row r)=>Sort switch{"ID" or "WBS"=>r.Id,"Days"=>r.Job.Days,"Start"=>r.Start,"Finish"=>r.Finish,
+            "Progress"=>r.Job.Progress,"Number"=>r.Job.Number,"Slack"=>r.Slack,"Baseline start"=>r.Job.BaseStart,
+            "Baseline finish"=>r.Job.BaseFinish,"Variance"=>(r.Finish-r.Job.BaseFinish)?.Days,"Constraint date"=>r.Job.Limit,_=>r.Text(Sort)};
+        var parent=new int[32];var children=new Dictionary<int,List<Row>>();
+        foreach(var r in rows)
+        {
+            int id=parent[r.Job.Level];parent[r.Job.Level+1]=r.Id;
+            if(!children.TryGetValue(id,out var group))children[id]=group=[];
+            group.Add(r);
+        }
+        var shown=new List<Row>();
+        void Visit(int id)
+        {
+            if(!children.TryGetValue(id,out var group))return;
+            foreach(var r in Desc?group.OrderByDescending(key):group.OrderBy(key))
+            {
+                int pos=shown.Count;shown.Add(r);
+                if(!r.Job.Fold||Term!=""||Status!="All")Visit(r.Id);
+                if(shown.Count==pos+1&&!match(r))shown.RemoveAt(pos);
+            }
+        }
+        Visit(0);return shown.ToArray();
+    }
+}
+public static class ExcelRows
+{
+    static string Safe(string value)
+    {
+        if(value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@')value="'"+value;
+        return value.IndexOfAny(['\t','\r','\n','"'])<0?value:"\""+value.Replace("\"","\"\"")+"\"";
+    }
+    public static string Copy(Row[] rows)
+    {
+        var ids=rows.Select((r,i)=>(r.Id,N:i+1)).ToDictionary(x=>x.Id,x=>x.N);
+        return string.Join("\r\n",rows.Select(r=>string.Join("\t",Safe(r.Job.Name),r.Job.Days,r.Start.ToString("yyyy-MM-dd"),r.Job.Progress,
+            string.Join(",",r.Job.Edges.Where(e=>ids.ContainsKey(e.Id)).Select(e=>(e with{Id=ids[e.Id]}).ToString())),
+            Safe(r.Job.Notes),Safe(r.Job.Text1),Safe(r.Job.Text2),Safe(r.Job.Text3),r.Job.Number)));
+    }
+    public static Job[] Parse(string text,DateTime start,int offset,bool skipHeader=false)
+    {
+        using var parser=new TextFieldParser(new StringReader(text)){HasFieldsEnclosedInQuotes=true,TrimWhiteSpace=false};
+        parser.SetDelimiters("\t");
+        if(skipHeader&&!parser.EndOfData)parser.ReadFields();
+        var jobs=new List<Job>();
+        while(!parser.EndOfData)
+        {
+            var a=parser.ReadFields()!;
+            string Get(int i)=>i<a.Length?a[i].Trim():"";
+            if(a.Length>10||Get(0)==""||jobs.Count+offset>=10000)throw new FormatException(L.T("Invalid row or too many columns.","Невалиден ред или твърде много колони."));
+            try
+            {
+                var j=new Job(Get(0),Get(2)==""?start:DateTime.Parse(Get(2),CultureInfo.GetCultureInfo("en-GB")).Date,
+                    Get(1)==""?1:int.Parse(Get(1)),Get(3)==""?0:int.Parse(Get(3).TrimEnd('%')),[])
+                    {Notes=Get(5),Text1=Get(6),Text2=Get(7),Text3=Get(8),Number=Rules.Numeric(Get(9))}.Link(Get(4));
+                if(j.After.Any(n=>n<1))throw new FormatException();
+                jobs.Add(j.Link(j.Edges.Select(e=>e with{Id=checked(e.Id+offset)}).ToArray()));
+            }
+            catch(Exception e){throw new FormatException(L.T("Check spreadsheet row ","Проверете ред ")+(jobs.Count+1)+" — "+e.Message);}
+        }
+        if(jobs.Count==0)throw new InvalidDataException(L.T("No tasks to paste.","Няма задачи за поставяне."));
+        return jobs.ToArray();
+    }
+}
+public partial class MainWindow
+{
+    Query query=new();
+    internal string Header(string key)
+    {
+        int n=Array.IndexOf(Rules.Extra,key);
+        return key=="Progress"?"%":L.Tr(n<0?key:Plan.Settings.Titles[n]);
+    }
+    Row[] Selection()=>Table.SelectedItems.Cast<Row>().OrderBy(x=>x.Id).ToArray();
+    internal void ApplySelection(Func<Job,Job> change)
+    {
+        int i=Index;var tasks=(Job[])Plan.Jobs.Clone();
+        foreach(var row in Selection().Where(r=>!r.Summary))tasks[row.Id-1]=change(row.Job);
+        Plan.Set(tasks);Refresh(i);
+    }
+    internal void DeleteSelection()
+    {
+        var deleted=new bool[Plan.Rows.Length];var map=new int[deleted.Length+1];
+        foreach(var r in Selection())for(int k=r.Id-1,end=Calendar.End(Plan.Jobs,k);k<end;k++)deleted[k]=true;
+        int n=0;for(int k=0;k<deleted.Length;k++)if(!deleted[k])map[k+1]=++n;
+        Plan.Set(Plan.Jobs.Where((_,k)=>!deleted[k]).Select(j=>j.Link(j.Edges.Where(e=>map[e.Id]!=0).Select(e=>e with{Id=map[e.Id]}).ToArray())).ToArray());
+    }
+    void Chain()
+    {
+        var rows=Selection().Where(x=>!x.Summary).ToArray();
+        if(rows.Length<2)return;
+        var jobs=(Job[])Plan.Jobs.Clone();
+        for(int k=1;k<rows.Length;k++)
+        {
+            int i=rows[k].Id-1,p=rows[k-1].Id;
+            if(!jobs[i].After.Contains(p))jobs[i]=jobs[i].Link([..jobs[i].Edges,new Edge(p)]);
+        }
+        Plan.Set(jobs);Refresh(rows[0].Id-1);
+    }
+    void Bulk()
+    {
+        var f=new Form(this,"Bulk edit");
+        f.Hint(L.T("Selected tasks, excluding summaries. Blank values stay unchanged. Linking follows task IDs.","Избрани задачи без обобщения. Празните полета не се променят. Свързването следва номерата.")+"  "+Selection().Count(r=>!r.Summary));
+        var days=f.Text("Days","");var progress=f.Text("Progress","");var shift=f.Text(L.T("Shift start (calendar days)","Изместване в кал. дни"),"");
+        var colour=f.Text(L.T("Colour #RRGGBB","Цвят #RRGGBB"),"");
+        var custom=Rules.Extra.Select(k=>f.Text(Header(k),"")).ToArray();
+        f.ShowForm(()=>ApplySelection(j=>j with{Days=days.Text==""?j.Days:int.Parse(days.Text),Progress=progress.Text==""?j.Progress:int.Parse(progress.Text.TrimEnd('%')),
+            Earliest=shift.Text==""?j.Earliest:j.Earliest.AddDays(int.Parse(shift.Text)),Color=colour.Text==""?j.Color:colour.Text,
+            Text1=custom[0].Text==""?j.Text1:custom[0].Text,Text2=custom[1].Text==""?j.Text2:custom[1].Text,Text3=custom[2].Text==""?j.Text3:custom[2].Text,
+            Number=custom[3].Text==""?j.Number:Rules.Numeric(custom[3].Text)}));
+    }
+    void CopyRows()
+    {
+        var selected=Table.SelectedItems.Cast<Row>().ToHashSet();
+        var rows=Table.Items.Cast<Row>().Where(r=>selected.Contains(r)&&!r.Summary).ToArray();
+        if(rows.Length>0){Clipboard.SetText(ExcelRows.Copy(rows));Status.Text=L.T("Copied tasks: ","Копирани задачи: ")+rows.Length;}
+    }
+    void PasteRows()
+    {
+        var raw=Clipboard.GetText();var f=new Form(this,"Paste");
+        f.Hint(L.T("Append new tasks. Copy columns from Excel in order. Only the name is required. Links use row numbers within this block.","Добавяне на нови задачи. Копирайте колоните от Excel в този ред. Изисква се само име. Връзките се отнасят до редовете в поставения блок."));
+        f.Hint(string.Join("  •  ",new[]{"Name","Days","Start","Progress","Links","Notes"}.Concat(Rules.Extra).Select(Header)));
+        var skip=f.Check(L.T("Skip header","Пропусни заглавния ред"),false);
+        var box=f.Text(L.T("Tab-separated rows","Редове с табулации"),raw);box.AcceptsReturn=box.AcceptsTab=true;box.Height=160;
+        box.HorizontalScrollBarVisibility=box.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+        f.ShowForm(()=>{
+            int i=Plan.Jobs.Length;var added=ExcelRows.Parse(box.Text,i==0?DateTime.Today:Plan.Rows.Min(r=>r.Start),i,skip.IsChecked==true);
+            Plan.Set([..Plan.Jobs,..added]);query=new();Refresh(i);
+        });
+    }
+    void FilterDialog()
+    {
+        var f=new Form(this,"Filter & sort");
+        var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue"]);
+        var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text("Contains",query.Term);
+        var sort=f.Pick("Sort by",query.Sort,["ID",..Fields.All]);var desc=f.Check("Descending",query.Desc);
+        f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
+        f.ShowForm(()=>{query=new((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true);Refresh(Index);});
+    }
+    void ClearView(){query=new();Refresh(Index);}
+    void FieldsDialog()
+    {
+        var f=new Form(this,"Custom fields");
+        var boxes=Rules.Extra.Select((k,i)=>f.Text(k,Plan.Settings.Titles[i])).ToArray();
+        f.Hint(L.T("Use Format → Columns to show fields. Edit values in the grid or with F2.","Покажете полетата от Формат → Колони. Променяйте стойностите в таблицата или с F2."));
+        f.ShowForm(()=>Configure(Plan.Settings with{Titles=boxes.Select(b=>b.Text.Trim()).ToArray()}));
+    }
+    internal static Prefs LoadView(string text,Prefs s)
+    {
+        var loaded=JsonSerializer.Deserialize<Prefs>(text)??throw new InvalidDataException();
+        var result=loaded with{Holidays=s.Holidays,Week=s.Week};
+        result.Validate();return result;
+    }
+    internal static string SaveView(Prefs s)=>JsonSerializer.Serialize(s with{Holidays=[],Week="1111100"});
+    void ViewTemplate(bool save)
+    {
+        FileDialog dialog=save?new SaveFileDialog():new OpenFileDialog();
+        dialog.Filter="OrclGANTT view|*.ogview";dialog.DefaultExt=".ogview";
+        if(dialog.ShowDialog(this)!=true)return;
+        if(!dialog.FileName.EndsWith(".ogview",StringComparison.OrdinalIgnoreCase))throw new FormatException(".ogview");
+        var s=Plan.Settings;
+        if(save)File.WriteAllText(dialog.FileName,SaveView(s));
+        else
+        {
+            Configure(LoadView(File.ReadAllText(dialog.FileName),s));
+        }
+    }
+    void ScaleDialog()
+    {
+        var f=new Form(this,"Timescale");var s=Plan.Settings;
+        var mode=f.Pick("Timescale",s.ScaleMode,["Auto","Daily","Weekly","Monthly"]);
+        var pix=f.Text("Pixels per day",s.Zoom.ToString());
+        string[] days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+        var first=f.Pick("First day",days[s.FirstDay],days);
+        f.Hint(L.T("2–48 pixels/day. Minimum 22 for daily labels, 9 for weekly and 3 for monthly.","2–48 пиксела/ден. Минимум 22 за дневни, 9 за седмични и 3 за месечни надписи."));
+        f.ShowForm(()=>{
+            var key=(string)mode.SelectedValue;
+            Configure(s with{ScaleMode=key,Zoom=Math.Max(int.Parse(pix.Text),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex});
+        });
+    }
+}

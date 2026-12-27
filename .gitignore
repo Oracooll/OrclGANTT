@@ -16,3 +16,10 @@
 /index.html
 /verify/
 
+/dist3/
+/build/*
+!/build/OrclGANTT.cmd
+/site/.wrangler/
+/schedule-*.pdf
+/.wrangler/
+/verify-mobile.html

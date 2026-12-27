@@ -11,6 +11,7 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <TabItem Header="Task"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tasks" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Project"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Projects" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Format"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Formats" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Data"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="DataPanel" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Help"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="HelpBar" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="View"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Views" Orientation="Horizontal"/></ScrollViewer></TabItem>
 </TabControl>
@@ -22,7 +23,7 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <TextBlock x:Name="ChartTitle" FontSize="17" FontWeight="SemiBold"/>
 <TextBlock x:Name="Legend" TextAlignment="Right" VerticalAlignment="Center"/>
 </DockPanel>
-<Grid><DataGrid x:Name="Table" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E6EDF4" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="50" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
+<Grid><DataGrid x:Name="Table" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E6EDF4" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="50" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
 <DataGrid.Resources>
 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#D6E8FF"/>
 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#113453"/>
@@ -46,5 +47,3 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <Button Content="Try sample" Click="TrySample"/>
 </StackPanel></StackPanel></Grid>
 </DockPanel></Window>
-
-

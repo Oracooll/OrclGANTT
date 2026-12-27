@@ -82,6 +82,8 @@ public class Strip:FrameworkElement
         }
         if(n!=0&&r!=null&&Window.GetWindow(this) is MainWindow w)w.Drag(r,n,resize);
     }
+    internal double PrintOffset {get;init;}
+    internal void Paint(DrawingContext dc)=>OnRender(dc);
     protected override void OnRender(DrawingContext dc)
     {
         var s=Settings;var ink=ColorOf("#213E5B");var culture=CultureInfo.GetCultureInfo(L.Bg?"bg-BG":"en-GB");
@@ -96,14 +98,17 @@ public class Strip:FrameworkElement
             if(mask)dc.DrawRoundedRectangle(ColorOf("#EFFFFFFF"),null,new Rect(x-w*align/2-1,y-8,w+2,16),2,2);
             dc.DrawText(ft,new Point(x-w*align/2,y-8));
         }
-        int step=Zoom>=24?1:Zoom>=9?7:28;
+        int step=s.ScaleMode switch{"Daily"=>1,"Weekly"=>7,"Monthly"=>30,_=>Zoom>=22?1:Zoom>=9?7:28};
+        bool month=s.ScaleMode=="Monthly";
         for(int i=0;i<ActualWidth/Zoom;i+=step)
         {
             var d=Origin.AddDays(i);double x=i*Zoom;
+            if(month)step=DateTime.DaysInMonth(d.Year,d.Month)-d.Day+1;
             if(s.Shade&&step==1&&!week.Working(d))dc.DrawRectangle(ColorOf("#168099B3"),null,new Rect(x,0,Zoom,ActualHeight));
-            if(Item==null)
+            if(Item==null&&x>=PrintOffset)
             {
-                if(step==1){if(i%7==0)Label(d.ToString("MMM yyyy",culture),x+6,11);Label(d.ToString("dd"),x+6,34);}
+                if(month){if(step*Zoom>=55){Label(d.ToString("yyyy",culture),x+6,11);Label(d.ToString(step*Zoom<90?"MMM":"MMMM",culture),x+6,34,width:step*Zoom-10);}}
+                else if(step==1){if(i%7==0)Label(d.ToString("MMM yyyy",culture),x+6,11);Label(d.ToString("dd"),x+6,34);}
                 else{Label(d.ToString("MMM yy",culture),x+5,12);Label(d.ToString("dd MMM",culture),x+5,34);}
             }
             if(s.Grid||Item==null)dc.DrawRectangle(ColorOf("#DBE4EE"),null,new Rect(x,Item==null&&step==1&&i%7!=0?23:0,1,ActualHeight));

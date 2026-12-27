@@ -2,7 +2,7 @@
 
 Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interface. Work locally with one SQLite file per project. No Microsoft Project installation is required to import existing schedules.
 
-[Download the latest Windows release](https://github.com/Oracooll/OrclGANTT/releases/latest) · [Oracooll projects](https://www.oracooll.com/)
+[Download the latest Windows release](https://github.com/Oracooll/OrclGANTT/releases/latest) · [Product page](https://gantt.oracooll.com/) · [Страница на български](https://gantt.oracooll.com/?bg)
 
 ![Gantt chart with task dependencies](docs/schedule.png)
 
@@ -11,7 +11,7 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 1. Install the [Microsoft .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10) if necessary.
 2. Extract the entire release ZIP to a writable folder and run OrclGANTT.exe. Keep the DLLs and subfolders together.
 3. Choose **Try sample** or **File → Open**. Choose **Help → Български** to switch languages.
-4. Save to a new .ogantt file. Keep a backup before upgrading. The 0.2 format reads 0.1 files, but 0.1 cannot read 0.2 saves.
+4. Save to a new .ogantt file. Keep a backup before upgrading. Version 0.3 reads 0.1 and 0.2 files. Older versions do not read 0.3 saves. Use Save as to preserve your original.
 
 ## Scheduling
 
@@ -27,6 +27,28 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 ## Обобщение на български
 
 Изберете **Help → Български**, след това **Файл → Пример**. За редакция щракнете два пъти върху клетка или натиснете F2. В **Проект** са календарът, базовият план и критичният път. В **Формат** настройвате таблицата и лентите. За връзка между задачи задръжте Shift и плъзнете от първата лента върху следващия ред. Запазвайте основния график във формат .ogantt.
+
+## Working with 0.3.0
+
+- **Data → Copy / Paste** (Ctrl+C / Ctrl+V) exchanges tab-separated leaf tasks with Excel. Paste appends a flat list. Check the header option if you included column names. Use this column order, leaving unused cells blank. Only the task name is required.
+
+| Name | Days | Start | Progress | Links | Notes | Text 1 | Text 2 | Text 3 | Number |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Survey | 3 | 2027-01-04 | 75% | | | Zone A | | | 4 |
+| Review | 1 | 2027-01-04 | 0% | 1FS+1 | | Zone A | | | 1 |
+
+Links refer to rows within the copied block. External links, summary rows and additional constraints are excluded. Formula-like text is prefixed with an apostrophe on copy. Use .ogantt for complete data.
+
+- Ctrl-click or Shift-click rows and choose **Data → Bulk edit**. Change progress, duration, colour, start offsets and custom values together. The shift applies to the earliest start in calendar days. Empty fields keep existing values. Link chain follows ID order. Selecting a summary for deletion also removes its descendants.
+- **Filter & sort** keeps the original task IDs and sorts within groups. It shows ancestor rows for context. Clear the view before changing outline order. Filter and sort are temporary.
+- **Data → Custom fields** names three text fields and one decimal field. Add the columns under Format, then use F2 or double-click to edit. Format → Save view writes a reusable .ogview template with column choices, labels, colours, field titles and timescale. Loading it keeps the project's work calendar.
+- **Format → Timescale** changes the starting weekday, day width and day, week or calendar month headings.
+- **F2 → Constraint** sets an exact start or finish, a lower or upper date bound, or schedules as late as possible within the calculated project finish. Earliest start and predecessor links still apply. The scheduler rejects conflicting dates.
+- **File → Print** (Ctrl+P) and **Export PDF** use visible rows, columns and timescale. The A4 landscape PDF embeds lossless images. Its text is not searchable. Large schedules may span multiple pages in both directions. Zoom out before printing to reduce the page count.
+
+## Ново в 0.3.0
+
+В **Данни** можете да поставяте редове от Excel, да свързвате и променяте няколко задачи наведнъж и да филтрирате по статус или поле. Колоните при поставяне са име, дни, начало, процент, връзки, бележки, три текста и число. Номерата на връзките са спрямо поставения блок. В **Формат** се настройват времевата скала и шаблоните. Натиснете F2 за ограниченията на датите. От **Файл** можете да отпечатате видимия график или да създадете PDF.
 
 ## Exchange and limits
 
@@ -46,5 +68,4 @@ dotnet build src/OrclGANTT.csproj -o dist -c Release --no-restore
 dotnet dist/OrclGANTT.dll --audit
 ```
 
-The audit writes audit.log and window previews in the working directory. Set ORCL_TEST_MPP to a test file to include an MPP smoke test. See [Third-party notices](THIRD-PARTY.md).
-
+After a local build, build/OrclGANTT.cmd opens the selected packaged version or falls back to dist. Run package.ps1 with PowerShell 7 to create the release ZIP. The audit writes audit.log and window previews in the working directory. Set ORCL_TEST_MPP to a test file to include an MPP smoke test. See [Third-party notices](THIRD-PARTY.md).

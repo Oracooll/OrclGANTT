@@ -1,14 +1,16 @@
-# Run in PowerShell 7 from the repository root, after building dist.
+# Run in PowerShell 7 after building. Pass -BuildDir for a separate output folder.
+param([string]$BuildDir='dist')
 $ErrorActionPreference='Stop'
 $version=([xml](Get-Content src/OrclGANTT.csproj -Raw)).Project.PropertyGroup.Version
+if((Get-Item "$BuildDir/OrclGANTT.dll").VersionInfo.ProductVersion.Split("+")[0] -ne $version){throw "Build version differs from the project."}
 $target=Join-Path $PWD ("package/"+[guid]::NewGuid().ToString("N"))
 $notice=Join-Path $target 'notices'
 New-Item -ItemType Directory -Force $notice | Out-Null
-Get-ChildItem dist -File | Where-Object Extension -in '.dll','.json','.exe' | Copy-Item -Destination $target
+Get-ChildItem $BuildDir -File | Where-Object Extension -in '.dll','.json','.exe' | Copy-Item -Destination $target
 foreach($path in 'ikvm/win-x64','runtimes/win-x64','runtimes/win'){
     $dest=Join-Path $target $path
     New-Item -ItemType Directory -Force $dest | Out-Null
-    Copy-Item "dist/$path/*" $dest -Recurse
+    Copy-Item "$BuildDir/$path/*" $dest -Recurse
 }
 Copy-Item README.md,THIRD-PARTY.md $target
 $packages=(Get-Content src/packages.lock.json -Raw | ConvertFrom-Json -AsHashtable).dependencies.'net10.0-windows7.0'
@@ -45,4 +47,3 @@ foreach($m in [regex]::Matches($cache,'"groupId":"([^"]+)","artifactId":"([^"]+)
 $out=Join-Path $PWD "OrclGANTT-$version-win-x64.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($target,$out)
 Get-FileHash $out -Algorithm SHA256
-
