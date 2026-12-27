@@ -160,6 +160,8 @@ public static class Calendar
         foreach(var i in Enumerable.Range(0,n))rows[i]=rows[i] with{ReferenceCost=jobs[i].Plans[prefs.Slot]?.Cost};
         int[] levels=new int[32];
         foreach(var r in rows){int l=r.Job.Level;levels[l]++;Array.Clear(levels,l+1,31-l);r.Wbs=string.Join(".",levels.Take(l+1));}
+        var expression=Calculation.Parse(prefs);
+        foreach(var row in rows)Calculation.Apply(row,prefs,expression);
         return rows;
     }
 }

@@ -37,6 +37,14 @@ public partial class App:Application
         var jobs=OrclGANTT.MainWindow.Demo();
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
+        {
+            var cfg=new Prefs{Expression="(Progress + 10) * 2 - Cost / 5",Low=5,High=20};
+            var calcTask=new Job("Calc",friday,2,10,[]){Cost=50};
+            var calcResult=Calendar.Calculate([calcTask],cfg)[0];
+            Check(calcResult.Formula=="30"&&calcResult.Indicator=="▲","Formula precedence and high threshold");
+            Check(Calendar.Calculate([calcTask],cfg with{Expression="1/0"})[0].Formula=="#DIV/0","Zero divisor");
+            try{Calculation.Parse(cfg with{Expression="Name + 2"});throw new Exception("Invalid formula");}catch(FormatException){Log("PASS Invalid field rejected");}
+        }
         Check(Calendar.Shift(friday,1)==friday.AddDays(3),"Weekend");
         Check(p.Rows[3].Start==p.Rows[4].Start,"Milestone");
         try{p.Set([jobs[0] with{After=[2]},jobs[1]]);throw new Exception("Cycle accepted");}catch(InvalidDataException){Log("PASS Cycle");}
@@ -177,7 +185,7 @@ public partial class App:Application
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Table.SelectedIndex=1;
-        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot"})
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula"})
         {
             bool opened=false,applied=false;
             var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);

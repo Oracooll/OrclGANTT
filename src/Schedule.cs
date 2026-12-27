@@ -56,6 +56,7 @@ public partial class MainWindow
         Group(Tracking,"Schedule",("Project options",0xE713,OptionsDialog),("Details",0xE70F,Track),("Recurring",0xE895,Repeat));
         Group(Tracking,"Status",("Update tasks",0xE73E,()=>UpdateProgress(false)),("Reschedule",0xE72A,()=>UpdateProgress(true)));
         Group(Tracking,"Baseline",("Baseline slot",0xE8DA,Slots),("Set snapshot",0xE74E,()=>Baseline(false)),("Compare",0xE8EF,Compare));
+        Group(Formats,"Grid",("Formula",0xE943,EditFormula));
         Group(Reports,"Report",("Statistics",0xE9D2,Stats),("Group by",0xE8A1,Grouped),("Network",0xE8CE,Network),("Calendar view",0xE787,MonthView));
         Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Cost table",0xE8A1,()=>Preset(2)));
         Group(Files,"Templates",("Save template",0xE74E,()=>ProjectTemplate(true)),("From template",0xE8DA,()=>ProjectTemplate(false)),("Copy project",0xE8C8,Append));

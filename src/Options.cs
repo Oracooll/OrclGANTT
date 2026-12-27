@@ -192,6 +192,12 @@ public static class L
         ["Baseline slot"]="Базов план №",
         ["Statistics"]="Статистика",
         ["Reports"]="Отчети",
+        ["Formula"]="Формула",
+        ["Indicator"]="Индикатор",
+        ["Expression"]="Израз",
+        ["Lower threshold"]="Долна граница",
+        ["Upper threshold"]="Горна граница",
+        ["Show columns"]="Покажи колоните",
         ["Network"]="Мрежа от задачи",
         ["Month"]="Месец",
         ["Details"]="Детайли",
@@ -229,7 +235,7 @@ public static class L
 }
 public static class Fields
 {
-    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance",..Rules.Extra];
+    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance","Formula","Indicator",..Rules.Extra];
     public static List<(string Key,int Width)> Parse(string text)
     {
         var list=new List<(string Key,int Width)>();

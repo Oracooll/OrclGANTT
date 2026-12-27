@@ -82,3 +82,9 @@ dotnet dist/OrclGANTT.dll --audit
 ```
 
 After a local build, build/OrclGANTT.cmd opens the selected packaged version or falls back to dist. Run package.ps1 with PowerShell 7 to create the release ZIP. The audit writes audit.log and window previews in the working directory. Set ORCL_TEST_MPP to a test file to include an MPP smoke test. See [Third-party notices](THIRD-PARTY.md).
+
+## 0.5.0 · Calculated fields and threshold indicators
+
+Format → Formula evaluates one arithmetic expression per row. Use Days, Progress, Expected, Slack, Cost, Number and Variance, parentheses and + - * /. Variance defaults to zero without baseline dates. Select Formula or Indicator in Columns or Bar styles.
+
+Формули и графични индикатори. Преди запис направете резервно копие. Старите версии не отварят новите записи.

@@ -38,3 +38,7 @@
 - [Microsoft Press, Project 2007 Step by Step, съдържание и справочник](https://ptgmedia.pearsoncmg.com/images/9780735623057/samplepages/9780735623057.pdf#page=44) за актуализиране на графика, проследяване и отчети.
 - [Microsoft Learn, схема на задачите](https://learn.microsoft.com/en-us/office-project/xml-data-interchange/xml-schema-for-the-tasks-element?view=project-client-2016) и [схема на проекта](https://learn.microsoft.com/en-us/office-project/xml-data-interchange/xml-schema-for-the-project-element?view=project-client-2016) за полетата за обмен. Тези по-нови референции описват XML и не доказват пълна съвместимост с интерфейса на версия 2007.
 - [MPXJ, преобразуване на парични стойности](https://github.com/joniles/mpxj/blob/master/src/main/java/org/mpxj/mspdi/DatatypeConverter.java) за проверката на мерните единици при XML обмен.
+
+### 0.5.0
+
+Формули и графични индикатори.

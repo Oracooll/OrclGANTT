@@ -11,6 +11,9 @@ public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost);
 public record Pause(int After,int Gap);
 public record Prefs
 {
+    public string Expression {get;init;}="Progress - Expected";
+    public decimal Low {get;init;}=-10;
+    public decimal High {get;init;}=0;
     public DateTime? StatusDate {get;init;}
     public DateTime? Target {get;init;}
     public int Slot {get;init;}
@@ -99,6 +102,8 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
 {
     public string Links=>string.Join(", ",Job.Edges.Select(e=>e.ToString()));
     public string Percent=>Job.Progress+"%";
+    public string Formula {get;set;}="";
+    public string Indicator {get;set;}="";
     public string Wbs {get;set;}="";
     public decimal? ReferenceCost {get;init;}
     public DateTime AsOf {get;init;}=DateTime.Today;
@@ -119,7 +124,7 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Progress"=>Percent,"Links"=>Links,"Slack"=>Summary?"":Slack.ToString(),"WBS"=>Wbs,"Notes"=>Job.Notes,
         "Baseline start"=>Job.BaseStart?.ToString("dd.MM.yy")??"","Baseline finish"=>Job.BaseFinish?.ToString("dd.MM.yy")??"",
         "Variance"=>Job.BaseFinish is DateTime d?(Finish-d).Days.ToString("+0;-0;0"):"",
-        "Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
+        "Formula"=>Formula,"Indicator"=>Indicator,"Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
         "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
         "Baseline cost"=>ReferenceCost?.ToString("0.00")??"","Cost variance"=>(Job.Cost-ReferenceCost)?.ToString("0.00")??"",
         "Deadline"=>Job.Deadline?.ToString("dd.MM.yy")??"","Fixed cost"=>Job.Cost.ToString("0.00"),
@@ -225,7 +230,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),2 or 3 or 4=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=5=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -239,7 +244,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=4,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=5,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);
