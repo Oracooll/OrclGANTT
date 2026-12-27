@@ -38,6 +38,14 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var node=new Job("Branch",friday,1,0,[]);
+            var branch=new[]{node with{Source="child.ogantt"},node with{Level=1},node,node.Link("3")};
+            var changed=Subprojects.Merge(branch,0,[node,node.Link("1")]);
+            Check(changed.Length==5&&changed[2].After.Single()==2&&changed[4].After.Single()==4,"Refresh remaps branch and outer dependencies");
+            branch[3]=node.Link("2");
+            try{Subprojects.Merge(branch,0,[node]);throw new Exception("Cross link lost");}catch(InvalidDataException){Log("PASS Protect external links");}
+        }
+        {
             Check(Csv.Cell("a;\"b")=="\"a;\"\"b\"","CSV quote escaping");
             Check(Csv.Cell("  =X").StartsWith("\"'"),"CSV spreadsheet formula protection");
             try{new Prefs{ReportKeys=["Name","Name"]}.Validate();throw new Exception("Duplicate columns");}catch(FormatException){Log("PASS Unique columns");}

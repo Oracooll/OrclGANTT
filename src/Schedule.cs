@@ -45,7 +45,7 @@ public static class Schedule
     internal static Job[] Template(Row[] rows,DateTime date)
     {
         int move=(date.Date-rows.Min(r=>r.Start)).Days;
-        return rows.Select(r=>r.Job with{Progress=0,ActualStart=null,ActualFinish=null,Spent=null,BaseStart=null,BaseFinish=null,Plans=new Snapshot?[11],
+        return rows.Select(r=>r.Job with{Progress=0,ActualStart=null,ActualFinish=null,Source="",Spent=null,BaseStart=null,BaseFinish=null,Plans=new Snapshot?[11],
             Earliest=r.Job.Earliest.AddDays(move),Deadline=r.Job.Deadline?.AddDays(move),Limit=r.Job.Limit?.AddDays(move),Fold=false}).ToArray();
     }
 }
@@ -59,6 +59,7 @@ public partial class MainWindow
         Group(Formats,"Grid",("Formula",0xE943,EditFormula));
         Group(Reports,"Budget",("Earned value",0xE9D2,Finance));
         Group(Reports,"My report",("Design report",0xE70F,DesignTable),("My report",0xE8A1,ShowTable));
+        Group(Projects,"Subprojects",("Link project",0xE71B,()=>SourceProject(false)),("Refresh source",0xE72C,()=>SourceProject(true)),("Detach",0xE711,DetachSource));
         Group(Reports,"Report",("Statistics",0xE9D2,Stats),("Group by",0xE8A1,Grouped),("Network",0xE8CE,Network),("Calendar view",0xE787,MonthView));
         Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Cost table",0xE8A1,()=>Preset(2)));
         Group(Files,"Templates",("Save template",0xE74E,()=>ProjectTemplate(true)),("From template",0xE8DA,()=>ProjectTemplate(false)),("Copy project",0xE8C8,Append));
@@ -170,7 +171,7 @@ public partial class MainWindow
         if(MessageBox.Show(this,L.T("Append an independent copy under the current calendar? No live links will be created.","Добавяне на независимо копие с текущия календар? Няма да се създава динамична връзка."),L.Tr("Copy project"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         int n=Plan.Jobs.Length;var group=new Job(Path.GetFileNameWithoutExtension(dialog.FileName),p.Jobs.Min(j=>j.Earliest),1,0,[]);
         var sub=new Plan();sub.Set(p.Jobs,true,p.Settings);sub.SelectSlot(Plan.Settings.Slot);
-        Plan.Set([..Plan.Jobs,group,..sub.Jobs.Select(j=>j.Link(j.Edges.Select(e=>e with{Id=e.Id+n+1}).ToArray()) with{Level=j.Level+1})]);
+        Plan.Set([..Plan.Jobs,group,..sub.Jobs.Select(j=>(j with{Source=""}).Link(j.Edges.Select(e=>e with{Id=e.Id+n+1}).ToArray()) with{Level=j.Level+1})]);
         query=new();Refresh(n);
     }
 }

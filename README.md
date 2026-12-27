@@ -100,3 +100,9 @@ Tracking → Details records actual cost. Reports → Earned value includes task
 Reports → Design report saves up to ten ordered columns, title, summary and visibility choices. Open My report to jump to a task or export a UTF-8 semicolon CSV. Spreadsheet formula prefixes are quoted as text. Also widens the cost analysis table.
 
 Редактор на таблични отчети и износ в CSV. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 0.8.0 · Linked subprojects with controlled refresh
+
+Project → Link project appends a copy and stores its source path. Select its summary and choose Refresh source to replace child rows from disk under the current calendar. Detach keeps a local copy. Refresh refuses cross-boundary dependencies. No background sync or write-back. Detach before sharing to remove the source path.
+
+Свързани подпроекти с опресняване по избор. Преди запис направете резервно копие. Старите версии не отварят новите записи.

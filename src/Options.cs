@@ -210,6 +210,11 @@ public static class L
         ["Report title"]="Заглавие",
         ["Visible rows"]="Видими редове",
         ["Hide summaries"]="Скрий обобщенията",
+        ["Subprojects"]="Подпроекти",
+        ["Link project"]="Свържи проект",
+        ["Refresh source"]="Опресни от файл",
+        ["Detach"]="Отдели",
+        ["Source"]="Източник",
         ["Network"]="Мрежа от задачи",
         ["Month"]="Месец",
         ["Details"]="Детайли",
@@ -247,7 +252,7 @@ public static class L
 }
 public static class Fields
 {
-    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance","Actual cost","Formula","Indicator",..Rules.Extra];
+    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance","Actual cost","Source","Formula","Indicator",..Rules.Extra];
     public static List<(string Key,int Width)> Parse(string text)
     {
         var list=new List<(string Key,int Width)>();
