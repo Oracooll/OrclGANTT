@@ -106,3 +106,9 @@ Reports → Design report saves up to ten ordered columns, title, summary and vi
 Project → Link project appends a copy and stores its source path. Select its summary and choose Refresh source to replace child rows from disk under the current calendar. Detach keeps a local copy. Refresh refuses cross-boundary dependencies. No background sync or write-back. Detach before sharing to remove the source path.
 
 Свързани подпроекти с опресняване по избор. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 0.9.0 · Task shifts and elapsed durations
+
+Tracking → Working time assigns a duration in hours, one shift per working day and a partial last shift. Elapsed starts at midnight and includes weekends and holidays. Editing Days retains the final shift length. Dependencies, chart scale, float and XML exchange still operate in whole days. Use .ogantt for shifts.
+
+Работни смени и непрекъснати интервали. Преди запис направете резервно копие. Старите версии не отварят новите записи.

@@ -38,6 +38,14 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var shiftJob=Shifts.Assign(new Job("Shift",friday,1,0,[]),10.5m,540,8,false);
+            var shiftRow=Calendar.Calculate([shiftJob],new Prefs{StatusDate=friday})[0];
+            Check(shiftRow.Finish==friday.AddDays(3)&&shiftRow.Text("Finish time")=="11:30"&&shiftRow.Expected==76,"Partial final shift and weekend");
+            var nonstop=Shifts.Assign(shiftJob,25,0,24,true);
+            Check(Calendar.Calculate([nonstop],new Prefs{Holidays=[friday]})[0].Finish==friday.AddDays(1)&&Shifts.Hours(nonstop)==25,"Elapsed time bypasses holidays");
+            try{Shifts.Assign(shiftJob,1,1200,8,false);throw new Exception("Invalid shift");}catch(FormatException){Log("PASS Shift boundary");}
+        }
+        {
             var node=new Job("Branch",friday,1,0,[]);
             var branch=new[]{node with{Source="child.ogantt"},node with{Level=1},node,node.Link("3")};
             var changed=Subprojects.Merge(branch,0,[node,node.Link("1")]);
@@ -204,7 +212,7 @@ public partial class App:Application
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Table.SelectedIndex=1;
-        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula","Design report"})
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula","Design report","Working time"})
         {
             bool opened=false,applied=false;
             var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);

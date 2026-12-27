@@ -44,7 +44,7 @@ public static class Calendar
         for(int i=0;i<n;i++)
         {
             var j=jobs[i];
-            if(j.Plans.Length!=11||j.ActualStart>j.ActualFinish||j.ActualFinish!=null&&(j.ActualStart==null||j.Progress!=100)||
+            if(j.ShiftStart is <0 or >1439||j.ShiftMinutes is <1 or >1440||j.ShiftStart+j.ShiftMinutes>1440||j.TailMinutes<0||j.TailMinutes>=j.ShiftMinutes||j.Elapsed&&(j.ShiftStart!=0||j.ShiftMinutes!=1440||j.Pauses.Length>0)||j.Plans.Length!=11||j.ActualStart>j.ActualFinish||j.ActualFinish!=null&&(j.ActualStart==null||j.Progress!=100)||
                 j.ActualStart?.Year is <1900 or >9800||j.ActualFinish?.Year is <1900 or >9800||j.Deadline?.Year is <1900 or >9800||
                 Math.Abs(((j.Deadline??j.Earliest)-j.Earliest).Days)>36525||j.Spent is <0 or >1000000000000m||j.Cost is <0 or >1000000000000m||
                 j.Pattern!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Pattern,"^[01]{7}$")||j.Pattern=="0000000"||
@@ -58,7 +58,8 @@ public static class Calendar
             if(Group(jobs,i)&&j.After.Length!=0)throw new InvalidDataException(L.T("Remove summary links first.","Първо премахнете връзките на обобщаващата задача."));
             if(Group(jobs,i))continue;
             var pattern=j.Pattern==""?prefs.Week:j.Pattern;
-            if(!axes.TryGetValue(pattern,out var axis))axes[pattern]=axis=new Axis(origin,prefs with{Week=pattern});
+            string key=j.Elapsed?"elapsed":pattern;
+            if(!axes.TryGetValue(key,out var axis))axes[key]=axis=new Axis(origin,j.Elapsed?prefs with{Week="1111111",Holidays=[]}:prefs with{Week=pattern});
             clocks[i]=axis;starts[i]=axis.Index(j.Earliest);
             if(j.Rule!="Flexible"&&j.Rule!="As late as possible")
             {
@@ -146,7 +147,7 @@ public static class Calendar
             rows[i]=new(i+1,j,s,finish,late[i]-starts[i]){
                 LateStart=axis.At(late[i]),LateFinish=axis.At(late[i]+Math.Max(0,j.Span-1)),
                 AsOf=asOf,Threshold=prefs.Threshold,Depth=depth[i],Breaks=breaks.ToArray(),
-                Expected=j.Days==0?(s<=asOf?100:0):100*work/j.Days,Successors=next[i].Select(x=>x.Target+1).ToArray()};
+                Expected=j.Days==0?(s<=asOf?100:0):Shifts.Expected(j,work),Successors=next[i].Select(x=>x.Target+1).ToArray()};
         }
         foreach(int i in order)rows[i]=rows[i] with{FreeSlack=Latest(i,late[i],starts)-starts[i]};
         for(int i=n-1;i>=0;i--)if(Group(jobs,i))

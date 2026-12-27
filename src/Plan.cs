@@ -79,6 +79,10 @@ public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] Afte
     public DateTime? Deadline {get;init;}
     public DateTime? ActualStart {get;init;}
     public DateTime? ActualFinish {get;init;}
+    public int ShiftStart {get;init;}=480;
+    public int ShiftMinutes {get;init;}=480;
+    public int TailMinutes {get;init;}
+    public bool Elapsed {get;init;}
     public string Source {get;init;}="";
     public decimal? Spent {get;init;}
     public decimal Cost {get;init;}
@@ -133,7 +137,10 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Variance"=>Job.BaseFinish is DateTime d?(Finish-d).Days.ToString("+0;-0;0"):"",
         "Formula"=>Formula,"Indicator"=>Indicator,"Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
         "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
-        "Source"=>Job.Source,"Actual cost"=>Job.Spent?.ToString("0.00")??"","Baseline cost"=>ReferenceCost?.ToString("0.00")??"","Cost variance"=>(Job.Cost-ReferenceCost)?.ToString("0.00")??"",
+        "Hours"=>Summary?"":Shifts.Hours(Job).ToString("0.####"),
+        "Start time"=>Summary?"":Shifts.Time(Job.ShiftStart),
+        "Finish time"=>Summary?"":Shifts.Time(Job.ShiftStart+(Job.Days==0?0:Job.TailMinutes==0?Job.ShiftMinutes:Job.TailMinutes)),
+        "Elapsed"=>!Summary&&Job.Elapsed?"✓":"","Source"=>Job.Source,"Actual cost"=>Job.Spent?.ToString("0.00")??"","Baseline cost"=>ReferenceCost?.ToString("0.00")??"","Cost variance"=>(Job.Cost-ReferenceCost)?.ToString("0.00")??"",
         "Deadline"=>Job.Deadline?.ToString("dd.MM.yy")??"","Fixed cost"=>Job.Cost.ToString("0.00"),
         "Actual start"=>Job.ActualStart?.ToString("dd.MM.yy")??"","Actual finish"=>Job.ActualFinish?.ToString("dd.MM.yy")??"",
         "Remaining"=>Summary?"":Math.Ceiling(Job.Days*(100-Job.Progress)/100d).ToString(),
@@ -237,7 +244,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=8=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=9=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -251,7 +258,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=8,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=9,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);
