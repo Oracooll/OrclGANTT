@@ -46,7 +46,7 @@ public static class Calendar
             var j=jobs[i];
             if(j.Plans.Length!=11||j.ActualStart>j.ActualFinish||j.ActualFinish!=null&&(j.ActualStart==null||j.Progress!=100)||
                 j.ActualStart?.Year is <1900 or >9800||j.ActualFinish?.Year is <1900 or >9800||j.Deadline?.Year is <1900 or >9800||
-                Math.Abs(((j.Deadline??j.Earliest)-j.Earliest).Days)>36525||j.Cost is <0 or >1000000000000m||
+                Math.Abs(((j.Deadline??j.Earliest)-j.Earliest).Days)>36525||j.Spent is <0 or >1000000000000m||j.Cost is <0 or >1000000000000m||
                 j.Pattern!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Pattern,"^[01]{7}$")||j.Pattern=="0000000"||
                 j.Pauses.Length>100||j.Pauses.Any(p=>p.After<1||p.After>=j.Days||p.Gap is <1 or >10000)||
                 !j.Pauses.Select(p=>p.After).SequenceEqual(j.Pauses.Select(p=>p.After).Distinct().Order()))
@@ -155,7 +155,7 @@ public static class Calendar
             var s=leaves.Min(r=>r.Start);var f=leaves.Max(r=>r.Finish);
             int weight=leaves.Sum(r=>r.Job.Days);
             int p=(int)Math.Round(weight==0?leaves.Average(r=>r.Job.Progress):leaves.Sum(r=>(double)r.Job.Days*r.Job.Progress)/weight);
-            rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f),Cost=leaves.Sum(x=>x.Job.Cost)},s,f,0,true);
+            rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f),Spent=leaves.All(x=>x.Job.Spent.HasValue)?leaves.Sum(x=>x.Job.Spent):null,Cost=leaves.Sum(x=>x.Job.Cost)},s,f,0,true);
         }
         foreach(var i in Enumerable.Range(0,n))rows[i]=rows[i] with{ReferenceCost=jobs[i].Plans[prefs.Slot]?.Cost};
         int[] levels=new int[32];

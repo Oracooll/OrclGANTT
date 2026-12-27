@@ -38,6 +38,12 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var budgetTask=new Job("EVM",friday,3,50,[]){Spent=60,Cost=120};
+            var metric=Metrics.For(budgetTask,new Snapshot(friday,friday.AddDays(3),2,200),friday);
+            Check(metric.Earned==100&&metric.Planned==50&&metric.Cpi==100m/60&&metric.Spi==2,"Earned value ratios");
+            Check(Metrics.For(budgetTask with{Spent=null},new Snapshot(friday,friday,0,50),friday).Cpi==null,"Missing actual cost stays unknown");
+        }
+        {
             var cfg=new Prefs{Expression="(Progress + 10) * 2 - Cost / 5",Low=5,High=20};
             var calcTask=new Job("Calc",friday,2,10,[]){Cost=50};
             var calcResult=Calendar.Calculate([calcTask],cfg)[0];
@@ -162,7 +168,7 @@ public partial class App:Application
         tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
         w.Reset(tracked,null,true,new Prefs{Zoom=12,Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
         w.Tools.SelectedIndex=7;w.Table.SelectedIndex=2;Capture("tracking");
-        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare"})
+        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value"})
         {
             bool opened=false;
             var button=Walk(w.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);

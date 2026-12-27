@@ -88,3 +88,9 @@ After a local build, build/OrclGANTT.cmd opens the selected packaged version or 
 Format → Formula evaluates one arithmetic expression per row. Use Days, Progress, Expected, Slack, Cost, Number and Variance, parentheses and + - * /. Variance defaults to zero without baseline dates. Select Formula or Indicator in Columns or Bar styles.
 
 Формули и графични индикатори. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 0.6.0 · Earned value and actual costs
+
+Tracking → Details records actual cost. Reports → Earned value includes tasks with a budget in the selected baseline. PV accrues evenly over calendar days, EV follows progress. CV = EV − AC, SV = EV − PV, CPI = EV / AC, SPI = EV / PV and EAC = budget / CPI. Missing costs and undefined ratios show a dash.
+
+Анализ на усвоената стойност и реалните разходи. Преди запис направете резервно копие. Старите версии не отварят новите записи.

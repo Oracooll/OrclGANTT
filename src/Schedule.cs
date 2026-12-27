@@ -45,7 +45,7 @@ public static class Schedule
     internal static Job[] Template(Row[] rows,DateTime date)
     {
         int move=(date.Date-rows.Min(r=>r.Start)).Days;
-        return rows.Select(r=>r.Job with{Progress=0,ActualStart=null,ActualFinish=null,BaseStart=null,BaseFinish=null,Plans=new Snapshot?[11],
+        return rows.Select(r=>r.Job with{Progress=0,ActualStart=null,ActualFinish=null,Spent=null,BaseStart=null,BaseFinish=null,Plans=new Snapshot?[11],
             Earliest=r.Job.Earliest.AddDays(move),Deadline=r.Job.Deadline?.AddDays(move),Limit=r.Job.Limit?.AddDays(move),Fold=false}).ToArray();
     }
 }
@@ -57,6 +57,7 @@ public partial class MainWindow
         Group(Tracking,"Status",("Update tasks",0xE73E,()=>UpdateProgress(false)),("Reschedule",0xE72A,()=>UpdateProgress(true)));
         Group(Tracking,"Baseline",("Baseline slot",0xE8DA,Slots),("Set snapshot",0xE74E,()=>Baseline(false)),("Compare",0xE8EF,Compare));
         Group(Formats,"Grid",("Formula",0xE943,EditFormula));
+        Group(Reports,"Budget",("Earned value",0xE9D2,Finance));
         Group(Reports,"Report",("Statistics",0xE9D2,Stats),("Group by",0xE8A1,Grouped),("Network",0xE8CE,Network),("Calendar view",0xE787,MonthView));
         Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Cost table",0xE8A1,()=>Preset(2)));
         Group(Files,"Templates",("Save template",0xE74E,()=>ProjectTemplate(true)),("From template",0xE8DA,()=>ProjectTemplate(false)),("Copy project",0xE8C8,Append));
@@ -89,6 +90,7 @@ public partial class MainWindow
         var pct=f.Text("Progress",j.Progress.ToString());
         var due=f.Field("Deadline",new DatePicker{SelectedDate=j.Deadline});
         var cost=f.Text("Fixed cost",j.Cost.ToString());
+        var spent=f.Text("Actual cost",j.Spent?.ToString()??"");
         var pattern=f.Text("Task calendar",j.Pattern);
         f.Hint(L.T("Leave blank for the project calendar. Use 1111100 for Monday–Friday or 1111111 for every day. Project holidays apply.","Празно поле използва календара на проекта. 1111100 означава понеделник–петък, а 1111111 — всеки ден. Празниците важат и тук."));
         var breaks=f.Text("Split",string.Join(", ",j.Pauses.Select(p=>$"{p.After}+{p.Gap}")));
@@ -96,7 +98,7 @@ public partial class MainWindow
         f.ShowForm(()=>{
             if(finish.SelectedDate!=null&&actual.SelectedDate==null)throw new FormatException(L.T("Enter an actual start first.","Първо въведете реално начало."));
             Plan.Change(i,j with{Progress=finish.SelectedDate!=null?100:int.Parse(pct.Text.TrimEnd('%')),ActualStart=actual.SelectedDate,ActualFinish=finish.SelectedDate,
-                Deadline=due.SelectedDate,Cost=Rules.Numeric(cost.Text),Pattern=pattern.Text.Trim(),Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(i);
+                Deadline=due.SelectedDate,Cost=Rules.Numeric(cost.Text),Spent=string.IsNullOrWhiteSpace(spent.Text)?null:Rules.Numeric(spent.Text),Pattern=pattern.Text.Trim(),Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(i);
         });
     }
     void UpdateProgress(bool move)
@@ -142,7 +144,7 @@ public partial class MainWindow
         string columns=id switch{
             0=>"Name:164,Progress:50,Expected:86,Status:104,Remaining:90,Actual start:112,Actual finish:112",
             1=>"Name:164,Start:85,Finish:85,Slack:64,Free slack:110,Late start:96,Late finish:96,Deadline:99,Successors:125",
-            _=>"Name:196,Fixed cost:126,Baseline cost:126,Cost variance:126,Progress:54"};
+            _=>"Name:196,Fixed cost:126,Actual cost:126,Baseline cost:126,Cost variance:126,Progress:54"};
         Configure(Plan.Settings with{Columns=columns});
     }
     void ProjectTemplate(bool save)
