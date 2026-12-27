@@ -45,6 +45,21 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var copyPlan=new Plan();
+            var seed=J("Task",2) with{Progress=100,Spent=200,ActualStart=friday,ActualFinish=friday.AddDays(4),Notes="Line 1\nРед 2",Level=1};
+            copyPlan.Set([J("Group",1),seed,J("Next",1).Link("2")],true);
+            int after=Calendar.End(copyPlan.Jobs,0);
+            copyPlan.Insert(after,J("New",1));
+            Check(after==2&&copyPlan.Jobs[3].After.Single()==2,"Insert after entire summary");
+            copyPlan.Back(false);
+            int copyIndex=copyPlan.DuplicateTask(1);
+            var copy=copyPlan.Jobs[copyIndex];
+            Check(copyIndex==2&&copy.Level==1&&copy.Notes==seed.Notes&&copyPlan.Jobs[3].After.Single()==2,"Duplicate preserves notes and original successor");
+            Check(copy.Progress==0&&copy.Spent==null&&copy.ActualStart==null&&copy.ActualFinish==null&&copy.Plans.All(s=>s==null),"Duplicate clears actuals and baselines");
+            copyPlan.Back(false);
+            Check(copyPlan.Jobs.Length==3&&copyPlan.Jobs[1].Progress==100,"Undo duplicate in one step");
+        }
+        {
             var mode=new Prefs{Hourly=true,StatusDate=friday};
             Job H(int hours,string link="")=>Shifts.Assign(new Job("Task "+hours,friday,1,0,[]).Link(link),hours,480,8,false);
             var hr=Calendar.Calculate([H(2),H(3,"1"),H(2,"2FS+1h"),H(1,"3")],mode);

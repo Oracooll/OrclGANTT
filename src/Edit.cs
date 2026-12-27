@@ -3,10 +3,24 @@ using System.Windows.Controls;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    void EditJob(int days,bool insert=false)
+    void EditJob(int days,bool insert=false,bool below=false,bool notesOnly=false)
     {
         int i=days<0||insert?Index:Plan.Jobs.Length;if(i<0)return;
         var job=days<0?Plan.Jobs[i]:new Job("",DefaultStart,days,0,[]){Level=insert?Plan.Jobs[i].Level:0};
+        if(notesOnly)
+        {
+            var dialog=new Form(this,"Notes");
+            dialog.Hint(job.Name);
+            var body=dialog.Text("Notes",job.Notes);
+            body.AcceptsReturn=true;
+            body.TextWrapping=TextWrapping.Wrap;
+            body.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            body.Height=230;
+            dialog.Loaded+=(_,_)=>{body.Focus();body.CaretIndex=body.Text.Length;};
+            dialog.ShowForm(()=>{if(job.Notes!=body.Text){Plan.Change(i,job with{Notes=body.Text});Refresh(i);}});
+            return;
+        }
+        if(below)i=Calendar.End(Plan.Jobs,i);
         var f=new Form(this,days<0?"Edit":"Add task");
         var name=f.Text("Name",job.Name);f.Loaded+=(_,_)=>{name.Focus();name.SelectAll();};
         bool summary=days<0&&Plan.Rows[i].Summary;

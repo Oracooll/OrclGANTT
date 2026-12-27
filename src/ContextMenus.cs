@@ -141,6 +141,7 @@ public partial class MainWindow
         if(single)
         {
             Add(L.T("Task information…","Данни за задачата…"),()=>OpenDetails(row));
+            Add(L.T("Task notes…","Бележки по задачата…"),()=>EditJob(-1,notesOnly:true));
             if(!row.Summary)
             {
                 Commands(menu,"Details","Working time");
@@ -155,7 +156,15 @@ public partial class MainWindow
         if(single&&!row.Summary)Commands(menu,"Link","Unlink");
         if(single)Commands(Sub(L.Tr("Outline")),"Indent","Outdent","Move up","Move down","Expand all","Collapse all");
         if(single&&buttons["Detach"].IsEnabled)Commands(menu,"Refresh source","Detach");
-        Commands(Sub(L.Tr("Insert")),"Insert above","Add task","Milestone","Recurring");
+        var insertion=Sub(L.Tr("Insert"));
+        Commands(insertion,"Insert above");
+        if(single)
+        {
+            bool editable=query==new Query()&&!buttons["Detach"].IsEnabled;
+            Add(L.T("Insert below","Вмъкни отдолу"),()=>EditJob(1,true,true),insertion,editable);
+            if(!row.Summary)Add(L.T("Duplicate task","Дублирай задачата"),()=>Refresh(Plan.DuplicateTask(row.Id-1)),insertion,editable);
+        }
+        Commands(insertion,"Add task","Milestone","Recurring");
         Line();
         Commands(menu,"Copy","Paste","Delete");
         if(!bar)Commands(Sub(L.Tr("Grid")),"Columns","Filter & sort","Clear view");

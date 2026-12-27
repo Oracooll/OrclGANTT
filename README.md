@@ -164,3 +164,7 @@ Hold the middle button and drag either pane. Right-click a bar, column or arrow 
 ## 1.0.4 · Column order and automatic widths
 
 Right-click a heading to move the column or fit its width to the listed tasks. AutoFit all columns updates the entire table in one step. Tasks outside the viewport count, while filtered and collapsed rows are excluded. Widths stay within 36–600 device-independent pixels. Undo reverses each change.
+
+## 1.0.5 · Insert below, duplicate tasks and edit notes
+
+Right-click a task to edit its notes. Use Insert to duplicate a task or add a new one below an entire group. Use the default unsorted, unfiltered view with one local task selected. The duplicate keeps incoming links, planned cost, constraints and notes. Progress, actual dates, actual costs and baselines are cleared. Existing successors still point to the original.

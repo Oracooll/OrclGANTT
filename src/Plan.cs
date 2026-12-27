@@ -244,6 +244,18 @@ public class Plan:ObservableObject
         Set(order.Select(old=>Jobs[old].Link(Jobs[old].Edges.Select(e=>e with{Id=ids[e.Id-1]}).ToArray())).ToArray());
         return target;
     }
+    internal int DuplicateTask(int index)
+    {
+        var source=Jobs[index];
+        if(Rows[index].Summary||source.Source!="")throw new InvalidOperationException(L.T("Select a single task.","Изберете единична задача."));
+        var copy=source with{
+            Name=source.Name+L.T(" (copy)"," (копие)"),Progress=0,ActualStart=null,ActualFinish=null,Spent=null,
+            BaseStart=null,BaseFinish=null,Plans=new Snapshot?[11],Fold=false,Pauses=[..source.Pauses]
+        };
+        Insert(index+1,copy);
+        return index+1;
+    }
+
     public void Insert(int i,Job value)
     {
         Job ShiftIds(Job j)=>j.Link(j.Edges.Select(e=>e.Id>i?e with{Id=e.Id+1}:e).ToArray());
