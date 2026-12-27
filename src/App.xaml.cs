@@ -45,6 +45,31 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var mode=new Prefs{Hourly=true,StatusDate=friday};
+            Job H(int hours,string link="")=>Shifts.Assign(new Job("Task "+hours,friday,1,0,[]).Link(link),hours,480,8,false);
+            var hr=Calendar.Calculate([H(2),H(3,"1"),H(2,"2FS+1h"),H(1,"3")],mode);
+            Check(hr[1].ClockStart==friday.AddHours(10)&&hr[2].ClockFinish==friday.AddHours(16)&&hr[3].Start==friday.AddDays(3),"Intraday chain and weekend");
+            Check(Calendar.Calculate([H(4),H(3)],mode)[1].Text("Slack hours")=="1","Hour display");
+            Check(Calendar.Calculate([H(3),H(3,"1") with{ShiftStart=720}],mode)[1].ClockStart==friday.AddHours(12),"Different shifts");
+            Check(Calendar.Calculate([H(6),H(4,"1")],mode with{Holidays=[friday.AddDays(3)]})[1].ClockFinish==friday.AddDays(4).AddHours(10),"Holiday within task");
+            Check(Calendar.Calculate([H(6),H(4,"1")],mode)[1].Expected==50,"Status progress for spillover");
+            Check(Calendar.Calculate([H(10) with{Pauses=[new(1,1)]}],mode)[0].ClockFinish==friday.AddDays(4).AddHours(10),"Split by one shift");
+            Check(Calendar.Calculate([H(2),H(3,"1") with{Limit=friday,Rule="Must finish on"}],mode)[1].ClockFinish==friday.AddHours(13),"Finish on same day");
+            try{Calendar.Calculate([H(6),H(4,"1")],mode with{Target=friday});throw new Exception("Target ignored");}catch(InvalidDataException){Log("PASS Reject infeasible hourly target");}
+            var continuous=Shifts.Assign(H(1),24,0,24,true);
+            Check(Calendar.Calculate([continuous],mode)[0].Text("Finish time")=="24:00","Midnight elapsed finish");
+            Check(Calendar.Calculate([H(8),H(1,"1FS-2h")],mode)[1].ClockStart==friday.AddHours(14),"Negative hour lag");
+            Check(hr[3].Critical&&hr[0].Critical,"Minute reverse pass");
+            Check(Calendar.Calculate([H(4),H(2,"1FF")],mode)[1].ClockStart==friday.AddHours(10),"Hourly FF");
+            Check(Calendar.Calculate([H(4),H(1,"1SS+2h")])[1].ClockStart==friday.AddHours(10),"Hourly SS auto");
+            Check(Calendar.Calculate([H(4),H(2,"1FS-25%")],mode)[1].ClockStart==friday.AddHours(11),"Minute percentage");
+            Check(Calendar.Calculate([H(4),H(2,"1SF+4h")],mode)[1].ClockStart==friday.AddHours(10),"Hourly SF");
+            Check(Calendar.Calculate([H(2),H(3,"1")],mode with{Target=friday})[0].ClockStart==friday.AddHours(11),"Hourly target");
+            Check(Calendar.Calculate([H(2),H(3,"1")])[1].Start==friday.AddDays(3),"Legacy daily schedules unchanged");
+            Check(Calendar.Calculate([H(4),H(3)],mode)[1].SlackMinutes==60,"One hour float");
+            Check(Edge.Parse("1SS-2h").ToString()=="1SS-2h","Hour lag text");
+        }
+        {
             var shiftJob=Shifts.Assign(new Job("Shift",friday,1,0,[]),10.5m,540,8,false);
             var shiftRow=Calendar.Calculate([shiftJob],new Prefs{StatusDate=friday})[0];
             Check(shiftRow.Finish==friday.AddDays(3)&&shiftRow.Text("Finish time")=="11:30"&&shiftRow.Expected==76,"Partial final shift and weekend");
@@ -207,6 +232,10 @@ public partial class App:Application
         tracked[5]=tracked[5] with{Cost=3800,Deadline=demo[5].Earliest.AddDays(20)};
         var comparison=new Plan();comparison.Set(demo,true);comparison.Baseline(false);
         tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
+        w.Reset([Shifts.Assign(new Job("Survey",friday,1,100,[]),2,480,8,false),Shifts.Assign(new Job("Design",friday,1,60,[1]),3,480,8,false),Shifts.Assign(new Job("Review",friday,1,0,[]).Link("2FS+1h"),2,480,8,false)],null,true,new Prefs{Hourly=true,ScaleMode="Hourly",Zoom=576,Columns="Name:145,Hours:65,Start time:94,Finish time:94,Links:88"});
+        w.Tools.SelectedIndex=6;Capture("hourly");
+        Check(w.Plan.Rows[2].ClockStart==friday.AddHours(14),"Hourly Gantt positions");
+        w.Zoom(28);Check(w.Plan.Settings.Hourly&&w.Plan.Rows[1].ClockStart==friday.AddHours(10),"Scale preserves schedule");
         w.Reset(tracked,null,true,new Prefs{Zoom=12,Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
         w.Tools.SelectedIndex=7;w.Table.SelectedIndex=2;Capture("tracking");
         foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value","My report","Check project"})
@@ -275,6 +304,16 @@ public partial class App:Application
         Check(Exchange.Import(xml)[1].Edges.Single()==new Edge(1,"FS",-25,true),"XML percentage lead");
         Exchange.Export(xml,Calendar.Calculate([task with{Rule="Must finish on",Limit=friday.AddDays(7)}]));
         var fixedDate=Exchange.Import(xml).Single();
+        var shortJob=Shifts.Assign(J("Prep",1),2.5m,480,8,false);
+        Exchange.Export(xml,Calendar.Calculate([shortJob,J("Build",1,"1FS+2h")],new Prefs{Hourly=true}));
+        var clockProject=Exchange.ImportProject(xml);
+        Check(clockProject.Settings.Hourly,"Enable clock for imported fractional jobs");
+        var fromHours=clockProject.Jobs;
+        Check(Shifts.Hours(fromHours[0])==2.5m,"XML partial duration");
+        Check(fromHours[1].Edges.Single().ToString()=="1FS+2h","XML hour lag "+fromHours[1].Edges.Single().ToString());
+        Store.Write(db,fromHours,new Prefs{Hourly=true,ScaleMode="Hourly",Zoom=576});
+        var reopened=Store.Load(db);
+        Check(reopened.Settings.Hourly&&Calendar.Calculate(reopened.Jobs,reopened.Settings)[1].ClockStart==friday.AddHours(12.5),"Hourly file round trip");
         Check(fixedDate.Rule=="Must finish on"&&fixedDate.Limit==friday.AddDays(7),"XML finish constraint");
         string? sample=Environment.GetEnvironmentVariable("ORCL_TEST_MPP");
         if(sample!=null){var m=Exchange.Import(sample);Check(m.Length>0,"MPP "+m.Length+" tasks");}

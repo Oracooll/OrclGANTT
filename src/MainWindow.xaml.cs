@@ -42,7 +42,7 @@ public partial class MainWindow:Window
         Group(Tasks,"Selection",("Edit",0xE70F,()=>EditJob(-1)),("Delete",0xE74D,Delete));
         Group(Tasks,"Progress",("Complete",0xE73E,Complete));
         Group(Tasks,"History",("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
-        Group(Views,"Timescale",("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)));
+        Group(Views,"Timescale",("Hourly",0xE823,()=>{Configure(Plan.Settings with{ScaleMode="Hourly",Zoom=576});GoToTask();}),("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)));
         Group(Views,"Navigate",("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
         Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
         Group(Projects,"Schedule",("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
@@ -115,7 +115,7 @@ public partial class MainWindow:Window
         if(Table.SelectedItems.Count>1)foreach(string key in new[]{"Edit","Move up","Move down","Link","Unlink","Fold","Indent","Outdent","Insert above"})buttons[key].IsEnabled=false;
         buttons["Details"].IsEnabled=Table.SelectedItems.Count==1&&Index>=0&&Index<Plan.Rows.Length&&!Plan.Rows[Index].Summary;
         foreach(var b in buttons.Values)b.Opacity=b.IsEnabled?1:.45;
-        foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
+        foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Hourly",Plan.Settings.ScaleMode=="Hourly"),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
             buttons[key].Background=on?Brushes.AliceBlue:Brushes.Transparent;
     }
     void KeyDownHandler(object sender,KeyEventArgs e)
@@ -179,7 +179,7 @@ public partial class MainWindow:Window
             bool native=file.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase);
             if(!native&&MessageBox.Show(this,L.T("Import named tasks and hierarchy? Custom calendars, resources, summary links and advanced fields are omitted. Durations and lags use whole working days. Check dates.","Импорт на наименуваните задачи и структурата? Календари, ресурси, връзки към обобщения и допълнителни полета се пропускат. Сроковете и отместванията са в цели работни дни. Проверете датите."),L.T("Import a copy","Импортиране на копие"),MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
             busy=true;IsEnabled=false;Cursor=Cursors.Wait;Status.Text=L.T("Opening schedule…","Зареждане…");
-            var jobs=await System.Threading.Tasks.Task.Run(()=>native?Store.Load(file):new Project(Exchange.Import(file),new()));
+            var jobs=await System.Threading.Tasks.Task.Run(()=>native?Store.Load(file):Exchange.ImportProject(file));
             Reset(jobs.Jobs,native?file:null,native,jobs.Settings);
         }catch(Exception e){Error(e);}
         finally{busy=false;IsEnabled=true;Cursor=null;UpdateCaption();}
@@ -216,7 +216,7 @@ public partial class MainWindow:Window
     {
         var rows=Plan.Rows;var s=Plan.Settings;
         var shown=query.Show(rows);
-        ChartTitle.Text=L.Tr("Gantt Chart")+(query!=new Query()?$"  ·  {shown.Length}/{rows.Length}   "+L.Tr("Filter & sort"):"");
+        ChartTitle.Text=L.Tr("Gantt Chart")+(s.Hourly||rows.Any(r=>r.ClockStart!=null)?"  ·  "+L.Tr("Hourly"):"")+(query!=new Query()?$"  ·  {shown.Length}/{rows.Length}   "+L.Tr("Filter & sort"):"");
 
         var start=rows.Length==0?DateTime.Today:rows.Min(Schedule.First);
         Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6-s.FirstDay)%7-7*Math.Ceiling((s.Left switch{"None"=>18,"ID"=>70,_=>180})/(7d*s.Zoom)));

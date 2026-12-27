@@ -81,6 +81,10 @@ public static class Calendar
             }
             if((degree[i]=j.After.Length)==0)ready.Enqueue(i);
         }
+        if(prefs.Hourly||jobs.Any(j=>j.Edges.Any(e=>e.HourLag)))
+            MinutePlan.Solve(jobs,prefs,clocks,degree,next,ready,rows);
+        else
+        {
         // Each task uses its own working-day index. Transfer link events through calendar dates.
         int Required(int i,int start,int target,Edge e)
         {
@@ -150,13 +154,14 @@ public static class Calendar
                 Expected=j.Days==0?(s<=asOf?100:0):Shifts.Expected(j,work),Successors=next[i].Select(x=>x.Target+1).ToArray()};
         }
         foreach(int i in order)rows[i]=rows[i] with{FreeSlack=Latest(i,late[i],starts)-starts[i]};
+        }
         for(int i=n-1;i>=0;i--)if(Group(jobs,i))
         {
             var leaves=rows[(i+1)..End(jobs,i)].Where(r=>!r.Summary).ToArray();
             var s=leaves.Min(r=>r.Start);var f=leaves.Max(r=>r.Finish);
             int weight=leaves.Sum(r=>r.Job.Days);
             int p=(int)Math.Round(weight==0?leaves.Average(r=>r.Job.Progress):leaves.Sum(r=>(double)r.Job.Days*r.Job.Progress)/weight);
-            rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f),Spent=leaves.All(x=>x.Job.Spent.HasValue)?leaves.Sum(x=>x.Job.Spent):null,Cost=leaves.Sum(x=>x.Job.Cost)},s,f,0,true);
+            rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f),Spent=leaves.All(x=>x.Job.Spent.HasValue)?leaves.Sum(x=>x.Job.Spent):null,Cost=leaves.Sum(x=>x.Job.Cost)},s,f,0,true){ClockStart=leaves.Min(x=>x.ClockStart),ClockFinish=leaves.Max(x=>x.ClockFinish)};
         }
         foreach(var i in Enumerable.Range(0,n))rows[i]=rows[i] with{ReferenceCost=jobs[i].Plans[prefs.Slot]?.Cost};
         int[] levels=new int[32];

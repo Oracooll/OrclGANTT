@@ -27,8 +27,8 @@ public partial class MainWindow
         var start=f.Text("Shift start",Shifts.Time(job.ShiftStart));
         var length=f.Text("Shift hours",(job.ShiftMinutes/60m).ToString("0.####"));
         var elapsed=f.Check("Elapsed",job.Elapsed);
-        f.Hint(L.T("One shift per working day (HH:mm). Elapsed uses midnight and 24 hours every day. Dependencies and chart use whole dates.",
-            "Една смяна на работен ден (HH:mm). Непрекъснатият режим използва 24 часа от полунощ всеки ден. Зависимостите и диаграмата са по дати."));
+        f.Hint(L.T("One shift per working day (HH:mm). Elapsed uses midnight and 24 hours every day. Enable hourly scheduling in Project options.",
+            "Една смяна на работен ден (HH:mm). Непрекъснатият режим използва 24 часа от полунощ всеки ден. Включете почасово планиране в настройките на проекта."));
         var show=f.Check("Show columns",true);
         f.ShowForm(()=>{
             bool continuous=elapsed.IsChecked==true;

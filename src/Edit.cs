@@ -14,7 +14,7 @@ public partial class MainWindow
         var duration=f.Text("Days",job.Days.ToString());var progress=f.Text("Progress",job.Progress.ToString());
         var links=f.Text("Links",string.Join(", ",job.Edges.Select(e=>e.ToString())));
         if(summary){duration.IsEnabled=date.IsEnabled=progress.IsEnabled=links.IsEnabled=false;duration.Text=Plan.Rows[i].Job.Days.ToString();progress.Text=Plan.Rows[i].Percent.TrimEnd('%');date.SelectedDate=Plan.Rows[i].Start;}
-        f.Hint(L.T("0 days = milestone. Links: 2FS, 3SS+1, 4FF-2, 5SF, 6FS-50%. Lag is in working days.","0 дни = етап. Връзки: 2FS, 3SS+1, 4FF-2, 5SF, 6FS-50%. Отместването е в работни дни."));
+        f.Hint(L.T("0 days = milestone. Links: 2FS, 3SS+1, 4FF-2, 5SF, 6FS-50%, 7FS+2h. Use h for hours or omit the unit for working days.","0 дни = етап. Връзки: 2FS, 3SS+1, 4FF-2, 5SF, 6FS-50%, 7FS+2h. Използвайте h за часове или число без единица за работни дни."));
         var rule=f.Pick("Constraint",job.Rule,Rules.Types);
         var limit=f.Field("Constraint date",new DatePicker{SelectedDate=job.Limit});
         rule.IsEnabled=limit.IsEnabled=!summary;

@@ -18,12 +18,13 @@ public record Prefs
     public string Expression {get;init;}="Progress - Expected";
     public decimal Low {get;init;}=-10;
     public decimal High {get;init;}=0;
+    public bool Hourly {get;init;}
     public DateTime? StatusDate {get;init;}
     public DateTime? Target {get;init;}
     public int Slot {get;init;}
     public int Threshold {get;init;}
     public bool ProgressLine {get;init;}=true;
-    public Prefs KeepProject(Prefs old)=>this with{Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold};
+    public Prefs KeepProject(Prefs old)=>this with{Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold,Hourly=old.Hourly};
     public string[] Titles {get;init;}=["Text 1","Text 2","Text 3","Number"];
     public int FirstDay {get;init;}
     public string ScaleMode {get;init;}="Auto";
@@ -54,7 +55,7 @@ public record Prefs
     public void Validate()
     {
         if(ReportKeys.Length is <1 or >10||ReportKeys.Distinct().Count()!=ReportKeys.Length||ReportKeys.Any(k=>k!="ID"&&!Fields.All.Contains(k)))throw new FormatException(L.T("Choose distinct report columns.","Изберете различни колони за отчета."));
-        if(Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily")
+        if(Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >720||ScaleMode=="Hourly"&&Zoom<360||ScaleMode!="Hourly"&&Zoom>48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily" or "Hourly")
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
         foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond})
@@ -64,14 +65,14 @@ public record Prefs
         Fields.Parse(Columns);
     }
 }
-public record Edge(int Id,string Type="FS",int Lag=0,bool Percentage=false)
+public record Edge(int Id,string Type="FS",int Lag=0,bool Percentage=false,bool HourLag=false)
 {
-    public override string ToString()=>Id+(Type=="FS"&&Lag==0?"":Type)+(Lag==0?"":Lag.ToString("+0;-0")+(Percentage?"%":""));
+    public override string ToString()=>Id+(Type=="FS"&&Lag==0?"":Type)+(Lag==0?"":Lag.ToString("+0;-0")+(Percentage?"%":HourLag?"h":""));
     public static Edge Parse(string text)
     {
-        var m=System.Text.RegularExpressions.Regex.Match(text.Trim().ToUpperInvariant(),@"^(\d+)\s*(FS|SS|FF|SF)?\s*([+-]\d+)?(D|%)?$");
-        if(!m.Success)throw new FormatException(L.T("Use links such as 2, 4SS+1, 7FF-2.","Пример за връзки 2, 4SS+1, 7FF-2."));
-        return new(int.Parse(m.Groups[1].Value),m.Groups[2].Success?m.Groups[2].Value:"FS",m.Groups[3].Success?int.Parse(m.Groups[3].Value):0,m.Groups[4].Value=="%");
+        var m=System.Text.RegularExpressions.Regex.Match(text.Trim().ToUpperInvariant(),@"^(\d+)\s*(FS|SS|FF|SF)?\s*([+-]\d+)?(D|%|H)?$");
+        if(!m.Success)throw new FormatException(L.T("Use links such as 2, 4SS+1, 7FF-2, 1FS+2h.","Пример за връзки 2, 4SS+1, 7FF-2, 1FS+2h."));
+        return new(int.Parse(m.Groups[1].Value),m.Groups[2].Success?m.Groups[2].Value:"FS",m.Groups[3].Success?int.Parse(m.Groups[3].Value):0,m.Groups[4].Value=="%",m.Groups[4].Value=="H");
     }
 }
 public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] After)
@@ -121,13 +122,18 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
     public int Threshold {get;init;}
     public DateTime LateStart {get;init;}
     public DateTime LateFinish {get;init;}
+    public DateTime? ClockStart {get;init;}
+    public DateTime? ClockFinish {get;init;}
+    public DateTime? ProgressAt {get;init;}
+    public int? SlackMinutes {get;init;}
+    public int? FreeMinutes {get;init;}
     public int FreeSlack {get;init;}
     public int Expected {get;init;}
     public int Depth {get;init;}
     public int[] Successors {get;init;}=[];
     public (DateTime From,DateTime To)[] Breaks {get;init;}=[];
     public bool Missed=>Job.Deadline is DateTime d&&(Job.ActualFinish??Finish)>d;
-    public bool Critical=>!Summary&&Slack<=Threshold;
+    public bool Critical=>!Summary&&(SlackMinutes is int minutes?minutes<=Threshold*Job.ShiftMinutes:Slack<=Threshold);
     public string State=>Job.Progress==100?"Complete":Finish<AsOf?"Overdue":Expected>Job.Progress?"Behind":Job.Progress==0?"Not started":"On track";
     public string DisplayName=>new string(' ',Job.Level*4)+(Summary?(Job.Fold?"▶ ":"▼ "):"")+Job.Name;
     public string Text(string key)=>key switch{
@@ -138,8 +144,10 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Formula"=>Formula,"Indicator"=>Indicator,"Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
         "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
         "Hours"=>Summary?"":Shifts.Hours(Job).ToString("0.####"),
-        "Start time"=>Summary?"":Shifts.Time(Job.ShiftStart),
-        "Finish time"=>Summary?"":Shifts.Time(Job.ShiftStart+(Job.Days==0?0:Job.TailMinutes==0?Job.ShiftMinutes:Job.TailMinutes)),
+        "Slack hours"=>Summary?"":((SlackMinutes??Slack*Job.ShiftMinutes)/60m).ToString("0.##"),
+        "Free hours"=>Summary?"":((FreeMinutes??FreeSlack*Job.ShiftMinutes)/60m).ToString("0.##"),
+        "Start time"=>ClockStart?.ToString("HH:mm")??(Summary?"":Shifts.Time(Job.ShiftStart)),
+        "Finish time"=>ClockFinish is DateTime clock?(clock.Date>Finish?"24:00":clock.ToString("HH:mm")):Summary?"":Shifts.Time(Job.ShiftStart+(Job.Days==0?0:Job.TailMinutes==0?Job.ShiftMinutes:Job.TailMinutes)),
         "Elapsed"=>!Summary&&Job.Elapsed?"✓":"","Source"=>Job.Source,"Actual cost"=>Job.Spent?.ToString("0.00")??"","Baseline cost"=>ReferenceCost?.ToString("0.00")??"","Cost variance"=>(Job.Cost-ReferenceCost)?.ToString("0.00")??"",
         "Deadline"=>Job.Deadline?.ToString("dd.MM.yy")??"","Fixed cost"=>Job.Cost.ToString("0.00"),
         "Actual start"=>Job.ActualStart?.ToString("dd.MM.yy")??"","Actual finish"=>Job.ActualFinish?.ToString("dd.MM.yy")??"",
@@ -244,7 +252,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=10=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=11=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -258,7 +266,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=10,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=11,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

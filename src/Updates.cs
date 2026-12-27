@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    internal const string VersionText="1.0.0";
+    internal const string VersionText="1.0.1";
     const string Repo="https://github.com/Oracooll/OrclGANTT";
     static string Releases=>Path.Combine(L.Home,"Releases");
     static string Active=>Path.Combine(L.Home,"active.txt");

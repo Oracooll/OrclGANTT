@@ -188,14 +188,14 @@ public partial class MainWindow
     void ScaleDialog()
     {
         var f=new Form(this,"Timescale");var s=Plan.Settings;
-        var mode=f.Pick("Timescale",s.ScaleMode,["Auto","Daily","Weekly","Monthly"]);
+        var mode=f.Pick("Timescale",s.ScaleMode,["Auto","Daily","Weekly","Monthly","Hourly"]);
         var pix=f.Text("Pixels per day",s.Zoom.ToString());
         string[] days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
         var first=f.Pick("First day",days[s.FirstDay],days);
-        f.Hint(L.T("2–48 pixels/day. Minimum 22 for daily labels, 9 for weekly and 3 for monthly.","2–48 пиксела/ден. Минимум 22 за дневни, 9 за седмични и 3 за месечни надписи."));
+        f.Hint(L.T("Hourly 360–720, otherwise 2–48 pixels/day. Minimum 22 for daily labels, 9 for weekly and 3 for monthly.","По часове 360–720, иначе 2–48 пиксела/ден. Минимум 22 за дневни, 9 за седмични и 3 за месечни надписи."));
         f.ShowForm(()=>{
             var key=(string)mode.SelectedValue;
-            Configure(s with{ScaleMode=key,Zoom=Math.Max(int.Parse(pix.Text),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex});
+            Configure(s with{ScaleMode=key,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex});
         });
     }
 }

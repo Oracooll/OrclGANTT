@@ -72,6 +72,8 @@ public partial class MainWindow
         var original=Plan.Rows.Length==0?DateTime.Today:Plan.Rows.Min(r=>r.Start);
         var start=f.Field("Project start",new DatePicker{SelectedDate=original,IsEnabled=Plan.Rows.Length>0});
         var status=f.Field("Status date",new DatePicker{SelectedDate=s.StatusDate});
+        var hourly=f.Check("Hourly scheduling",s.Hourly);
+        f.Hint(L.T("Hourly links (1FS+2h) also enable minute precision across the project.","Връзки с часове (1FS+2h) също включват точност до минута за целия проект."));
         var line=f.Check("Progress line",s.ProgressLine);
         var threshold=f.Text("Critical threshold",s.Threshold.ToString());
         var target=f.Field("Project finish",new DatePicker{SelectedDate=s.Target});
@@ -81,7 +83,7 @@ public partial class MainWindow
             int delta=((start.SelectedDate??original)-original).Days;
             if(delta!=0&&target.SelectedDate!=null)throw new FormatException(L.T("Clear the finish target before moving start.","Изчистете целевия край преди преместване на началото."));
             int i=Index;
-            Plan.Set(delta==0?Plan.Jobs:Schedule.MoveStart(Plan.Jobs,delta),false,s with{StatusDate=status.SelectedDate,Target=target.SelectedDate,Threshold=int.Parse(threshold.Text),ProgressLine=line.IsChecked==true});
+            Plan.Set(delta==0?Plan.Jobs:Schedule.MoveStart(Plan.Jobs,delta),false,s with{Hourly=hourly.IsChecked==true,StatusDate=status.SelectedDate,Target=target.SelectedDate,Threshold=int.Parse(threshold.Text),ProgressLine=line.IsChecked==true});
             Refresh(i);
         });
     }

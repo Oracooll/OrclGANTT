@@ -20,9 +20,11 @@ public class Strip:FrameworkElement
     }
     public static readonly DependencyProperty ItemProperty=DependencyProperty.Register(nameof(Item),typeof(Row),typeof(Strip),new FrameworkPropertyMetadata(null,FrameworkPropertyMetadataOptions.AffectsRender));
     public Row? Item {get=>(Row?)GetValue(ItemProperty);set=>SetValue(ItemProperty,value);}
-    static double X(DateTime d)=>(d-Origin).Days*Zoom;
-    static double Begin(Row r)=>X(r.Start)+(r.Job.Days==0?Zoom*.5-7:1);
-    static double End(Row r)=>r.Job.Days==0?Begin(r)+14:X(r.Finish)+Zoom-1;
+    static double X(DateTime d)=>(d-Origin).TotalDays*Zoom;
+    static DateTime? DisplayStart(Row r)=>r.ClockStart??(Settings.ScaleMode=="Hourly"&&!r.Summary?r.Start.AddMinutes(r.Job.ShiftStart):null);
+    static DateTime? DisplayEnd(Row r)=>r.ClockFinish??(Settings.ScaleMode=="Hourly"&&!r.Summary?r.Finish.AddMinutes(r.Job.ShiftStart+(r.Job.TailMinutes==0?r.Job.ShiftMinutes:r.Job.TailMinutes)):null);
+    static double Begin(Row r)=>DisplayStart(r) is DateTime start?X(start)+(r.Job.Days==0?-7:0):X(r.Start)+(r.Job.Days==0?Zoom*.5-7:1);
+    static double End(Row r)=>r.Job.Days==0?Begin(r)+14:DisplayEnd(r) is DateTime finish?Math.Max(Begin(r)+3,X(finish)):X(r.Finish)+Zoom-1;
     public static double Size=>Math.Max(Settings.RowSize,Settings.Height+14+(Settings.Above!="None"?24:0)+(Settings.Below!="None"?24:0));
     public static void Layout(Prefs s,Row[] rows)
     {
@@ -107,11 +109,19 @@ public class Strip:FrameworkElement
             if(s.Shade&&step==1&&!week.Working(d))dc.DrawRectangle(ColorOf("#168099B3"),null,new Rect(x,0,Zoom,ActualHeight));
             if(Item==null&&x>=PrintOffset)
             {
-                if(month){if(step*Zoom>=55){Label(d.ToString("yyyy",culture),x+6,11);Label(d.ToString(step*Zoom<90?"MMM":"MMMM",culture),x+6,34,width:step*Zoom-10);}}
+                if(s.ScaleMode=="Hourly"){
+                    Label(d.ToString("ddd dd MMM yyyy",culture),x+6,11);
+                    for(int hour=0;hour<24;hour+=Zoom<528?2:1)
+                        Label(hour.ToString("00"),x+Zoom*hour/24d+3,34);
+                }
+                else if(month){if(step*Zoom>=55){Label(d.ToString("yyyy",culture),x+6,11);Label(d.ToString(step*Zoom<90?"MMM":"MMMM",culture),x+6,34,width:step*Zoom-10);}}
                 else if(step==1){if(i%7==0)Label(d.ToString("MMM yyyy",culture),x+6,11);Label(d.ToString("dd"),x+6,34);}
                 else{Label(d.ToString("MMM yy",culture),x+5,12);Label(d.ToString("dd MMM",culture),x+5,34);}
             }
-            if(s.Grid||Item==null)dc.DrawRectangle(ColorOf("#DBE4EE"),null,new Rect(x,Item==null&&step==1&&i%7!=0?23:0,1,ActualHeight));
+            if(s.ScaleMode=="Hourly"&&(s.Grid||Item==null))
+                for(int hour=1;hour<24;hour++)
+                    dc.DrawRectangle(ColorOf(hour%6==0?"#CCDCE9":"#EAF0F5"),null,new Rect(x+Zoom*hour/24d,23*(Item==null?1:0),1,ActualHeight));
+            if(s.Grid||Item==null)dc.DrawRectangle(ColorOf("#DBE4EE"),null,new Rect(x,Item==null&&step==1&&i%7!=0&&s.ScaleMode!="Hourly"?23:0,1,ActualHeight));
         }
         double today=X(DateTime.Today);
         if(s.Today&&today>=0&&today<ActualWidth)dc.DrawRectangle(Brushes.Coral,null,new Rect(today,0,2,ActualHeight));
@@ -156,7 +166,8 @@ public class Strip:FrameworkElement
             if(r.Job.Progress>0)
             {
                 double filled=width*r.Job.Progress/100;
-                if(r.Breaks.Length>0&&r.Job.Progress<100)
+                if(r.ProgressAt is DateTime at)filled=r.Job.Progress==100?width:Math.Clamp(X(at)-left,0,width);
+                else if(r.Breaks.Length>0&&r.Job.Progress<100)
                 {
                     double fraction=r.Job.Days*r.Job.Progress/100d;
                     int extra=r.Job.Pauses.Where(p=>p.After<fraction).Sum(p=>p.Gap);
@@ -170,7 +181,7 @@ public class Strip:FrameworkElement
             if(s.Critical&&r.Critical)dc.DrawRoundedRectangle(null,new Pen(fill,2),new Rect(left,mid-h/2,width,h),radius,radius);
             foreach(var pause in r.Breaks)
             {
-                double x=X(pause.From),to=X(pause.To)+Zoom;
+                double x=X(pause.From),to=X(pause.To)+(r.ClockStart==null?Zoom:0);
                 dc.DrawRectangle(Brushes.White,null,new Rect(x,mid-h/2-1,to-x,h+2));
                 dc.DrawLine(new Pen(fill,2){DashStyle=DashStyles.Dot},new(x,mid),new(to,mid));
             }

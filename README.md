@@ -130,3 +130,14 @@ dotnet OrclGANTT.dll --batch xml plan.ogantt exchange.xml
 Versions follow 1.0.0, 1.0.1 through 1.0.999, then 1.1.0. Keep .ogantt as the editable master. No resource module, VBA, COM or MPP writer.
 
 Автоматизация и проверка на графици. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 1.0.1 · Hourly scheduling and Gantt timescale
+
+1. Back up your original .ogantt file. Existing schedules retain daily calculation unless hourly scheduling is selected or an hour lag is entered.
+2. Select **Tracking → Project options → Hourly scheduling**. Select each task and use **Tracking → Working time** for duration, shift start and shift length. For example, enter 2.5 hours for preparation and 3 for review, both with an 08:00 shift of 8 hours.
+3. Link the review to task 1 with **1FS+2h**. It starts at 12:30 and ends at 15:30 on the same working day. Use FS, SS, FF or SF. Signed whole hours, working days and percentages are supported. An hour lag enables minute calculation for the whole schedule while that link exists.
+4. Choose **View → Hourly** for the chart. The timescale alone does not change calculation. Format → Columns offers Start time, Finish time, Slack hours and Free hours.
+
+Each task has one daily shift. Pauses and date constraints are day based. Calendars, intra-day starts, baseline times and splits may differ after Project XML or MPP import. Imported tasks with a partial day or an hourly link enable minute calculation. Keep .ogantt as your master. MPP import only.
+
+Почасово планиране и часова скала на Гант. Преди запис направете резервно копие. Старите версии не отварят новите записи.

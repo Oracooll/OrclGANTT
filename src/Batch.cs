@@ -22,7 +22,7 @@ internal static class Batch
         string ext=Path.GetExtension(args[1]).ToLowerInvariant();
         var project=ext switch{
             ".ogantt"=>Store.Load(args[1]),
-            ".mpp" or ".xml"=>new Project(Exchange.Import(args[1]),new()),
+            ".mpp" or ".xml"=>Exchange.ImportProject(args[1]),
             _=>throw new ArgumentException("Use .ogantt, .mpp or .xml")};
         var rows=Calendar.Calculate(project.Jobs,project.Settings);
         if(args[0]=="validate")return;
