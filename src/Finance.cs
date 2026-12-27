@@ -19,7 +19,7 @@ public partial class MainWindow
     void Finance()
     {
         var p=Plan.Settings;
-        var panel=new StackPanel{Width=976};
+        var panel=new StackPanel{Width=1000};
         var tasks=Plan.Rows.Where(x=>!x.Summary).ToArray();
         var rows=tasks.Where(x=>x.Job.Plans[p.Slot]!=null).Select(x=>(Task:x,M:Metrics.For(x.Job,x.Job.Plans[p.Slot]!,p.StatusDate??DateTime.Today))).ToArray();
         panel.Children.Add(LabelOf(L.Tr("Baseline")+" "+p.Slot+"    •    "+rows.Length+" / "+tasks.Length+" "+L.T("tasks with a saved budget","задачи със запазен бюджет"),16,true));

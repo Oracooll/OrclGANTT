@@ -11,6 +11,10 @@ public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost);
 public record Pause(int After,int Gap);
 public record Prefs
 {
+    public string[] ReportKeys {get;init;}=["WBS","Name","Start","Finish","Progress","Status"];
+    public string ReportTitle {get;init;}="";
+    public bool ReportVisible {get;init;}
+    public bool HideGroups {get;init;}
     public string Expression {get;init;}="Progress - Expected";
     public decimal Low {get;init;}=-10;
     public decimal High {get;init;}=0;
@@ -49,6 +53,7 @@ public record Prefs
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
+        if(ReportKeys.Length is <1 or >10||ReportKeys.Distinct().Count()!=ReportKeys.Length||ReportKeys.Any(k=>k!="ID"&&!Fields.All.Contains(k)))throw new FormatException(L.T("Choose distinct report columns.","Изберете различни колони за отчета."));
         if(Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily")
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
@@ -231,7 +236,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=6=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=7=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -245,7 +250,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=6,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=7,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

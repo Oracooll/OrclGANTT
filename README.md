@@ -94,3 +94,9 @@ Format → Formula evaluates one arithmetic expression per row. Use Days, Progre
 Tracking → Details records actual cost. Reports → Earned value includes tasks with a budget in the selected baseline. PV accrues evenly over calendar days, EV follows progress. CV = EV − AC, SV = EV − PV, CPI = EV / AC, SPI = EV / PV and EAC = budget / CPI. Missing costs and undefined ratios show a dash.
 
 Анализ на усвоената стойност и реалните разходи. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 0.7.0 · Custom table reports and CSV export
+
+Reports → Design report saves up to ten ordered columns, title, summary and visibility choices. Open My report to jump to a task or export a UTF-8 semicolon CSV. Spreadsheet formula prefixes are quoted as text. Also widens the cost analysis table.
+
+Редактор на таблични отчети и износ в CSV. Преди запис направете резервно копие. Старите версии не отварят новите записи.

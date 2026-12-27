@@ -38,6 +38,11 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            Check(Csv.Cell("a;\"b")=="\"a;\"\"b\"","CSV quote escaping");
+            Check(Csv.Cell("  =X").StartsWith("\"'"),"CSV spreadsheet formula protection");
+            try{new Prefs{ReportKeys=["Name","Name"]}.Validate();throw new Exception("Duplicate columns");}catch(FormatException){Log("PASS Unique columns");}
+        }
+        {
             var budgetTask=new Job("EVM",friday,3,50,[]){Spent=60,Cost=120};
             var metric=Metrics.For(budgetTask,new Snapshot(friday,friday.AddDays(3),2,200),friday);
             Check(metric.Earned==100&&metric.Planned==50&&metric.Cpi==100m/60&&metric.Spi==2,"Earned value ratios");
@@ -168,7 +173,7 @@ public partial class App:Application
         tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
         w.Reset(tracked,null,true,new Prefs{Zoom=12,Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
         w.Tools.SelectedIndex=7;w.Table.SelectedIndex=2;Capture("tracking");
-        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value"})
+        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value","My report"})
         {
             bool opened=false;
             var button=Walk(w.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);
@@ -191,7 +196,7 @@ public partial class App:Application
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Table.SelectedIndex=1;
-        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula"})
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula","Design report"})
         {
             bool opened=false,applied=false;
             var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);
