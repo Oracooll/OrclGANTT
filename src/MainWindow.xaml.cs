@@ -1,0 +1,238 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.IO;
+using Microsoft.Win32;
+
+namespace OrclGANTT;
+public partial class MainWindow:Window
+{
+    internal readonly Plan Plan=new();
+    string? path;
+    Project? saved;
+    bool busy;
+    readonly Dictionary<string,Button> buttons=[];
+    bool Dirty=>saved!=Plan.Current;
+    int Index=>Table.SelectedItem is Row r?r.Id-1:-1;
+    public MainWindow()
+    {
+        InitializeComponent();DataContext=Plan;
+        Width=Math.Min(Width,SystemParameters.WorkArea.Width);
+        Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        BuildRibbon();
+        Table.SelectionChanged+=(_,_)=>Enable();
+        Table.MouseDoubleClick+=DoubleClick;
+        Table.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,new System.Windows.Controls.Primitives.DragCompletedEventHandler((_,e)=>{
+            if(Ancestor<System.Windows.Controls.Primitives.DataGridColumnHeader>(e.OriginalSource as DependencyObject)==null)return;
+            var specs=Table.Columns.Skip(1).Take(Table.Columns.Count-2).Select(c=>c.SortMemberPath+":"+Math.Clamp((int)Math.Round(c.ActualWidth),36,600));
+            Run(()=>Configure(Plan.Settings with{Columns=string.Join(",",specs)}));
+        }),true);
+        SizeChanged+=(_,_)=>Pin();
+        PreviewKeyDown+=KeyDownHandler;
+        Closing+=(_,e)=>{try{e.Cancel=busy||!Discard();}catch(Exception ex){e.Cancel=true;Error(ex);}};
+        Reset([],null,true);
+    }
+    void BuildRibbon()
+    {
+        Group(Files,"Project",("New",0xE710,New),("Open",0xE8DA,Open),("Save",0xE74E,()=>Save(false)),("Save as",0xE792,()=>Save(true)));
+        Group(Files,"Exchange",("Export XML",0xEDE1,Export));
+        Group(Files,"Explore",("Sample",0xE8A5,Sample));
+        Group(Tasks,"Insert",("Add task",0xE710,()=>EditJob(1)),("Milestone",0xE734,()=>EditJob(0)));
+        Group(Tasks,"Selection",("Edit",0xE70F,()=>EditJob(-1)),("Delete",0xE74D,Delete));
+        Group(Tasks,"Progress",("Complete",0xE73E,Complete));
+        Group(Tasks,"History",("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
+        Group(Views,"Timescale",("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)));
+        Group(Views,"Navigate",("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
+        Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
+        Group(Projects,"Schedule",("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
+        Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Clear baseline",0xE75C,()=>Baseline(true)));
+        Group(Projects,"Dependencies",("Link",0xE71B,()=>SetLinks(true)),("Unlink",0xE711,()=>SetLinks(false)));
+        Group(Views,"Outline",("Move up",0xE74A,()=>Refresh(Plan.Move(Index,-1))),("Move down",0xE74B,()=>Refresh(Plan.Move(Index,1))));
+        Group(Projects,"Insert",("Insert above",0xE710,()=>EditJob(1,true)));
+        Group(Formats,"Chart",("Bar styles",0xE790,Styles),("Show links",0xE71B,()=>Configure(Plan.Settings with{Links=!Plan.Settings.Links})),("Show baseline",0xE9D2,()=>Configure(Plan.Settings with{Baseline=!Plan.Settings.Baseline})));
+        Group(Formats,"Grid",("Columns",0xE8A1,Columns),("Default",0xE777,ResetFormat));
+        Group(Views,"Outline",("Expand all",0xE70D,()=>FoldAll(false)),("Collapse all",0xE70E,()=>FoldAll(true)),("Find",0xE721,FindTask));
+        Group(HelpBar,"Language",("Български",0xE774,()=>LanguageSwitch(true)),("English",0xE774,()=>LanguageSwitch(false)));
+        Group(HelpBar,"Updates",("Check for updates",0xE895,UpdateCheck),("Previous versions",0xE7A7,Previous),("About",0xE946,About));
+        Localize();
+    }
+    void Group(Panel host,string title,params (string Name,int Glyph,Action Action)[] items)
+    {
+        var box=new StackPanel();
+        var line=new StackPanel{Orientation=Orientation.Horizontal};
+        box.Children.Add(line);
+        foreach(var item in items)
+        {
+            var icon=new TextBlock{Text=char.ConvertFromUtf32(item.Glyph),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=21,Foreground=StripColor(item.Name),HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,5)};
+            var content=new StackPanel();content.Children.Add(icon);
+            content.Children.Add(new TextBlock{Text=L.Tr(item.Name),HorizontalAlignment=HorizontalAlignment.Center});
+            var b=new Button{Content=content,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(5,6,5,5),MinWidth=61,Margin=new Thickness(1)};
+            System.Windows.Automation.AutomationProperties.SetName(b,item.Name);
+            b.Click+=(_,_)=>Run(item.Action);line.Children.Add(b);buttons[item.Name]=b;
+        }
+        box.Children.Add(new TextBlock{Text=L.Tr(title),HorizontalAlignment=HorizontalAlignment.Center,Foreground=Brushes.SlateGray,FontSize=11,Margin=new Thickness(0,4,0,0)});
+        host.Children.Add(new Border{Child=box,BorderThickness=new Thickness(0,0,1,0),BorderBrush=Brushes.Gainsboro,Padding=new Thickness(9,0,9,0),VerticalAlignment=VerticalAlignment.Center});
+    }
+    static Brush StripColor(string name)=>name switch {"Delete"=>Brushes.IndianRed,"Milestone"=>Brushes.DarkOrange,"Complete" or "Add task"=>Brushes.Teal,_=>Brushes.SteelBlue};
+    void Enable()
+    {
+        foreach(string name in new[]{"Edit","Delete","Complete","Go to task"})buttons[name].IsEnabled=Index>=0;
+        buttons["Move up"].IsEnabled=buttons["Move down"].IsEnabled=Index>=0;
+        buttons["Undo"].IsEnabled=Plan.CanUndo;buttons["Redo"].IsEnabled=Plan.CanRedo;
+        foreach(var name in new[]{"Indent","Outdent","Fold","Link","Unlink","Insert above"})buttons[name].IsEnabled=Index>=0;
+        if(Index>=0&&Index<Plan.Rows.Length)
+        {
+            buttons["Fold"].IsEnabled=Plan.Rows[Index].Summary;
+            buttons["Complete"].IsEnabled=buttons["Link"].IsEnabled=buttons["Unlink"].IsEnabled=!Plan.Rows[Index].Summary;
+            buttons["Indent"].IsEnabled=Index>0&&Plan.Jobs[Index-1].Level>=Plan.Jobs[Index].Level;
+            buttons["Outdent"].IsEnabled=Plan.Jobs[Index].Level>0;
+        }
+        foreach(var b in buttons.Values)b.Opacity=b.IsEnabled?1:.45;
+        foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
+            buttons[key].Background=on?Brushes.AliceBlue:Brushes.Transparent;
+    }
+    void KeyDownHandler(object sender,KeyEventArgs e)
+    {
+        if(e.OriginalSource is TextBox)return;
+        if(e.Key==Key.Enter && !Table.IsKeyboardFocusWithin)return;
+        string? command=Keyboard.Modifiers switch{
+            ModifierKeys.Control=>e.Key switch {Key.N=>"New",Key.O=>"Open",Key.S=>"Save",Key.Z=>"Undo",Key.Y=>"Redo",Key.F=>"Find",_=>null},
+            ModifierKeys.None=>e.Key switch{Key.Insert=>"Add task",Key.Delete=>"Delete",Key.Enter or Key.F2=>"Edit",_=>null},_=>null};
+        if(command!=null&&buttons[command].IsEnabled){e.Handled=true;buttons[command].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+    }
+    void Error(Exception e)=>MessageBox.Show(this,e.GetBaseException().Message,"OrclGANTT",MessageBoxButton.OK,MessageBoxImage.Warning);
+    void Run(Action action){if(busy)return;try{action();}catch(Exception e){Error(e);}}
+    bool Discard()
+    {
+        if(!Dirty)return true;
+        return MessageBox.Show(this,L.T("Save your changes before continuing?","Да се запишат ли промените?"),"OrclGANTT",MessageBoxButton.YesNoCancel,MessageBoxImage.Question) switch
+        { MessageBoxResult.Yes=>Save(false),MessageBoxResult.No=>true,_=>false };
+    }
+    void FirstTask(object sender,RoutedEventArgs e)=>Run(()=>EditJob(1));
+    void OpenProject(object sender,RoutedEventArgs e)=>Run(Open);
+    void TrySample(object sender,RoutedEventArgs e)=>Run(Sample);
+    void New(){if(Discard())Reset([],null,true);}
+    internal static Job[] Demo()
+    {
+        var date=Calendar.Work(DateTime.Today);
+        Job J(string name,int d,int p,params int[] links)=>new(name,date,d,p,links);
+        return [J("Site survey",3,100),J("Concept design",6,60,1),J("Cost estimate",4,50,1),J("Design approval",0,0,2,3),J("Procurement",8,0,4),J("Site preparation",5,0,4),J("Installation",7,0,5,6),J("Handover",0,0,7)];
+    }
+    void Sample(){if(Discard())Reset(Example(),null,false);}
+    internal static Job[] Example()
+    {
+        var list=Demo().Select((j,i)=>j.Link(j.Edges.Select(e=>e with{Id=e.Id+1}).ToArray()) with{Level=i<4?1:0}).ToList();
+        string[] names=["Заснемане","Идеен проект","Количествена сметка","Одобрение","Доставки","Подготовка на обекта","Монтаж","Предаване"];
+        if(L.Bg)for(int i=0;i<list.Count;i++)list[i]=list[i] with{Name=names[i]};
+        list.Insert(0,new Job(L.T("Design phase","Проектиране"),list[0].Earliest,1,0,[]));
+        return list.ToArray();
+    }
+    internal void Reset(Job[] jobs,string? file,bool clean,Prefs? prefs=null)
+    {
+        Plan.Set(jobs,true,prefs);path=file;saved=clean?Plan.Current:null;Tools.SelectedIndex=1;Refresh(0);if(jobs.Length==0)Scroll(0);else Scroll((Plan.Rows.Min(r=>r.Start)-Strip.Origin).Days*Strip.Zoom-(Plan.Settings.Left switch{"None"=>Strip.Zoom==10?70:Strip.Zoom==28?28:40,"ID"=>70,_=>180}));
+    }
+    bool Save(bool copy)
+    {
+        string? dest=path;
+        if(copy||dest==null)
+        {
+            var dialog=new SaveFileDialog{Filter=L.T("OrclGANTT project|*.ogantt","Проект OrclGANTT|*.ogantt"),DefaultExt=".ogantt",FileName=path==null?"Project.ogantt":Path.GetFileName(path)};
+            if(dialog.ShowDialog(this)!=true)return false;
+            dest=dialog.FileName;
+        }
+        if(!dest.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase))throw new IOException(L.T("Use the .ogantt extension.","Използвайте разширение .ogantt."));
+        Store.Write(dest,Plan.Jobs,Plan.Settings);path=dest;saved=Plan.Current;UpdateCaption();return true;
+    }
+    async void Open()
+    {
+        try{
+            var dialog=new OpenFileDialog{Filter=L.T("Schedules|*.ogantt;*.mpp;*.xml|OrclGANTT|*.ogantt|Microsoft Project|*.mpp;*.xml","Графици|*.ogantt;*.mpp;*.xml|OrclGANTT|*.ogantt|Microsoft Project|*.mpp;*.xml")};
+            if(dialog.ShowDialog(this)!=true||!Discard())return;
+            string file=dialog.FileName;
+            bool native=file.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase);
+            if(!native&&MessageBox.Show(this,L.T("Import named tasks and hierarchy? Custom calendars, resources, summary links and advanced fields are omitted. Durations and lags use whole working days. Check dates.","Импорт на наименуваните задачи и структурата? Календари, ресурси, връзки към обобщения и допълнителни полета се пропускат. Сроковете и отместванията са в цели работни дни. Проверете датите."),L.T("Import a copy","Импортиране на копие"),MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+            busy=true;IsEnabled=false;Cursor=Cursors.Wait;Status.Text=L.T("Opening schedule…","Зареждане…");
+            var jobs=await System.Threading.Tasks.Task.Run(()=>native?Store.Load(file):new Project(Exchange.Import(file),new()));
+            Reset(jobs.Jobs,native?file:null,native,jobs.Settings);
+        }catch(Exception e){Error(e);}
+        finally{busy=false;IsEnabled=true;Cursor=null;UpdateCaption();}
+    }
+    void Export()
+    {
+        var dialog=new SaveFileDialog{Filter=L.T("Project XML|*.xml","Проект XML|*.xml"),DefaultExt=".xml",FileName="Schedule.xml"};
+        if(dialog.ShowDialog(this)!=true)return;
+        if(!dialog.FileName.EndsWith(".xml",StringComparison.OrdinalIgnoreCase))throw new IOException(L.T("Use the .xml extension.","Използвайте разширение .xml."));
+        Exchange.Export(dialog.FileName,Plan.Rows);
+        MessageBox.Show(this,L.T("Exported basic task data. Verify durations and progress in the receiving application. Keep the .ogantt file as your master copy.","Експортирани са основните данни. Проверете продължителността и напредъка в другото приложение. Пазете файла .ogantt."),"Project XML");
+    }
+    void Complete()
+    {
+        int i=Index;if(i<0)return;
+        var jobs=(Job[])Plan.Jobs.Clone();jobs[i]=jobs[i] with{Progress=100};Plan.Set(jobs);Refresh(i);
+    }
+    void Delete()
+    {
+        int i=Index;
+        if(i>=0&&MessageBox.Show(this,L.T("Delete this task, its children and links?","Изтриване на задачата, подзадачите и връзките?")+"\n"+Plan.Jobs[i].Name,L.Tr("Delete"),MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+        {Plan.Delete(i+1);Refresh(i);}
+    }
+    void History(bool forward){int i=Index;Plan.Back(forward);Refresh(i);}
+    void UpdateCaption()
+    {
+        Caption.Text=(path==null?L.T("Untitled","Без име"):Path.GetFileName(path))+(Dirty?L.T("  •  Unsaved","  •  Незапазен"):"");
+        Title=Caption.Text+" — OrclGANTT "+VersionText;
+        var rows=Plan.Rows.Where(r=>!r.Summary).ToArray();
+        Status.Text=rows.Length==0?L.T("Ready","Готовност"):$"{rows.Length} {L.T("tasks","задачи")}   •   {rows.Count(r=>r.Job.Progress==100)} {L.T("complete","завършени")}   •   {rows.Min(r=>r.Start):dd.MM.yyyy} – {rows.Max(r=>r.Finish):dd.MM.yyyy}";
+    }
+    internal void Refresh(int i)
+    {
+        var rows=Plan.Rows;var s=Plan.Settings;
+        var visible=new List<Row>();
+        for(int k=0;k<rows.Length;k++)
+        {
+            var r=rows[k];visible.Add(r);
+            if(r.Summary&&r.Job.Fold)k=Calendar.End(Plan.Jobs,k)-1;
+        }
+        var shown=visible.ToArray();
+
+        var start=rows.Length==0?DateTime.Today:rows.Min(r=>r.Job.BaseStart is DateTime d&&d<r.Start?d:r.Start);
+        Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6)%7-7*Math.Ceiling((s.Left switch{"None"=>18,"ID"=>70,_=>180})/(7d*s.Zoom)));
+        Strip.Layout(s,shown);
+        int days=rows.Length==0?0:(rows.Max(r=>r.Job.BaseFinish is DateTime d&&d>r.Finish?d:r.Finish)-Strip.Origin).Days;
+        double width=Math.Max(2000,(days+40)*Strip.Zoom+250);
+        Table.RowHeight=Strip.Size;Table.GridLinesVisibility=s.Grid?DataGridGridLinesVisibility.Horizontal:DataGridGridLinesVisibility.None;
+        Timeline.Width=width;Scale.Width=width;Scale.InvalidateVisual();
+        SetupColumns();
+        Empty.Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
+        Table.ItemsSource=shown;Table.Items.Refresh();
+        if(shown.Length>0){Table.SelectedItem=shown.LastOrDefault(r=>r.Id<=i+1)??shown[0];Table.ScrollIntoView(Table.SelectedItem);}
+        Legend.Inlines.Clear();
+        void Mark(string symbol,string label,string colour)
+        {
+            Legend.Inlines.Add(new System.Windows.Documents.Run("     "+symbol+" "){Foreground=(Brush)new BrushConverter().ConvertFromString(colour)!});
+            Legend.Inlines.Add(L.Tr(label));
+        }
+        Mark("▰","Bar",s.Bar);Mark("▰","Progress",s.Done);Mark("◆","Milestone",s.Diamond);
+        if(s.Critical)Mark("▰","Critical path",s.CriticalColor);
+        if(s.Baseline&&rows.Any(x=>x.Job.BaseStart!=null))Mark("━","Baseline","#708090");
+        CalendarTag.Text=L.T("WORKDAYS  ","РАБОТНИ ДНИ  ")+string.Join(" ",s.Week.Select((c,n)=>c=='1'?(n+1).ToString():"·"));
+        UpdateCaption();Enable();
+    }
+    internal void Zoom(int n){Configure(Plan.Settings with{Zoom=n});GoToTask();}
+    static T? Ancestor<T>(DependencyObject? o) where T:DependencyObject
+    {
+        while(o!=null){if(o is T t)return t;o=o is Visual?VisualTreeHelper.GetParent(o):LogicalTreeHelper.GetParent(o);}return null;
+    }
+    internal static T? Find<T>(DependencyObject o) where T:DependencyObject
+    {
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(o);i++)
+        {var child=VisualTreeHelper.GetChild(o,i);if(child is T t)return t;if(Find<T>(child) is T nested)return nested;}
+        return null;
+    }
+    void Scroll(double x)=>Find<ScrollViewer>(Table)?.ScrollToHorizontalOffset(Math.Max(0,x));
+    void GoToTask(){if(Index>=0)Scroll((Plan.Rows[Index].Start-Strip.Origin).Days*Strip.Zoom-50);}
+}
+
+
+

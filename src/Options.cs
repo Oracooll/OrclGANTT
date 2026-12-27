@@ -1,0 +1,237 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.IO;
+using System.Globalization;
+namespace OrclGANTT;
+public static class L
+{
+    internal static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrclGANTT");
+    static readonly string LanguageFile=Path.Combine(Home,"language.txt");
+    public static bool Bg=File.Exists(LanguageFile)?File.ReadAllText(LanguageFile).Trim()=="bg":CultureInfo.CurrentCulture.TwoLetterISOLanguageName=="bg";
+    public static string T(string en,string bg)=>Bg?bg:en;
+    public static void Set(bool bg){Directory.CreateDirectory(Home);File.WriteAllText(LanguageFile,bg?"bg":"en");Bg=bg;}
+    static readonly Dictionary<string,string> Texts=new()
+    {
+        ["File"]="Файл",
+        ["Task"]="Задача",
+        ["View"]="Изглед",
+        ["Project"]="Проект",
+        ["Format"]="Формат",
+        ["Help"]="Помощ",
+        ["New"]="Нов",
+        ["Open"]="Отвори",
+        ["Save"]="Запиши",
+        ["Save as"]="Запиши като",
+        ["Sample"]="Пример",
+        ["Export XML"]="Експорт XML",
+        ["Exchange"]="Обмен",
+        ["Explore"]="Преглед",
+        ["Insert"]="Вмъкване",
+        ["Add task"]="Добави задача",
+        ["Milestone"]="Етап",
+        ["Selection"]="Избор",
+        ["Edit"]="Промени",
+        ["Delete"]="Изтрий",
+        ["Progress"]="Напредък",
+        ["Complete"]="Завърши",
+        ["History"]="История",
+        ["Undo"]="Отмени",
+        ["Redo"]="Повтори",
+        ["Timescale"]="Мащаб",
+        ["Days"]="Дни",
+        ["Weeks"]="Седмици",
+        ["4 weeks"]="4 седмици",
+        ["Navigate"]="Навигация",
+        ["Project start"]="Начало",
+        ["Go to task"]="Към задача",
+        ["Outline"]="Структура",
+        ["Indent"]="Навътре",
+        ["Outdent"]="Навън",
+        ["Fold"]="Свий / Разгъни",
+        ["Expand all"]="Разгъни всички",
+        ["Collapse all"]="Свий всички",
+        ["Schedule"]="График",
+        ["Calendar"]="Календар",
+        ["Baseline"]="Базов план",
+        ["Set baseline"]="Запази план",
+        ["Clear baseline"]="Изчисти план",
+        ["Critical path"]="Критичен път",
+        ["Chart"]="Диаграма",
+        ["Bar styles"]="Стил на лентите",
+        ["Grid"]="Таблица",
+        ["Columns"]="Колони",
+        ["Links"]="Връзки",
+        ["Language"]="Език",
+        ["Updates"]="Обновления",
+        ["Check for updates"]="Провери за обновления",
+        ["Name"]="Задача",
+        ["Start"]="Начало",
+        ["Finish"]="Край",
+        ["Notes"]="Бележки",
+        ["Slack"]="Резерв",
+        ["Variance"]="Отклонение",
+        ["Baseline start"]="Базово начало",
+        ["Baseline finish"]="Базов край",
+        ["Apply"]="Приложи",
+        ["Cancel"]="Отказ",
+        ["None"]="Без текст",
+        ["Left"]="Отляво",
+        ["Right"]="Отдясно",
+        ["Center"]="В центъра",
+        ["Bar"]="Лента",
+        ["Summary"]="Обобщение",
+        ["Critical"]="Критична",
+        ["Rounded"]="Заоблена",
+        ["Square"]="Правоъгълна",
+        ["Shape"]="Форма",
+        ["Show links"]="Покажи връзки",
+        ["Show baseline"]="Покажи базов план",
+        ["Weekends"]="Неработни дни",
+        ["Grid lines"]="Мрежа",
+        ["Bar height"]="Височина на лентата",
+        ["Row height"]="Височина на реда",
+        ["Monday"]="Понеделник",
+        ["Tuesday"]="Вторник",
+        ["Wednesday"]="Сряда",
+        ["Thursday"]="Четвъртък",
+        ["Friday"]="Петък",
+        ["Saturday"]="Събота",
+        ["Sunday"]="Неделя",
+        ["Project files"]="Файлове на проекти",
+        ["Dependencies"]="Зависимости",
+        ["Link"]="Свържи",
+        ["Unlink"]="Премахни връзки",
+        ["Default"]="По подразбиране",
+        ["Move up"]="Нагоре",
+        ["Move down"]="Надолу",
+        ["Previous versions"]="Предишни версии",
+        ["About"]="За програмата",
+        ["Gantt Chart"]="Диаграма на Гант",
+        ["Open project"]="Отвори проект",
+        ["Try sample"]="Примерен проект",
+        ["Start your schedule"]="Създайте график",
+        ["Add your first task or open an existing project."]="Добавете първата задача или отворете проект.",
+        ["＋ Add task"]="＋ Добави задача",
+        ["Insert above"]="Вмъкни отгоре",
+        ["Find"]="Търси",
+        ["Close"]="Затвори",
+        ["Above"]="Над лентата",
+        ["Below"]="Под лентата",
+        ["Today"]="Днес",
+        ["Today line"]="Линия за днес",
+    };
+    public static string Tr(string s)=>Bg?Texts.GetValueOrDefault(s,s):s;
+}
+public static class Fields
+{
+    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes"];
+    public static List<(string Key,int Width)> Parse(string text)
+    {
+        var list=new List<(string Key,int Width)>();
+        foreach(var item in text.Split(','))
+        {
+            var a=item.Split(':');
+            if(a.Length!=2||!All.Contains(a[0])||list.Any(x=>x.Key==a[0])||!int.TryParse(a[1],out var width)||width is <36 or >600)
+                throw new FormatException(L.T("Widths must be between 36 and 600.","Ширината трябва да е от 36 до 600."));
+            list.Add((a[0],width));
+        }
+        if(!list.Any(x=>x.Key=="Name"))throw new FormatException(L.T("Task name is required.","Колоната Задача е задължителна."));
+        return list;
+    }
+}
+public class Form:Window
+{
+    readonly StackPanel body=new(){Margin=new Thickness(18,10,18,14)};
+    public Form(Window owner,string title)
+    {
+        Owner=owner;Title=L.Tr(title);Width=490;SizeToContent=SizeToContent.Height;MaxHeight=SystemParameters.WorkArea.Height*.94;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner;Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    }
+    public void Add(UIElement el)=>body.Children.Add(el);
+    public void Hint(string text)=>body.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,6),Foreground=System.Windows.Media.Brushes.SlateGray});
+    public T Field<T>(string label,T input) where T:Control
+    {
+        var line=new DockPanel{Margin=new Thickness(0,4,0,3)};
+        line.Children.Add(new TextBlock{Text=L.Tr(label),Width=175,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+        input.Padding=new Thickness(5,4,5,4);line.Children.Add(input);body.Children.Add(line);return input;
+    }
+    public TextBox Text(string label,string value)=>Field(label,new TextBox{Text=value});
+    public CheckBox Check(string label,bool value)=>Field(label,new CheckBox{IsChecked=value});
+    public ComboBox Pick(string label,string value,string[] options)=>Field(label,new ComboBox{ItemsSource=options.Select(x=>new{Key=x,Name=L.Tr(x)}),DisplayMemberPath="Name",SelectedValuePath="Key",SelectedValue=value});
+    public void Buttons(params (string Name,Action Action)[] items)
+    {
+        var line=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
+        foreach(var item in items){var b=new Button{Content=L.Tr(item.Name)};b.Click+=(_,_)=>item.Action();line.Children.Add(b);}
+        body.Children.Add(line);
+    }
+    public void ShowForm(Action apply)
+    {
+        var message=new TextBlock{TextWrapping=TextWrapping.Wrap,Foreground=System.Windows.Media.Brushes.Firebrick};body.Children.Add(message);
+        var cancel=new Button{Content=L.Tr("Cancel"),IsCancel=true};var ok=new Button{Content=L.Tr("Apply"),IsDefault=true};
+        var line=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+        line.Children.Add(cancel);line.Children.Add(ok);body.Children.Add(line);
+        ok.Click+=(_,_)=>{try{apply();DialogResult=true;}catch(Exception ex){message.Text=ex.Message;}};
+        ShowDialog();
+    }
+}
+public partial class MainWindow
+{
+    void Styles()
+    {
+        var s=Plan.Settings;var f=new Form(this,"Bar styles");
+        string[] labels=["None","ID",..Fields.All];
+        var left=f.Pick("Left",s.Left,labels);var mid=f.Pick("Center",s.Center,labels);var right=f.Pick("Right",s.Right,labels);
+        var above=f.Pick("Above",s.Above,labels);var below=f.Pick("Below",s.Below,labels);
+        f.Hint(L.T("Colours in #RRGGBB, e.g. #287DC4","Цветове в #RRGGBB, напр. #287DC4"));
+        var bar=f.Text("Bar",s.Bar);var done=f.Text("Progress",s.Done);var critical=f.Text("Critical",s.CriticalColor);
+        var summary=f.Text("Summary",s.Summary);var diamond=f.Text("Milestone",s.Diamond);var arrow=f.Text("Links",s.Arrow);
+        var shape=f.Pick("Shape",s.Shape,["Rounded","Square"]);
+        var height=f.Text("Bar height",s.Height.ToString());var size=f.Text("Row height",s.RowSize.ToString());
+        var links=f.Check("Show links",s.Links);var baseline=f.Check("Show baseline",s.Baseline);
+        var shade=f.Check("Weekends",s.Shade);var grid=f.Check("Grid lines",s.Grid);var today=f.Check("Today line",s.Today);
+        f.Hint(L.T("Bar 10–30 px. Row up to 80 px. Extra space for labels is added automatically.","Лента 10–30 px. Ред до 80 px. Пространството за надписи се добавя автоматично."));
+        f.ShowForm(()=>Configure(s with{Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
+            Above=(string)above.SelectedValue,Below=(string)below.SelectedValue,Bar=bar.Text.Trim(),Done=done.Text.Trim(),CriticalColor=critical.Text.Trim(),
+            Summary=summary.Text.Trim(),Diamond=diamond.Text.Trim(),Arrow=arrow.Text.Trim(),Shape=(string)shape.SelectedValue,
+            Height=int.Parse(height.Text),RowSize=Math.Max(int.Parse(size.Text),int.Parse(height.Text)+14),Links=links.IsChecked==true,
+            Baseline=baseline.IsChecked==true,Shade=shade.IsChecked==true,Grid=grid.IsChecked==true,Today=today.IsChecked==true}));
+    }
+    void WorkCalendar()
+    {
+        var s=Plan.Settings;var f=new Form(this,"Calendar");
+        string[] days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+        var boxes=days.Select((d,i)=>f.Check(d,s.Week[i]=='1')).ToArray();
+        f.Hint(L.T("Select working days. Enter excluded dates, separated by commas (yyyy-MM-dd).","Изберете работните дни. Въведете почивни дати със запетаи (ГГГГ-ММ-ДД)."));
+        var dates=f.Text(L.T("Holidays","Празници"),string.Join(", ",s.Holidays.Select(d=>d.ToString("yyyy-MM-dd"))));
+        dates.TextWrapping=TextWrapping.Wrap;
+        f.ShowForm(()=>Configure(s with{Week=string.Concat(boxes.Select(b=>b.IsChecked==true?'1':'0')),
+            Holidays=dates.Text.Split([',',';','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>DateTime.ParseExact(x,"yyyy-MM-dd",CultureInfo.InvariantCulture)).Distinct().ToArray()}));
+    }
+    void Columns()
+    {
+        var f=new Form(this,"Columns");var list=Fields.Parse(Plan.Settings.Columns);
+        var keys=list.Select(x=>x.Key).Concat(Fields.All.Except(list.Select(x=>x.Key))).ToList();
+        var rows=keys.Select(k=>(Key:k,Use:new CheckBox{IsChecked=list.Any(x=>x.Key==k),IsEnabled=k!="Name",Content=L.Tr(k),Width=158},
+            Width:new TextBox{Text=(list.Any(x=>x.Key==k)?list.First(x=>x.Key==k).Width:92).ToString(),Width=55})).ToList();
+        var panel=new StackPanel();
+        void Draw()
+        {
+            foreach(StackPanel old in panel.Children)old.Children.Clear();panel.Children.Clear();
+            for(int i=0;i<rows.Count;i++)
+            {
+                int pos=i;var item=rows[i];var line=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,4,0,4)};
+                line.Children.Add(item.Use);line.Children.Add(item.Width);
+                foreach(int dir in new[]{-1,1})
+                {
+                    var b=new Button{Content=dir<0?"↑":"↓",MinWidth=34,Padding=new Thickness(5,2,5,2),IsEnabled=i+dir>=0&&i+dir<rows.Count};
+                    b.Click+=(_,_)=>{(rows[pos],rows[pos+dir])=(rows[pos+dir],rows[pos]);Draw();};
+                    line.Children.Add(b);
+                }
+                panel.Children.Add(line);
+            }
+        }
+        f.Hint(L.T("Visibility, width (36–600 px) and order. The first columns stay pinned while space allows.","Видимост, ширина (36–600 px) и ред. Първите колони остават фиксирани докато има място."));
+        f.Add(panel);Draw();
+        f.ShowForm(()=>Configure(Plan.Settings with{Columns=string.Join(",",rows.Where(x=>x.Use.IsChecked==true).Select(x=>x.Key+":"+x.Width.Text))}));
+    }
+}

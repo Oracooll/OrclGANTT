@@ -1,0 +1,125 @@
+using System.Windows;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls;
+using System.Globalization;
+namespace OrclGANTT;
+public partial class App:Application
+{
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _=L.Bg;
+        CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-GB");
+        CultureInfo.CurrentUICulture=CultureInfo.CurrentCulture;
+        if(!e.Args.Contains("--audit")){
+            try{if(!e.Args.Contains("--selected")&&OrclGANTT.MainWindow.Forward()){Shutdown();return;}}catch(Exception ex){MessageBox.Show(ex.Message);}
+            new MainWindow().Show();return;
+        }
+        L.Bg=false;
+        ShutdownMode=ShutdownMode.OnExplicitShutdown;
+        try{Audit();Shutdown(0);}catch(Exception ex){File.AppendAllText("audit.log",ex.ToString());Shutdown(1);}
+    }
+    static IEnumerable<DependencyObject> Walk(IEnumerable<DependencyObject> roots)
+    {
+        foreach(var root in roots)
+        {
+            yield return root;
+            foreach(var item in Walk(LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()))yield return item;
+        }
+    }
+    void Audit()
+    {
+        File.WriteAllText("audit.log","");
+        void Log(string msg)=>File.AppendAllText("audit.log",msg+Environment.NewLine);
+        void Check(bool success,string label){if(!success)throw new Exception(label);Log("PASS "+label);}
+        var jobs=OrclGANTT.MainWindow.Demo();
+        var p=new Plan();p.Set(jobs,true);
+        var friday=new DateTime(2026,12,25);
+        Check(Calendar.Shift(friday,1)==friday.AddDays(3),"Weekend");
+        Check(p.Rows[3].Start==p.Rows[4].Start,"Milestone");
+        try{p.Set([jobs[0] with{After=[2]},jobs[1]]);throw new Exception("Cycle accepted");}catch(InvalidDataException){Log("PASS Cycle");}
+        p.Delete(2);Check(p.Rows[2].Links=="2","Renumber");p.Back(false);Check(p.Jobs==jobs,"Undo");p.Back(true);Check(p.Rows.Length==7,"Redo");
+        string dir=Directory.CreateTempSubdirectory("OrclAudit").FullName;
+        string db=Path.Combine(dir,"test.ogantt"),xml=Path.Combine(dir,"test.xml");
+        Store.Write(db,[]);Store.Write(db,jobs);
+        Check(System.Text.Json.JsonSerializer.Serialize(Store.Read(db))==System.Text.Json.JsonSerializer.Serialize(jobs),"SQLite round trip");
+        var prefs=new Prefs{Holidays=[friday.AddDays(3)],Critical=true,Left="ID",Columns="WBS:60,Name:175,Slack:64"};
+        Job J(string name,int d,string links="")=>new Job(name,friday,d,0,[]).Link(links);
+        Job[] net=[J("A",3),J("B",2,"1SS+1"),J("C",1,"1FF+1"),J("D",1,"1SF+3"),J("E",2,"1FS-1")];
+        var calc=Calendar.Calculate(net,prefs);
+        Check(calc[1].Start==friday.AddDays(4)&&calc[2].Start==friday.AddDays(6)&&calc[3].Start==friday.AddDays(5)&&calc[4].Start==friday.AddDays(5),"Calendar, SS FF SF FS, lead and lag");
+        Check(calc[0].Critical&&calc[1].Slack==1&&calc[2].Critical,"Critical path and float");
+        var demo=OrclGANTT.MainWindow.Example();p.Set(demo,true,prefs);
+        Check(p.Rows[0].Summary&&p.Rows[4].Wbs=="1.4"&&p.Rows[0].Finish==p.Rows[4].Finish,"Outline rollup");
+        p.Baseline(false);p.Change(1,p.Jobs[1] with{Days=8});
+        Check(p.Rows[1].Finish>p.Jobs[1].BaseFinish,"Baseline variance");
+        Store.Write(db,p.Jobs,p.Settings);
+        Check(Store.Load(db).Settings.Columns==prefs.Columns&&Store.Load(db).Jobs[1].BaseFinish!=null,"Settings and baseline persistence");
+        p.Set(net,true);p.Move(0,1);Check(p.Rows[0].Links=="2SS+1","Reorder links");p.Insert(0,J("New",1));Check(p.Rows[1].Links=="3SS+1","Insert links");
+        p.Set([J("Group",1),J("Child",3)],true);p.Indent(1,1);Check(p.Rows[0].Summary&&p.Rows[0].Job.Days==3,"Indent");p.Indent(1,-1);Check(!p.Rows[0].Summary,"Outdent");
+        var w=new MainWindow{Width=1180,Height=670,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
+        w.Show();
+        void Capture(string name)
+        {
+            w.UpdateLayout();
+            var img=new RenderTargetBitmap((int)w.ActualWidth,(int)w.ActualHeight,96,96,PixelFormats.Pbgra32);
+            img.Render(w);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(img));
+            using var stream=File.Create(name+".png");encoder.Save(stream);
+        }
+        Capture("empty");w.Reset(jobs,null,true);Capture("preview");w.Width=960;w.Zoom(10);w.Tools.SelectedIndex=2;Capture("compact");
+        w.Zoom(4);w.Tools.SelectedIndex=0;Capture("file-tab");Check(w.Table.Items.Count==8,"Grid row count");
+        var viewer=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!;
+        viewer.ScrollToHorizontalOffset(100);w.UpdateLayout();
+        Check(viewer.HorizontalOffset>0,"Timeline horizontal navigation");
+        w.Reset(demo,null,true);w.Commit(1,"Days","4");w.Drag(w.Plan.Rows[1],1,true);Check(w.Plan.Jobs[1].Days>=5,"Cell edit and resize");
+        w.LinkRows(2,3);Check(w.Plan.Jobs[3].After.Contains(3),"Link gesture handler");
+        w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});w.Width=1320;w.Height=790;Capture("overview");
+        L.Bg=true;var bg=new MainWindow{Width=960,Height=680,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
+        bg.Show();bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Left="ID",Above="Name",Right="None",Critical=true});
+        bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
+        var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
+        bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
+        bg.Table.SelectedIndex=1;
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar"})
+        {
+            bool opened=false,applied=false;
+            var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);
+            bg.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{
+                if(Windows.OfType<Form>().FirstOrDefault() is not Form form)return;
+                opened=true;form.UpdateLayout();
+                var capture=new RenderTargetBitmap((int)form.ActualWidth,(int)form.ActualHeight,96,96,PixelFormats.Pbgra32);
+                capture.Render(form);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(capture));
+                using(var fs=File.Create("dialog-"+label+".png"))png.Save(fs);
+                var ok=Walk([form]).OfType<Button>().First(b=>b.IsDefault);
+                ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                applied=form.DialogResult==true;if(form.IsVisible)form.Close();
+            }));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(opened&&applied,"BG dialog "+label);
+        }
+        bg.Reset([],null,true);bg.Close();L.Bg=false;
+        var payload=Directory.CreateDirectory(Path.Combine(dir,"payload")).FullName;
+        foreach(string file in new[]{"OrclGANTT.exe","OrclGANTT.dll"})File.WriteAllText(Path.Combine(payload,file),"test");
+        string archive=Path.Combine(dir,"release.zip"),output=Path.Combine(dir,"extracted");
+        System.IO.Compression.ZipFile.CreateFromDirectory(payload,archive);
+        try{OrclGANTT.MainWindow.Unpack(archive,"sha256:0000",output);throw new Exception("Hash not checked");}
+        catch(InvalidDataException){Check(!Directory.Exists(output),"Reject incorrect digest");}
+        OrclGANTT.MainWindow.Unpack(archive,"sha256:"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive))),output);
+        Check(File.Exists(Path.Combine(output,"OrclGANTT.dll")),"Update staging");
+        w.Reset([],null,true);w.Close();Log("PASS Render");
+        Exchange.Export(xml,Calendar.Calculate(jobs));
+        var read=Exchange.Import(xml);
+        foreach(var j in read)Log(j.Name+" "+j.Days+" "+j.Progress+" "+string.Join(",",j.After));
+        Check(read.Length==jobs.Length&&read.Zip(jobs).All(pair=>pair.First.Name==pair.Second.Name&&pair.First.Days==pair.Second.Days&&pair.First.Progress==pair.Second.Progress&&pair.First.After.SequenceEqual(pair.Second.After)),"Project XML");
+        Exchange.Export(xml,Calendar.Calculate(net));
+        var again=Exchange.Import(xml);
+        Check(Calendar.Calculate(again).Select(x=>x.Links).SequenceEqual(Calendar.Calculate(net).Select(x=>x.Links)),"XML link types and lag");
+        Exchange.Export(xml,Calendar.Calculate(demo));Check(Calendar.Calculate(Exchange.Import(xml))[0].Summary,"XML outline");
+        string? sample=Environment.GetEnvironmentVariable("ORCL_TEST_MPP");
+        if(sample!=null){var m=Exchange.Import(sample);Check(m.Length>0,"MPP "+m.Length+" tasks");}
+    }
+}
+
+
