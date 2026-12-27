@@ -11,7 +11,7 @@ public partial class MainWindow
     void Localize()
     {
         VersionTag.Text=VersionText;
-        string[] labels=["File","Task","Project","Format","Data","Help","View"];
+        string[] labels=["File","Task","Project","Format","Data","Help","View","Tracking","Reports"];
         for(int i=0;i<labels.Length;i++)((TabItem)Tools.Items[i]).Header=L.Tr(labels[i]);
         ChartTitle.Text=L.Tr("Gantt Chart");
         Tip.Text=L.T("Double-click a cell to edit   •   F2 details   •   Ctrl+S save","Двоен клик за промяна   •   F2 детайли   •   Ctrl+S запис");
@@ -25,14 +25,14 @@ public partial class MainWindow
     void LanguageSwitch(bool bg)
     {
         L.Set(bg);int i=Index;
-        foreach(var panel in new[]{Files,Tasks,Views,Formats,Projects,DataPanel,HelpBar})panel.Children.Clear();
+        foreach(var panel in new[]{Files,Tasks,Views,Formats,Projects,DataPanel,HelpBar,Tracking,Reports})panel.Children.Clear();
         buttons.Clear();BuildRibbon();columnKey="";Refresh(i);
     }
     void Configure(Prefs settings){int i=Index;Plan.Set(Plan.Jobs,false,settings);Refresh(i);}
-    void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles,Week=Plan.Settings.Week,Holidays=Plan.Settings.Holidays});
+    void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles}.KeepProject(Plan.Settings));
     void Baseline(bool clear)
     {
-        if(Plan.Jobs.Any(j=>j.BaseStart!=null)&&MessageBox.Show(this,L.T("Replace or remove the current baseline?","Да се замени или изтрие базовият план?"),L.Tr("Baseline"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        if(Plan.Jobs.Any(j=>j.BaseStart!=null)&&MessageBox.Show(this,L.T("Replace or remove the current baseline?","Да се замени или изтрие базовият план?"),L.Tr("Baseline")+" "+Plan.Settings.Slot,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         int i=Index;Plan.Baseline(clear);Refresh(i);
     }
     void Indent(int delta)
@@ -99,9 +99,9 @@ public partial class MainWindow
     {
         var j=Plan.Jobs[i];var r=Plan.Rows[i];
         if(r.Summary&&field!="Name"&&field!="Notes"&&!Rules.Extra.Contains(field))return;
-        var cal=new WorkWeek(Plan.Settings);
+        var cal=Schedule.Week(j,Plan.Settings);
         DateTime Date()=>DateTime.Parse(text,CultureInfo.GetCultureInfo("en-GB")).Date;
-        int Duration(){var finish=Date();if(finish<r.Start||!cal.Working(finish))throw new FormatException(L.T("Choose a working day on or after start.","Изберете работен ден на или след началото."));return cal.Count(r.Start,finish);}
+        int Duration(){var finish=Date();if(finish<r.Start||!cal.Working(finish))throw new FormatException(L.T("Choose a working day on or after start.","Изберете работен ден на или след началото."));return cal.Count(r.Start,finish)-j.Pauses.Sum(p=>p.Gap);}
         j=field switch{
             "Text 1"=>j with{Text1=text},"Text 2"=>j with{Text2=text},"Text 3"=>j with{Text3=text},"Number"=>j with{Number=Rules.Numeric(text)},
             "Name"=>j with{Name=text.Trim()},"Days"=>j with{Days=int.Parse(text)},"Progress"=>j with{Progress=int.Parse(text.TrimEnd('%'))},
@@ -132,12 +132,12 @@ public partial class MainWindow
         Plan.Change(to,job.Link([..job.Edges,new Edge(from+1)]));Refresh(to);
     });
     internal void Drag(Row row,int days,bool resize)=>Run(()=>{
-        int i=row.Id-1;var job=Plan.Jobs[i];var cal=new WorkWeek(Plan.Settings);
+        int i=row.Id-1;var job=Plan.Jobs[i];var cal=Schedule.Week(job,Plan.Settings);
         if(resize)
         {
             var target=row.Finish.AddDays(days);
             if(days>0)target=cal.Work(target);
-            int count=Math.Max(1,cal.Count(row.Start,target));
+            int count=Math.Max(1,cal.Count(row.Start,target)-job.Pauses.Sum(p=>p.Gap));
             Plan.Change(i,job with{Days=count});
         }
         else

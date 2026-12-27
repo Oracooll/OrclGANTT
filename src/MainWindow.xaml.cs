@@ -61,6 +61,7 @@ public partial class MainWindow:Window
         Group(DataPanel,"Grid",("Custom fields",0xE8A1,FieldsDialog));
         Group(Formats,"Templates",("Save view",0xE74E,()=>ViewTemplate(true)),("Load view",0xE8DA,()=>ViewTemplate(false)),("Timescale",0xE787,ScaleDialog));
         Group(Files,"Output",("Print",0xE749,()=>Output(false)),("Export PDF",0xE8A5,()=>Output(true)));
+        AddPlanningTools();
         Localize();
     }
     void Group(Panel host,string title,params (string Name,int Glyph,Action Action)[] items)
@@ -100,6 +101,7 @@ public partial class MainWindow:Window
         if(query.Sort!="ID"||query.Desc||query.Status!="All"||query.Term!="")
             foreach(string k in new[]{"Move up","Move down","Indent","Outdent"})buttons[k].IsEnabled=false;
         if(Table.SelectedItems.Count>1)foreach(string key in new[]{"Edit","Move up","Move down","Link","Unlink","Fold","Indent","Outdent","Insert above"})buttons[key].IsEnabled=false;
+        buttons["Details"].IsEnabled=Table.SelectedItems.Count==1&&Index>=0&&Index<Plan.Rows.Length&&!Plan.Rows[Index].Summary;
         foreach(var b in buttons.Values)b.Opacity=b.IsEnabled?1:.45;
         foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
             buttons[key].Background=on?Brushes.AliceBlue:Brushes.Transparent;
@@ -193,6 +195,7 @@ public partial class MainWindow:Window
     void UpdateCaption()
     {
         Caption.Text=(path==null?L.T("Untitled","Без име"):Path.GetFileName(path))+(Dirty?L.T("  •  Unsaved","  •  Незапазен"):"");
+        if(Plan.Jobs.Any(j=>j.BaseStart!=null))Caption.Text+="   ·   "+L.Tr("Baseline")+" "+Plan.Settings.Slot;
         Title=Caption.Text+" — OrclGANTT "+VersionText;
         var rows=Plan.Rows.Where(r=>!r.Summary).ToArray();
         Status.Text=rows.Length==0?L.T("Ready","Готовност"):$"{rows.Length} {L.T("tasks","задачи")}   •   {rows.Count(r=>r.Job.Progress==100)} {L.T("complete","завършени")}   •   {rows.Min(r=>r.Start):dd.MM.yyyy} – {rows.Max(r=>r.Finish):dd.MM.yyyy}";
@@ -203,10 +206,10 @@ public partial class MainWindow:Window
         var shown=query.Show(rows);
         ChartTitle.Text=L.Tr("Gantt Chart")+(query!=new Query()?$"  ·  {shown.Length}/{rows.Length}   "+L.Tr("Filter & sort"):"");
 
-        var start=rows.Length==0?DateTime.Today:rows.Min(r=>r.Job.BaseStart is DateTime d&&d<r.Start?d:r.Start);
+        var start=rows.Length==0?DateTime.Today:rows.Min(Schedule.First);
         Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6-s.FirstDay)%7-7*Math.Ceiling((s.Left switch{"None"=>18,"ID"=>70,_=>180})/(7d*s.Zoom)));
         Strip.Layout(s,shown);
-        int days=rows.Length==0?0:(rows.Max(r=>r.Job.BaseFinish is DateTime d&&d>r.Finish?d:r.Finish)-Strip.Origin).Days;
+        int days=rows.Length==0?0:(rows.Max(Schedule.Last)-Strip.Origin).Days;
         double width=Math.Max(2000,(days+40)*Strip.Zoom+250);
         Table.RowHeight=Strip.Size;Table.GridLinesVisibility=s.Grid?DataGridGridLinesVisibility.Horizontal:DataGridGridLinesVisibility.None;
         Timeline.Width=width;Scale.Width=width;Scale.InvalidateVisual();
@@ -223,7 +226,9 @@ public partial class MainWindow:Window
         Mark("▰","Bar",s.Bar);Mark("▰","Progress",s.Done);Mark("◆","Milestone",s.Diamond);
         if(s.Critical)Mark("▰","Critical path",s.CriticalColor);
         if(s.Baseline&&rows.Any(x=>x.Job.BaseStart!=null))Mark("━","Baseline","#708090");
-        CalendarTag.Text=L.T("WORKDAYS  ","РАБОТНИ ДНИ  ")+string.Join(" ",s.Week.Select((c,n)=>c=='1'?(n+1).ToString():"·"));
+        if(rows.Any(r=>r.Job.Deadline!=null))Mark("▼","Deadline","#008765");
+        if(s.StatusDate!=null)CalendarTag.Text=L.Tr("As of")+"  "+s.StatusDate.Value.ToString("dd.MM.yyyy");
+        else CalendarTag.Text=L.T("WORKDAYS  ","РАБОТНИ ДНИ  ")+string.Join(" ",s.Week.Select((c,n)=>c=='1'?(n+1).ToString():"·"));
         UpdateCaption();Enable();
     }
     internal void Zoom(int n){Configure(Plan.Settings with{Zoom=n,ScaleMode="Auto"});GoToTask();}

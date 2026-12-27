@@ -115,6 +115,8 @@ public class Strip:FrameworkElement
         }
         double today=X(DateTime.Today);
         if(s.Today&&today>=0&&today<ActualWidth)dc.DrawRectangle(Brushes.Coral,null,new Rect(today,0,2,ActualHeight));
+        if(s.ProgressLine&&s.StatusDate is DateTime asOf&&X(asOf)>=0&&X(asOf)<ActualWidth)
+            dc.DrawLine(new Pen(Brushes.Purple,1.5){DashStyle=DashStyles.Dash},new(X(asOf)+Zoom,0),new(X(asOf)+Zoom,ActualHeight));
         if(Item is not Row r)return;
         double left=Begin(r),right=End(r),mid=ActualHeight/2,h=s.Height;
         if(indices.TryGetValue(r.Id,out int pos))
@@ -151,9 +153,35 @@ public class Strip:FrameworkElement
         {
             double radius=s.Shape=="Rounded"?4:0;
             dc.DrawRoundedRectangle(fill,null,new Rect(left,mid-h/2,width,h),radius,radius);
-            if(r.Job.Progress>0)dc.DrawRoundedRectangle(ColorOf(s.Done),null,new Rect(left,mid-h/2,width*r.Job.Progress/100,h),radius,radius);
+            if(r.Job.Progress>0)
+            {
+                double filled=width*r.Job.Progress/100;
+                if(r.Breaks.Length>0&&r.Job.Progress<100)
+                {
+                    double fraction=r.Job.Days*r.Job.Progress/100d;
+                    int extra=r.Job.Pauses.Where(p=>p.After<fraction).Sum(p=>p.Gap);
+                    var clock=Schedule.Week(r.Job,s);
+                    var date=r.Start;
+                    for(int i=1;i<Math.Ceiling(fraction)+extra;i++)date=clock.Work(date.AddDays(1));
+                    filled=Math.Clamp(X(date)-left+Zoom*(1+fraction-Math.Ceiling(fraction)),0,width);
+                }
+                dc.DrawRoundedRectangle(ColorOf(s.Done),null,new Rect(left,mid-h/2,filled,h),radius,radius);
+            }
             if(s.Critical&&r.Critical)dc.DrawRoundedRectangle(null,new Pen(fill,2),new Rect(left,mid-h/2,width,h),radius,radius);
+            foreach(var pause in r.Breaks)
+            {
+                double x=X(pause.From),to=X(pause.To)+Zoom;
+                dc.DrawRectangle(Brushes.White,null,new Rect(x,mid-h/2-1,to-x,h+2));
+                dc.DrawLine(new Pen(fill,2){DashStyle=DashStyles.Dot},new(x,mid),new(to,mid));
+            }
+            if(r.Breaks.Length>0){width=X(r.Breaks[0].From)-left;center=left+width/2;}
             if(width>=26)Label(r.Text(s.Center),center,mid,1,Brushes.White,width-1);
+        }
+        if(r.Job.Deadline is DateTime due)
+        {
+            double x=X(due)+Zoom;var marker=r.Missed?Brushes.Firebrick:Brushes.SeaGreen;
+            dc.DrawLine(new Pen(marker,1.5),new(x,1),new(x,mid-h/2));
+            dc.DrawLine(new Pen(marker,2),new(x-4,2),new(x,7));dc.DrawLine(new Pen(marker,2),new(x+4,2),new(x,7));
         }
         Label(r.Text(s.Left),left-12,mid,2,mask:true);Label(r.Text(s.Right),right+12,mid,mask:true);
         Label(r.Text(s.Above),center,mid-h/2-9,1,mask:true);Label(r.Text(s.Below),center,mid+h/2+12,1,mask:true);

@@ -90,6 +90,35 @@ public partial class App:Application
         Check(ExcelRows.Copy(Calendar.Calculate([J("=1+1",1)])).StartsWith("'="),"Clipboard formula guard");
         var oldFile=Environment.GetEnvironmentVariable("ORCL_OLD_PROJECT");
         if(!string.IsNullOrWhiteSpace(oldFile))Check(Store.Load(oldFile).Jobs.Length>0,"Open 0.2.0 database");
+        var split=J("Split",5) with{Pauses=Schedule.ParseBreaks("2+1, 4+2"),Cost=420,Deadline=friday.AddDays(5)};
+        var caseRows=Calendar.Calculate([split,J("Next",1,"1")],new Prefs{StatusDate=friday.AddDays(4)});
+        Check(caseRows[0].Finish==Calendar.Shift(friday,7)&&caseRows[1].Start==Calendar.Shift(friday,8),"Splits move dependent tasks");
+        Check(caseRows[0].Expected==40&&caseRows[0].Missed&&caseRows[0].State=="Behind","Expected progress excludes breaks and deadline does not constrain");
+        var mixed=Calendar.Calculate([J("Friday",1),J("Saturday",1,"1") with{Pattern="1111111"},J("Monday",1,"2")]);
+        Check(mixed[1].Start==friday.AddDays(1)&&mixed[2].Start==friday.AddDays(3),"Task calendars and weekend handoff");
+        Check(mixed[0].Successors.SequenceEqual(new[]{2})&&mixed[1].FreeSlack==1,"Successors and cross-calendar float");
+        var percentLink=Calendar.Calculate([J("Parent",4),J("Overlap",1,"1FS-50%")]);
+        Check(percentLink[1].Start==Calendar.Shift(friday,2)&&percentLink[1].Links=="1FS-50%","Percentage lead");
+        var reverse=Calendar.Calculate([J("A",2),J("B",2,"1")],new Prefs{Target=friday.AddDays(7)});
+        Check(reverse[1].Finish==friday.AddDays(7)&&reverse[0].Start==friday.AddDays(4),"Schedule from finish");
+        var series=Schedule.Series("Meeting",new DateTime(2028,1,31),1,3,1,"Monthly");
+        Check(series[2].Earliest.Day==29&&series[3].Earliest.Day==31&&Calendar.Calculate(series)[0].Summary,"Month-end recurring series");
+        var resume=Schedule.Resume(Calendar.Calculate([task with{Progress=33}])[0],friday.AddDays(5),new Prefs());
+        Check(resume.Pauses.Single()==new Pause(1,2),"Reschedule incomplete work");
+        p.Set([split],true);p.Baseline(false);p.SelectSlot(10);p.Change(0,split with{Plans=p.Jobs[0].Plans,Cost=600,Days=7});p.Baseline(false);
+        p.SelectSlot(0);Check(p.Rows[0].ReferenceCost==420&&p.Rows[0].Text("Cost variance")=="180.00","Baseline cost variance");
+        Store.Write(db,p.Jobs,p.Settings);
+        var saved=Store.Load(db);p.Set(saved.Jobs,true,saved.Settings);p.SelectSlot(10);
+        Check(p.Rows[0].ReferenceCost==600&&p.Jobs[0].BaseFinish==p.Rows[0].Finish,"Eleven-slot persistence");
+        var shifted=Schedule.MoveStart(p.Jobs,7).Single();
+        Check(shifted.Deadline==split.Deadline?.AddDays(7)&&shifted.BaseStart==p.Jobs[0].BaseStart,"Rebase keeps baseline");
+        try{Schedule.MoveStart([task with{ActualStart=friday}],7);throw new Exception("Moved actuals");}catch(InvalidOperationException){Log("PASS Protect actuals on rebase");}
+        var blank=Schedule.Template(p.Rows,friday.AddDays(7));
+        Check(blank[0].Plans.All(x=>x==null)&&blank[0].Deadline==split.Deadline?.AddDays(7),"Template shifts deadlines and clears history");
+        try{Calendar.Calculate([task with{Pauses=[new(3,1)]}]);throw new Exception("Invalid pause accepted");}catch(InvalidDataException){Log("PASS Invalid split rejected");}
+        try{Calendar.Calculate([task with{Pattern="0000000"}]);throw new Exception("Empty calendar accepted");}catch(InvalidDataException){Log("PASS Empty calendar rejected");}
+        var prior=Environment.GetEnvironmentVariable("ORCL_V03_PROJECT");
+        if(!string.IsNullOrEmpty(prior))Check(Store.Load(prior).Jobs.Length==8,"Open 0.3.0 database");
         var w=new MainWindow{Width=1180,Height=670,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
         w.Show();
         void Capture(string name)
@@ -118,16 +147,37 @@ public partial class App:Application
         w.Pages().WritePdf("schedule-test.pdf");
         Check(File.ReadAllBytes("schedule-test.pdf").Length>5000,"PDF export");
         w.Tools.SelectedIndex=4;Capture("data-tab");
+        var tracked=(Job[])demo.Clone();
+        tracked[2]=tracked[2] with{Pauses=[new(3,2)],Deadline=demo[2].Earliest.AddDays(12),Cost=12400};
+        tracked[5]=tracked[5] with{Cost=3800,Deadline=demo[5].Earliest.AddDays(20)};
+        var comparison=new Plan();comparison.Set(demo,true);comparison.Baseline(false);
+        tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
+        w.Reset(tracked,null,true,new Prefs{Zoom=12,Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
+        w.Tools.SelectedIndex=7;w.Table.SelectedIndex=2;Capture("tracking");
+        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare"})
+        {
+            bool opened=false;
+            var button=Walk(w.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);
+            w.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{
+                var report=Windows.Cast<Window>().FirstOrDefault(v=>v.Owner==w);if(report==null)return;
+                report.UpdateLayout();opened=true;
+                var capture=new RenderTargetBitmap((int)report.ActualWidth,(int)report.ActualHeight,96,96,PixelFormats.Pbgra32);
+                capture.Render(report);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(capture));
+                using(var fs=File.Create("report-"+label+".png"))png.Save(fs);
+                report.Close();
+            }));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(opened,"Report "+label);
+        }
         L.Bg=true;var bg=new MainWindow{Width=960,Height=680,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
-        bg.Show();bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Left="ID",Above="Name",Right="None",Critical=true});
-        bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
+        bg.Show();bg.Reset(OrclGANTT.MainWindow.Example().Select((j,i)=>tracked[i] with{Name=j.Name}).ToArray(),null,true,new Prefs{Zoom=10,Left="ID",Above="Name",Right="None",Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
+        bg.Tools.SelectedIndex=7;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Reset(Enumerable.Range(1,34).Select(i=>new Job("Дейност "+i,friday.AddDays(i*3),3,50,[])).ToArray(),null,true,new Prefs{ScaleMode="Monthly",Zoom=5});
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Table.SelectedIndex=1;
-        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale"})
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot"})
         {
             bool opened=false,applied=false;
             var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);
@@ -162,6 +212,15 @@ public partial class App:Application
         var again=Exchange.Import(xml);
         Check(Calendar.Calculate(again).Select(x=>x.Links).SequenceEqual(Calendar.Calculate(net).Select(x=>x.Links)),"XML link types and lag");
         Exchange.Export(xml,Calendar.Calculate(demo));Check(Calendar.Calculate(Exchange.Import(xml))[0].Summary,"XML outline");
+        var xmlJob=task with{Cost=1800.75m,Deadline=friday.AddDays(10),BaseStart=friday,BaseFinish=friday.AddDays(4),Notes="Проверка"};
+        Exchange.Export(xml,Calendar.Calculate([xmlJob]));var imported=Exchange.Import(xml).Single();
+        Log($"Exchange {imported.Deadline} {imported.Cost} {imported.BaseStart} {imported.Notes}");
+        Check(imported.Deadline==xmlJob.Deadline&&imported.Cost==xmlJob.Cost&&imported.BaseStart==xmlJob.BaseStart,"XML deadlines, fixed costs and baseline");
+        Exchange.Export(xml,Calendar.Calculate([J("First",4),J("Second",1,"1FS-25%")]));
+        Check(Exchange.Import(xml)[1].Edges.Single()==new Edge(1,"FS",-25,true),"XML percentage lead");
+        Exchange.Export(xml,Calendar.Calculate([task with{Rule="Must finish on",Limit=friday.AddDays(7)}]));
+        var fixedDate=Exchange.Import(xml).Single();
+        Check(fixedDate.Rule=="Must finish on"&&fixedDate.Limit==friday.AddDays(7),"XML finish constraint");
         string? sample=Environment.GetEnvironmentVariable("ORCL_TEST_MPP");
         if(sample!=null){var m=Exchange.Import(sample);Check(m.Length>0,"MPP "+m.Length+" tasks");}
     }

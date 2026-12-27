@@ -11,7 +11,7 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 1. Install the [Microsoft .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10) if necessary.
 2. Extract the entire release ZIP to a writable folder and run OrclGANTT.exe. Keep the DLLs and subfolders together.
 3. Choose **Try sample** or **File → Open**. Choose **Help → Български** to switch languages.
-4. Save to a new .ogantt file. Keep a backup before upgrading. Version 0.3 reads 0.1 and 0.2 files. Older versions do not read 0.3 saves. Use Save as to preserve your original.
+4. Save to a new .ogantt file. Keep a backup before upgrading. Version 0.4 reads 0.1, 0.2 and 0.3 files. Older versions do not read 0.4 saves. Use Save as to preserve your original.
 
 ## Scheduling
 
@@ -19,14 +19,27 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 - Indent beneath the preceding task to create a summary. Fold or expand with the Ribbon. Summary progress is duration-weighted. Link leaf tasks only. Deleting a summary deletes its subtree and associated links.
 - Enter predecessor numbers in Links. For example, `2, 4SS+1, 7FF-2` means finish-to-start after task 2, start-to-start one working day after task 4, and finish-to-finish with two working days of lead on task 7. FS, SS, FF and SF are supported.
 - Drag a bar to change its earliest start, its right edge to resize it, or Shift-drag from a bar to another task to add an FS link. Other dependencies may constrain the resulting date.
-- **Project → Calendar** selects working weekdays and excluded dates. One project calendar, whole working days and eight hours per day. A milestone is a zero-duration event at the start of a working day.
-- **Project → Critical path** highlights tasks with zero total float. The reverse pass uses the latest project finish. Set a baseline before changing dates. Variance is finish minus baseline finish in calendar days.
+- **Project → Calendar** selects working weekdays and excluded dates. Tasks may override weekdays. Holidays are shared. Use whole working days of eight hours each. A milestone is a zero-duration event at the start of a working day.
+- **Project → Critical path** highlights tasks at or below the critical float threshold. Set a baseline before changing dates. Variance is finish minus baseline finish in calendar days.
 - **Format → Columns** sets visibility, order and widths. **Bar styles** sets colours, dimensions, shape and labels in five positions. Narrow bars omit centre text. View settings are saved with the schedule.
 - Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+F, Ctrl+Z, Ctrl+Y, Insert, Delete and F2 are supported.
 
 ## Обобщение на български
 
 Изберете **Help → Български**, след това **Файл → Пример**. За редакция щракнете два пъти върху клетка или натиснете F2. В **Проект** са календарът, базовият план и критичният път. В **Формат** настройвате таблицата и лентите. За връзка между задачи задръжте Shift и плъзнете от първата лента върху следващия ред. Запазвайте основния график във формат .ogantt.
+
+## Working with 0.4.0
+
+- **Tracking** lets you set the project start, status date, critical threshold and an optional finish target. Moving the plan leaves actual dates and baselines intact. Save a baseline in a separate slot before rescheduling. Slots 0 through 10 are available.
+- Select an individual task and open **Details** to enter deadlines, fixed costs, actual dates and working weekdays. A pause of `2+3` means three working days off after two days of work. Actual dates are recorded separately from forecast dates.
+- Use percentage lags such as `1FS-25%` for overlaps relative to predecessor duration. Recurring tasks become individually editable rows. Inserted projects are independent copies.
+- **Reports** includes a network diagram, monthly calendar and baseline comparison.
+
+## Ново в 0.4.0
+
+В **Отчитане** задайте дата на състоянието и запазете базов план преди промени. Изберете отделна задача, за да въведете работни дни, паузи, срок и фиксиран разход. В **Отчети** можете да проследите връзките между задачите и да сравните графика с избрания базов план.
+
+[Сравнение с Project 2007 и ограничения](docs/Project-2007-bg.md)
 
 ## Working with 0.3.0
 
@@ -52,7 +65,7 @@ Links refer to rows within the copied block. External links, summary rows and ad
 
 ## Exchange and limits
 
-MPP and Microsoft Project XML import uses MPXJ.Net. Imported starts are earliest dates. Check schedules after import. Unnamed tasks, resources, summary links, calendars, advanced constraints, imported baselines, formatting and custom fields are not preserved. Fractional durations round up and lags round to whole working days. Export XML is for interchange of basic tasks, outline and links. Verify dates and progress in the receiving program. There is no MPP writer or resource module. Up to 10,000 rows, 30 indentation levels and 100 calendar years are allowed. Large files may be slow. Do not edit the same file concurrently.
+MPP and Microsoft Project XML import uses MPXJ.Net. Imported starts are earliest dates. Check schedules after import. Unnamed tasks, resources, summary links, calendars, unsupported constraints, full baseline history, formatting and custom fields are not preserved. Fractional durations round up and lags round to whole working days. Export XML is for interchange of basic tasks, outline and links. Verify dates and progress in the receiving program. There is no MPP writer or resource module. Up to 10,000 rows, 30 indentation levels and 100 calendar years are allowed. Large files may be slow. Do not edit the same file concurrently.
 
 ## Updates
 

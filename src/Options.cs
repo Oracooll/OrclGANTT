@@ -163,13 +163,73 @@ public static class L
         ["Above"]="Над лентата",
         ["Below"]="Под лентата",
         ["Today"]="Днес",
+        ["Set snapshot"]="Запиши план",
+        ["Tracking"]="Отчитане",
+        ["Deadline"]="Краен срок",
+        ["Fixed cost"]="Фиксиран разход",
+        ["Actual start"]="Реално начало",
+        ["Actual finish"]="Реален край",
+        ["Remaining"]="Остават дни",
+        ["Expected"]="По план (%)",
+        ["Successors"]="Следващи",
+        ["Free slack"]="Свободен резерв",
+        ["Late start"]="Късно начало",
+        ["Late finish"]="Късен край",
+        ["Start variance"]="Откл. начало",
+        ["Behind"]="Изостава",
+        ["Not started"]="Не е започната",
+        ["On track"]="По график",
+        ["Missed deadline"]="Пропуснат срок",
+        ["Recurring"]="Повторения",
+        ["Task calendar"]="Календар на задача",
+        ["Split"]="Прекъсване",
+        ["As of"]="Към дата",
+        ["Status date"]="Дата на отчета",
+        ["Settings"]="Настройки",
+        ["Project finish"]="Край на проекта",
+        ["Critical threshold"]="Критичен резерв",
+        ["Compare"]="Сравни",
+        ["Baseline slot"]="Базов план №",
+        ["Statistics"]="Статистика",
+        ["Reports"]="Отчети",
+        ["Network"]="Мрежа от задачи",
+        ["Month"]="Месец",
+        ["Details"]="Детайли",
+        ["Update tasks"]="Обнови задачи",
+        ["Schedule table"]="Срокове",
+        ["Tracking table"]="Изпълнение",
+        ["Cost table"]="Разходи",
+        ["Tables"]="Таблици",
+        ["Copy project"]="Копие на проект",
+        ["Save template"]="Запиши шаблон",
+        ["From template"]="От шаблон",
+        ["Every"]="Интервал",
+        ["Occurrences"]="Повторения",
+        ["Yearly"]="Годишно",
+        ["Group by"]="Групиране по",
+        ["Progress line"]="Отчетна линия",
+        ["Planned"]="Планирано",
+        ["Report"]="Отчет",
+        ["Planned start"]="Планирано начало",
+        ["Planned finish"]="Планиран край",
+        ["Project options"]="Настройки на проекта",
+        ["Calendar view"]="Месечен изглед",
+        ["Schedule from finish"]="Планиране от края",
+        ["Months"]="Месеци",
+        ["Unfinished"]="Незавършени",
+        ["Reschedule"]="Премести остатъка",
+        ["Milestones"]="Етапи",
+        ["Project template"]="Шаблон за проект",
+        ["Baseline cost"]="Базов разход",
+        ["Cost variance"]="Откл. разход",
+        ["Tracking Gantt"]="Гант с базов план",
         ["Today line"]="Линия за днес",
     };
     public static string Tr(string s)=>Bg?Texts.GetValueOrDefault(s,s):s;
 }
 public static class Fields
 {
-    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date",..Rules.Extra];
+    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance",..Rules.Extra];
     public static List<(string Key,int Width)> Parse(string text)
     {
         var list=new List<(string Key,int Width)>();
@@ -198,6 +258,14 @@ public class Form:Window
     {
         var line=new DockPanel{Margin=new Thickness(0,4,0,3)};
         line.Children.Add(new TextBlock{Text=L.Tr(label),Width=175,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+        if(input is DatePicker picker&&L.Bg)
+        {
+            picker.Language=System.Windows.Markup.XmlLanguage.GetLanguage("bg-BG");
+            picker.Loaded+=(_,_)=>{
+                var edit=MainWindow.Find<System.Windows.Controls.Primitives.DatePickerTextBox>(picker);
+                if(edit?.Template.FindName("PART_Watermark",edit) is ContentControl mark)mark.Content="Изберете дата";
+            };
+        }
         input.Padding=new Thickness(5,4,5,4);line.Children.Add(input);body.Children.Add(line);return input;
     }
     public TextBox Text(string label,string value)=>Field(label,new TextBox{Text=value});

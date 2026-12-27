@@ -7,8 +7,16 @@ using System.Text.Json;
 namespace OrclGANTT;
 
 
+public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost);
+public record Pause(int After,int Gap);
 public record Prefs
 {
+    public DateTime? StatusDate {get;init;}
+    public DateTime? Target {get;init;}
+    public int Slot {get;init;}
+    public int Threshold {get;init;}
+    public bool ProgressLine {get;init;}=true;
+    public Prefs KeepProject(Prefs old)=>this with{Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold};
     public string[] Titles {get;init;}=["Text 1","Text 2","Text 3","Number"];
     public int FirstDay {get;init;}
     public string ScaleMode {get;init;}="Auto";
@@ -38,7 +46,7 @@ public record Prefs
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
-        if(Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily")
+        if(Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily")
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
         foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond})
@@ -48,18 +56,27 @@ public record Prefs
         Fields.Parse(Columns);
     }
 }
-public record Edge(int Id,string Type="FS",int Lag=0)
+public record Edge(int Id,string Type="FS",int Lag=0,bool Percentage=false)
 {
-    public override string ToString()=>Id+(Type=="FS"&&Lag==0?"":Type)+(Lag==0?"":Lag.ToString("+0;-0"));
+    public override string ToString()=>Id+(Type=="FS"&&Lag==0?"":Type)+(Lag==0?"":Lag.ToString("+0;-0")+(Percentage?"%":""));
     public static Edge Parse(string text)
     {
-        var m=System.Text.RegularExpressions.Regex.Match(text.Trim().ToUpperInvariant(),@"^(\d+)\s*(FS|SS|FF|SF)?\s*([+-]\d+)?D?$");
+        var m=System.Text.RegularExpressions.Regex.Match(text.Trim().ToUpperInvariant(),@"^(\d+)\s*(FS|SS|FF|SF)?\s*([+-]\d+)?(D|%)?$");
         if(!m.Success)throw new FormatException(L.T("Use links such as 2, 4SS+1, 7FF-2.","Пример за връзки 2, 4SS+1, 7FF-2."));
-        return new(int.Parse(m.Groups[1].Value),m.Groups[2].Success?m.Groups[2].Value:"FS",m.Groups[3].Success?int.Parse(m.Groups[3].Value):0);
+        return new(int.Parse(m.Groups[1].Value),m.Groups[2].Success?m.Groups[2].Value:"FS",m.Groups[3].Success?int.Parse(m.Groups[3].Value):0,m.Groups[4].Value=="%");
     }
 }
 public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] After)
 {
+    public DateTime? Deadline {get;init;}
+    public DateTime? ActualStart {get;init;}
+    public DateTime? ActualFinish {get;init;}
+    public decimal Cost {get;init;}
+    public string Pattern {get;init;}="";
+    public Pause[] Pauses {get;init;}=[];
+    public Snapshot?[] Plans {get;init;}=new Snapshot?[11];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Span=>Days+Pauses.Sum(p=>p.Gap);
     public int Level {get;init;}
     public bool Fold {get;init;}
     public Edge[]? Relations {get;init;}
@@ -83,7 +100,19 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
     public string Links=>string.Join(", ",Job.Edges.Select(e=>e.ToString()));
     public string Percent=>Job.Progress+"%";
     public string Wbs {get;set;}="";
-    public bool Critical=>!Summary&&Slack==0;
+    public decimal? ReferenceCost {get;init;}
+    public DateTime AsOf {get;init;}=DateTime.Today;
+    public int Threshold {get;init;}
+    public DateTime LateStart {get;init;}
+    public DateTime LateFinish {get;init;}
+    public int FreeSlack {get;init;}
+    public int Expected {get;init;}
+    public int Depth {get;init;}
+    public int[] Successors {get;init;}=[];
+    public (DateTime From,DateTime To)[] Breaks {get;init;}=[];
+    public bool Missed=>Job.Deadline is DateTime d&&(Job.ActualFinish??Finish)>d;
+    public bool Critical=>!Summary&&Slack<=Threshold;
+    public string State=>Job.Progress==100?"Complete":Finish<AsOf?"Overdue":Expected>Job.Progress?"Behind":Job.Progress==0?"Not started":"On track";
     public string DisplayName=>new string(' ',Job.Level*4)+(Summary?(Job.Fold?"▶ ":"▼ "):"")+Job.Name;
     public string Text(string key)=>key switch{
         "Name"=>Job.Name,"Days"=>Job.Days.ToString(),"Start"=>Start.ToString("dd.MM.yy"),"Finish"=>Finish.ToString("dd.MM.yy"),
@@ -92,6 +121,13 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Variance"=>Job.BaseFinish is DateTime d?(Finish-d).Days.ToString("+0;-0;0"):"",
         "Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
         "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
+        "Baseline cost"=>ReferenceCost?.ToString("0.00")??"","Cost variance"=>(Job.Cost-ReferenceCost)?.ToString("0.00")??"",
+        "Deadline"=>Job.Deadline?.ToString("dd.MM.yy")??"","Fixed cost"=>Job.Cost.ToString("0.00"),
+        "Actual start"=>Job.ActualStart?.ToString("dd.MM.yy")??"","Actual finish"=>Job.ActualFinish?.ToString("dd.MM.yy")??"",
+        "Remaining"=>Summary?"":Math.Ceiling(Job.Days*(100-Job.Progress)/100d).ToString(),
+        "Expected"=>Summary?"":Expected+"%","Status"=>Summary?"":L.Tr(State),"Successors"=>string.Join(", ",Successors),
+        "Free slack"=>Summary?"":FreeSlack.ToString(),"Late start"=>Summary?"":LateStart.ToString("dd.MM.yy"),
+        "Late finish"=>Summary?"":LateFinish.ToString("dd.MM.yy"),"Start variance"=>Job.BaseStart is DateTime b?(Start-b).Days.ToString("+0;-0;0"):"",
         "ID"=>Id.ToString(),_=>""};
     public string this[string field]=>field=="Name"?DisplayName:Text(field);
 }
@@ -103,102 +139,6 @@ public class WorkWeek(Prefs settings)
     public int Count(DateTime from,DateTime to)
     {
         int n=0;for(var d=from;d<=to;d=d.AddDays(1))if(Working(d))n++;return n;
-    }
-}
-public static class Calendar
-{
-    public static DateTime Work(DateTime d)=>new WorkWeek(new()).Work(d);
-    public static DateTime Shift(DateTime d,int n){while(n-->0)d=Work(d.AddDays(1));return d;}
-    public static bool Group(Job[] jobs,int i)=>i+1<jobs.Length&&jobs[i+1].Level>jobs[i].Level;
-    public static int End(Job[] jobs,int i){int j=i+1;while(j<jobs.Length&&jobs[j].Level>jobs[i].Level)j++;return j;}
-    public static Row[] Calculate(Job[] jobs,Prefs? prefs=null)
-    {
-        prefs??=new();prefs.Validate();
-        int n=jobs.Length;if(n==0)return [];
-        if(n>10000)throw new InvalidDataException(L.T("Maximum 10,000 tasks.","Максимум 10 000 задачи."));
-        var cal=new WorkWeek(prefs);
-        var rows=new Row[n];var degree=new int[n];var next=jobs.Select(_=>new List<(int Target,int Offset)>()).ToArray();
-        var caps=Enumerable.Repeat(int.MaxValue,n).ToArray();
-        var starts=new int[n];var latest=new int[n];var ready=new Queue<int>();var order=new Stack<int>();
-        var origin=jobs.Min(j=>j.Earliest.Date);var dates=new List<DateTime>();
-        void Extend(int day)
-        {
-            while(dates.Count<=day)
-            {
-                DateTime d=cal.Work(dates.Count==0?origin:dates[^1].AddDays(1));
-                if((d-origin).Days>36525)throw new InvalidDataException(L.T("Schedule exceeds 100 years.","Графикът надхвърля 100 години."));
-                dates.Add(d);
-            }
-        }
-        for(int i=0;i<n;i++)
-        {
-            var j=jobs[i];
-            if(string.IsNullOrWhiteSpace(j.Name)||j.Days is <0 or >10000||j.Progress is <0 or >100||j.Level is <0 or >30||
-               j.Level>(i==0?0:jobs[i-1].Level+1)||j.Earliest.Year is <1900 or >9800||j.BaseStart?.Year is <1900 or >9800||j.BaseFinish?.Year is <1900 or >9800||j.BaseStart>j.BaseFinish||Math.Abs(((j.BaseStart??j.Earliest)-j.Earliest).Days)>36525||Math.Abs(((j.BaseFinish??j.Earliest)-j.Earliest).Days)>36525||j.After.Distinct().Count()!=j.After.Length||
-               !j.Edges.Select(e=>e.Id).SequenceEqual(j.After)||j.Color!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Color,"^#[0-9a-fA-F]{6}$"))
-                throw new InvalidDataException(L.T("Invalid task ","Невалидна задача ")+(i+1));
-            if(Group(jobs,i)&&j.After.Length!=0)throw new InvalidDataException(L.T("Remove summary links first.","Първо премахнете връзките на обобщаващата задача."));
-            if(Group(jobs,i))continue;
-            while(dates.Count==0||dates[^1]<j.Earliest.Date)Extend(dates.Count);
-            int k=dates.BinarySearch(j.Earliest.Date);starts[i]=k<0?~k:k;
-            if(j.Rule!="Flexible"&&j.Rule!="As late as possible")
-            {
-                if(j.Limit is not DateTime limit||limit.Year is <1900 or >9800||limit.Date<origin&&!j.Rule.Contains("no earlier")||!Rules.Types.Contains(j.Rule))
-                    throw new InvalidDataException(L.T("Check constraint date on task ","Проверете датата на ограничението за задача ")+(i+1));
-                bool exact=j.Rule.StartsWith("Must"),upper=j.Rule.Contains("no later");
-                if(exact&&!cal.Working(limit))throw new InvalidDataException(L.T("An exact date must be a working day.","Точната дата трябва да е работен ден."));
-                while(dates[^1]<limit.Date)Extend(dates.Count);
-                int ix=dates.BinarySearch(limit.Date);
-                if(ix<0)ix=~ix-(upper?1:0);
-                if(j.Rule.Contains("finish",StringComparison.OrdinalIgnoreCase))ix-=Math.Max(0,j.Days-1);
-                if(!upper)starts[i]=Math.Max(starts[i],ix);
-                if(exact||upper)caps[i]=ix;
-            }
-            foreach(var e in j.Edges)
-            {
-                int a=e.Id-1;
-                if(a<0||a>=n||a==i||Group(jobs,a)||e.Type is not ("FS" or "FF" or "SS" or "SF")||e.Lag is <-10000 or >10000)
-                    throw new InvalidDataException(L.T("Invalid link or summary predecessor for task ","Невалидна връзка или обобщаващ предшественик за задача ")+(i+1));
-                int offset=(e.Type[0]=='F'?jobs[a].Days:0)-(e.Type[1]=='F'?j.Days:0)+e.Lag;
-                next[a].Add((i,offset));
-            }
-            if((degree[i]=j.After.Length)==0)ready.Enqueue(i);
-        }
-        int end=0;
-        while(ready.TryDequeue(out int i))
-        {
-            order.Push(i);end=Math.Max(end,starts[i]+jobs[i].Days);Extend(end);
-            foreach(var (target,offset) in next[i])
-            {
-                starts[target]=Math.Max(starts[target],starts[i]+offset);
-                if(--degree[target]==0)ready.Enqueue(target);
-            }
-        }
-        if(degree.Any(x=>x!=0))throw new InvalidDataException(L.T("Circular dependency.","Циклична зависимост."));
-        foreach(int i in order)
-        {
-            var j=jobs[i];latest[i]=Math.Min(caps[i],end-j.Days);
-            foreach(var (target,offset) in next[i])latest[i]=Math.Min(latest[i],latest[target]-offset);
-            if(latest[i]<starts[i])throw new InvalidDataException(L.T("Date constraint conflicts with schedule at task ","Конфликт между графика и ограничението за задача ")+(i+1));
-            if(j.Rule=="As late as possible")starts[i]=latest[i];
-        }
-        foreach(int i in order.Reverse())
-        {
-            var j=jobs[i];
-            foreach(var (target,offset) in next[i])starts[target]=Math.Max(starts[target],starts[i]+offset);
-            rows[i]=new(i+1,j,dates[starts[i]],dates[starts[i]+Math.Max(j.Days-1,0)],latest[i]-starts[i]);
-        }
-        for(int i=n-1;i>=0;i--)if(Group(jobs,i))
-        {
-            var leaves=rows[(i+1)..End(jobs,i)].Where(r=>!r.Summary).ToArray();
-            var s=leaves.Min(r=>r.Start);var f=leaves.Max(r=>r.Finish);
-            int weight=leaves.Sum(r=>r.Job.Days);
-            int p=(int)Math.Round(weight==0?leaves.Average(r=>r.Job.Progress):leaves.Sum(r=>(double)r.Job.Days*r.Job.Progress)/weight);
-            rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f)},s,f,0,true);
-        }
-        int[] levels=new int[32];
-        foreach(var r in rows){int l=r.Job.Level;levels[l]++;Array.Clear(levels,l+1,31-l);r.Wbs=string.Join(".",levels.Take(l+1));}
-        return rows;
     }
 }
 public record Project(Job[] Jobs,Prefs Settings);
@@ -255,7 +195,19 @@ public class Plan:ObservableObject
         int last=Calendar.End(Jobs,id-1);
         Set(Jobs.Where((_,i)=>i+1<id||i>=last).Select(j=>j.Link(j.Edges.Where(e=>e.Id<id||e.Id>last).Select(e=>e.Id>last?e with{Id=e.Id-last+id-1}:e).ToArray())).ToArray());
     }
-    public void Baseline(bool clear)=>Set(Jobs.Select((j,i)=>j with{BaseStart=clear?null:Rows[i].Start,BaseFinish=clear?null:Rows[i].Finish}).ToArray());
+    public void Baseline(bool clear)=>Set(Jobs.Select((j,i)=>{
+        var slots=(Snapshot?[])j.Plans.Clone();var r=Rows[i];
+        slots[Settings.Slot]=clear?null:new Snapshot(r.Start,r.Finish,r.Job.Days,r.Job.Cost);
+        return j with{Plans=slots,BaseStart=clear?null:r.Start,BaseFinish=clear?null:r.Finish};
+    }).ToArray());
+    public void SelectSlot(int slot)
+    {
+        Set(Jobs.Select(j=>{
+            var slots=(Snapshot?[])j.Plans.Clone();
+            if(j.BaseStart is DateTime s&&j.BaseFinish is DateTime f)slots[Settings.Slot]??=new Snapshot(s,f,j.Days,j.Cost);
+            return j with{Plans=slots,BaseStart=slots[slot]?.Start,BaseFinish=slots[slot]?.Finish};
+        }).ToArray(),false,Settings with{Slot=slot});
+    }
 }
 public class Entry
 {
@@ -273,7 +225,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),2 or 3=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),2 or 3 or 4=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -287,7 +239,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=3,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=4,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

@@ -14,17 +14,19 @@ public partial class MainWindow
         var duration=f.Text("Days",job.Days.ToString());var progress=f.Text("Progress",job.Progress.ToString());
         var links=f.Text("Links",string.Join(", ",job.Edges.Select(e=>e.ToString())));
         if(summary){duration.IsEnabled=date.IsEnabled=progress.IsEnabled=links.IsEnabled=false;duration.Text=Plan.Rows[i].Job.Days.ToString();progress.Text=Plan.Rows[i].Percent.TrimEnd('%');date.SelectedDate=Plan.Rows[i].Start;}
-        f.Hint(L.T("0 days = milestone. Links: 2FS, 3SS+1, 4FF-2, 5SF. Lag is in working days.","0 дни = етап. Връзки: 2FS, 3SS+1, 4FF-2, 5SF. Отместването е в работни дни."));
+        f.Hint(L.T("0 days = milestone. Links: 2FS, 3SS+1, 4FF-2, 5SF, 6FS-50%. Lag is in working days.","0 дни = етап. Връзки: 2FS, 3SS+1, 4FF-2, 5SF, 6FS-50%. Отместването е в работни дни."));
         var rule=f.Pick("Constraint",job.Rule,Rules.Types);
         var limit=f.Field("Constraint date",new DatePicker{SelectedDate=job.Limit});
         rule.IsEnabled=limit.IsEnabled=!summary;
         f.Hint(L.T("The earliest start still applies. Exact dates must be working days.","Най-ранното начало остава в сила. Точните дати трябва да са работни дни."));
+        var deadline=f.Field("Deadline",new DatePicker{SelectedDate=job.Deadline,IsEnabled=!summary});
+        var cost=f.Text("Fixed cost",job.Cost.ToString());cost.IsEnabled=!summary;
         var color=f.Text(L.T("Bar colour (#RRGGBB)","Цвят (#RRGGBB)"),job.Color);
         var notes=f.Text("Notes",job.Notes);notes.AcceptsReturn=true;notes.Height=70;notes.TextWrapping=TextWrapping.Wrap;notes.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
         var custom=Rules.Extra.Select(k=>f.Text(Header(k),new Row(0,job,default,default).Text(k))).ToArray();
         f.ShowForm(()=>{
             var selected=(string)rule.SelectedValue;
-            var value=job with{Rule=summary?"Flexible":selected,Limit=summary||selected is "Flexible" or "As late as possible"?null:limit.SelectedDate,
+            var value=job with{Deadline=deadline.SelectedDate,Cost=Rules.Numeric(cost.Text),Rule=summary?"Flexible":selected,Limit=summary||selected is "Flexible" or "As late as possible"?null:limit.SelectedDate,
                 Text1=custom[0].Text,Text2=custom[1].Text,Text3=custom[2].Text,Number=Rules.Numeric(custom[3].Text),Name=name.Text.Trim(),Notes=notes.Text,Color=color.Text.Trim()};
             if(!summary)value=(value with{Days=int.Parse(duration.Text),Progress=int.Parse(progress.Text.TrimEnd('%')),Earliest=date.SelectedDate??throw new FormatException(L.T("Choose a date.","Изберете дата."))}).Link(links.Text);
             if(days<0)Plan.Change(i,value);

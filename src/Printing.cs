@@ -54,7 +54,7 @@ internal sealed class Sheets:DocumentPaginator
         scale=Math.Min(1,690/gridWidth);
         double available=W-64-gridWidth*scale;
         int pad=prefs.Left=="None"?18:180;
-        start=Math.Max(0,(rows.Min(r=>prefs.Baseline&&r.Job.BaseStart is DateTime d&&d<r.Start?d:r.Start)-origin).Days*prefs.Zoom-pad);
+        start=Math.Max(0,(rows.Min(Schedule.First)-origin).Days*prefs.Zoom-pad);
         var firstDate=origin.AddDays(Math.Floor(start/prefs.Zoom));
         if(prefs.ScaleMode=="Monthly")start=Math.Max(0,(new DateTime(firstDate.Year,firstDate.Month,1)-origin).Days*prefs.Zoom);
         else if(prefs.ScaleMode=="Weekly"||prefs.ScaleMode=="Auto"&&prefs.Zoom<22)
@@ -62,7 +62,7 @@ internal sealed class Sheets:DocumentPaginator
             int tick=prefs.Zoom<9?28:7;
             start=Math.Floor(start/(tick*prefs.Zoom))*tick*prefs.Zoom;
         }
-        double end=(rows.Max(r=>prefs.Baseline&&r.Job.BaseFinish is DateTime d&&d>r.Finish?d:r.Finish)-origin).Days*prefs.Zoom+prefs.Zoom+(prefs.Right=="None"?20:220);
+        double end=(rows.Max(Schedule.Last)-origin).Days*prefs.Zoom+prefs.Zoom+(prefs.Right=="None"?20:220);
         double span=end-start;
         across=Math.Max(1,(int)Math.Ceiling(span/(available*1.35)));
         tileWidth=Math.Max(available,Math.Ceiling(span/across));

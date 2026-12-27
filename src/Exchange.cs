@@ -14,11 +14,20 @@ public static class Exchange
             var links=t.Predecessors.Where(l=>t.Summary!=true&&l.PredecessorTask?.Summary==false).Select(l=>
                 new Edge(ids.GetValueOrDefault(Convert.ToInt32(l.PredecessorTask.UniqueID)),l.Type switch{
                     MPXJ.Net.RelationType.StartStart=>"SS",MPXJ.Net.RelationType.FinishFinish=>"FF",MPXJ.Net.RelationType.StartFinish=>"SF",_=>"FS"},
-                    (int)Math.Round(l.Lag?.ConvertUnits(MPXJ.Net.TimeUnit.Days,file.ProjectProperties).DurationValue??0,MidpointRounding.AwayFromZero)))
+                    (int)Math.Round(l.Lag?.Units==MPXJ.Net.TimeUnit.Percent?l.Lag.DurationValue:l.Lag?.ConvertUnits(MPXJ.Net.TimeUnit.Days,file.ProjectProperties).DurationValue??0,MidpointRounding.AwayFromZero),
+                    l.Lag?.Units==MPXJ.Net.TimeUnit.Percent))
                 .Where(e=>e.Id>0).DistinctBy(e=>e.Id).ToArray();
             double duration=t.Duration?.ConvertUnits(MPXJ.Net.TimeUnit.Days,file.ProjectProperties).DurationValue??1;
             int level=Math.Clamp(Convert.ToInt32(t.OutlineLevel)-1,0,previous+1);previous=level;
-            return new Job(t.Name,(t.Start??DateTime.Today).Date,t.Milestone==true?0:checked((int)Math.Ceiling(duration)),Convert.ToInt32(t.PercentageComplete),[]){Level=level}.Link(links);
+            var rule=t.ConstraintType switch{
+                MPXJ.Net.ConstraintType.MustStartOn=>"Must start on",MPXJ.Net.ConstraintType.MustFinishOn=>"Must finish on",
+                MPXJ.Net.ConstraintType.StartNoEarlierThan=>"Start no earlier than",MPXJ.Net.ConstraintType.StartNoLaterThan=>"Start no later than",
+                MPXJ.Net.ConstraintType.FinishNoEarlierThan=>"Finish no earlier than",MPXJ.Net.ConstraintType.FinishNoLaterThan=>"Finish no later than",
+                MPXJ.Net.ConstraintType.AsLateAsPossible=>"As late as possible",_=>"Flexible"};
+            if(t.ConstraintDate==null&&rule!="As late as possible")rule="Flexible";
+            return new Job(t.Name,(t.Start??DateTime.Today).Date,t.Milestone==true?0:checked((int)Math.Ceiling(duration)),Convert.ToInt32(t.PercentageComplete),[]){Level=level,Rule=rule,Limit=rule=="Flexible"?null:t.ConstraintDate?.Date,Deadline=t.Deadline?.Date,Cost=Convert.ToDecimal(t.FixedCost),ActualStart=t.ActualStart?.Date,
+                ActualFinish=t.ActualStart!=null&&Convert.ToInt32(t.PercentageComplete)==100?t.ActualFinish?.Date:null,
+                BaseStart=t.BaselineStart?.Date,BaseFinish=t.BaselineFinish?.Date,Notes=t.Notes?.ToString()??""}.Link(links);
         }).ToArray();
     }
     public static void Export(string path,Row[] rows)
@@ -31,12 +40,15 @@ public static class Exchange
             E("Tasks",rows.Select(r=>new XElement(ns+"Task",E("UID",r.Id),E("ID",r.Id),E("Name",r.Job.Name),E("Type",1),
             E("OutlineLevel",r.Job.Level+1),E("Start",r.Start.AddHours(8)),E("Finish",r.Finish.AddHours(r.Job.Days==0?8:17)),
             E("Duration",$"PT{8*r.Job.Days}H0M0S"),E("DurationFormat",7),E("Milestone",r.Job.Days==0?1:0),E("Summary",r.Summary?1:0),
-            E("PercentComplete",r.Job.Progress),E("ConstraintType",4),E("ConstraintDate",r.Job.Earliest.Date.AddHours(8)),
-            r.Job.Edges.Select(n=>new XElement(ns+"PredecessorLink",E("PredecessorUID",n.Id),E("Type",n.Type switch{"FF"=>0,"SF"=>2,"SS"=>3,_=>1}),E("LinkLag",n.Lag*4800),E("LagFormat",7)))))));
+            E("FixedCost",r.Summary?0:r.Job.Cost*100m),E("PercentComplete",r.Job.Progress),
+            r.Job.ActualStart is DateTime a?E("ActualStart",a.AddHours(8)):null,
+            r.Job.ActualFinish is DateTime b?E("ActualFinish",b.AddHours(17)):null,
+            E("ConstraintType",r.Job.Rule=="Flexible"?4:r.Job.Rule=="As late as possible"?1:Array.IndexOf(Rules.Types,r.Job.Rule)+1),
+            E("ConstraintDate",(r.Job.Limit??r.Job.Earliest).Date.AddHours(r.Job.Rule.Contains("finish",StringComparison.OrdinalIgnoreCase)?17:8)),
+            r.Job.Deadline is DateTime d?E("Deadline",d.AddHours(17)):null,E("Notes",r.Job.Notes),
+            r.Job.Edges.Select(n=>new XElement(ns+"PredecessorLink",E("PredecessorUID",n.Id),E("Type",n.Type switch{"FF"=>0,"SF"=>2,"SS"=>3,_=>1}),E("LinkLag",n.Lag*(n.Percentage?1:4800)),E("LagFormat",n.Percentage?19:7))),
+            r.Job.BaseStart is DateTime bs&&r.Job.BaseFinish is DateTime bf?new XElement(ns+"Baseline",E("Number",0),E("Start",bs.AddHours(8)),E("Finish",bf.AddHours(17))):null))));
         var temp=path+Guid.NewGuid()+".tmp";
         try{root.Save(temp);File.Move(temp,path,true);}finally{if(File.Exists(temp))File.Delete(temp);}
     }
 }
-
-
-

@@ -14,6 +14,8 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <TabItem Header="Data"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="DataPanel" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Help"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="HelpBar" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="View"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Views" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Tracking"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tracking" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Reports"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Reports" Orientation="Horizontal"/></ScrollViewer></TabItem>
 </TabControl>
 <Border DockPanel.Dock="Bottom" Background="#12304D" Padding="14,7"><DockPanel>
 <TextBlock DockPanel.Dock="Right" Foreground="#D7E6F2" x:Name="Tip"/>
