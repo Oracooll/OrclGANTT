@@ -8,7 +8,9 @@ public static class Schedule
 {
     internal static DateTime First(Row r)=>new[]{r.Start,r.Job.BaseStart??r.Start,r.Job.Deadline??r.Start}.Min();
     internal static DateTime Last(Row r)=>new[]{r.Finish,r.Job.BaseFinish??r.Finish,r.Job.Deadline??r.Finish}.Max();
-    internal static WorkWeek Week(Job job,Prefs prefs)=>new(job.Elapsed?prefs with{Week="1111111",Holidays=[]}:job.Pattern==""?prefs:prefs with{Week=job.Pattern});
+    internal static bool EveryDay(Job job,Prefs p)=>job.Elapsed||job.DayRule=="Calendar days"||job.DayRule=="Project default"&&p.AllDays;
+    internal static Prefs DaysFor(Job job,Prefs p)=>EveryDay(job,p)?p with{Week="1111111",Holidays=[],ExcludePublic=false}:job.Pattern==""?p:p with{Week=job.Pattern};
+    internal static WorkWeek Week(Job job,Prefs prefs)=>new(DaysFor(job,prefs));
     internal static Pause[] ParseBreaks(string value)=>value.Split(',',StringSplitOptions.RemoveEmptyEntries).Select(x=>{
         var parts=x.Split('+');if(parts.Length!=2)throw new FormatException(L.T("Use 2+3, 5+1.","Използвайте 2+3, 5+1."));
         return new Pause(int.Parse(parts[0]),int.Parse(parts[1]));
@@ -66,24 +68,45 @@ public partial class MainWindow
         Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Cost table",0xE8A1,()=>Preset(2)));
         Group(Files,"Templates",("Save template",0xE74E,()=>ProjectTemplate(true)),("From template",0xE8DA,()=>ProjectTemplate(false)),("Copy project",0xE8C8,Append));
     }
+    DateTime DefaultStart=>Plan.Settings.ProjectStart??(Plan.Rows.Length==0?DateTime.Today:Plan.Rows.Min(r=>r.Start));
+    internal static readonly string[] DayRules=["Project default","Working days","Calendar days"];
     void OptionsDialog()
     {
-        var s=Plan.Settings;var f=new Form(this,"Project options");
-        var original=Plan.Rows.Length==0?DateTime.Today:Plan.Rows.Min(r=>r.Start);
-        var start=f.Field("Project start",new DatePicker{SelectedDate=original,IsEnabled=Plan.Rows.Length>0});
+        var s=Plan.Settings;var f=new Form(this,"Project information"){Width=585};
+        var original=DefaultStart;
+        var title=f.Text("Project title",s.ProjectTitle);
+        var manager=f.Text("Manager",s.Manager);
+        var direction=f.Pick("Schedule from",s.Target==null?"Project start":"Project finish",["Project start","Project finish"]);
+        var start=f.Field("Project start",new DatePicker{SelectedDate=original});
+        var target=f.Field("Project finish",new DatePicker{SelectedDate=s.Target??(Plan.Rows.Length==0?original:Plan.Rows.Max(r=>r.Finish))});
+        void Direction(){bool back=(string)direction.SelectedValue=="Project finish";start.IsEnabled=!back;target.IsEnabled=back;}
+        direction.SelectionChanged+=(_,_)=>Direction();Direction();
+        var current=f.Field("Current date",new DatePicker{SelectedDate=s.CurrentDate??DateTime.Today});
         var status=f.Field("Status date",new DatePicker{SelectedDate=s.StatusDate});
+        var priority=f.Text("Priority",s.Priority.ToString());
+        var mode=f.Pick("Count days",s.AllDays?"Calendar days":"Working days",["Working days","Calendar days"]);
+        var calendar=f.Pick("Calendar",s.Week switch{"1111100"=>"Mon–Fri","1111110"=>"Mon–Sat","1111111"=>"Every day",_=>"Custom"},["Mon–Fri","Mon–Sat","Every day","Custom"]);
+        var bg=f.Check(L.T("BG holiday rules","БГ празници от 2017 г."),s.BulgarianCalendar);
+        var skip=f.Check(L.T("Skip public holidays","Пропускай празници"),s.ExcludePublic);
+        f.Hint(L.T("Working days use the workweek and exceptions. Calendar days count every date. Project → BG holidays checks online. Priority 0–1000 is informational.",
+            "Работните дни следват седмицата и изключенията. Календарните дни включват всяка дата. За онлайн проверка отворете Проект → БГ празници. Приоритетът от 0 до 1000 е за справка."));
         var hourly=f.Check("Hourly scheduling",s.Hourly);
-        f.Hint(L.T("Hourly links (1FS+2h) also enable minute precision across the project.","Връзки с часове (1FS+2h) също включват точност до минута за целия проект."));
         var line=f.Check("Progress line",s.ProgressLine);
         var threshold=f.Text("Critical threshold",s.Threshold.ToString());
-        var target=f.Field("Project finish",new DatePicker{SelectedDate=s.Target});
-        f.Hint(L.T("Leave finish blank to schedule forward. A finish date schedules flexible tasks as late as possible. Earliest starts still apply. The critical threshold is in working days.","Без крайна дата планирането е напред. При зададен край свободните задачи се планират възможно най-късно. Най-ранните начални дати се запазват. Критичният резерв е в работни дни."));
-        f.Hint(L.T("Changing start shifts task dates, constraints and deadlines. Baselines stay fixed.","Промяна на началото измества задачите, ограниченията и крайните срокове. Базовите планове остават фиксирани."));
+        f.Hint(L.T("Moving the start shifts constraints and deadlines but preserves baselines. Finish scheduling respects earliest dates. Blank current date follows the system clock.",
+        "Преместването на началото измества ограниченията и сроковете. Базовите планове се запазват. При планиране от края важат най-ранните дати. Празна текуща дата следва системната."));
         f.ShowForm(()=>{
-            int delta=((start.SelectedDate??original)-original).Days;
-            if(delta!=0&&target.SelectedDate!=null)throw new FormatException(L.T("Clear the finish target before moving start.","Изчистете целевия край преди преместване на началото."));
+            bool back=(string)direction.SelectedValue=="Project finish";
+            var chosen=back?original:start.SelectedDate??throw new FormatException(L.Tr("Project start"));
+            int delta=(chosen-original).Days;
+            string week=(string)calendar.SelectedValue switch{"Mon–Fri"=>"1111100","Mon–Sat"=>"1111110","Every day"=>"1111111",_=>s.Week};
             int i=Index;
-            Plan.Set(delta==0?Plan.Jobs:Schedule.MoveStart(Plan.Jobs,delta),false,s with{Hourly=hourly.IsChecked==true,StatusDate=status.SelectedDate,Target=target.SelectedDate,Threshold=int.Parse(threshold.Text),ProgressLine=line.IsChecked==true});
+            Plan.Set(delta==0?Plan.Jobs:Schedule.MoveStart(Plan.Jobs,delta),false,s with{
+                ProjectTitle=title.Text.Trim(),Manager=manager.Text.Trim(),Priority=int.Parse(priority.Text),
+                ProjectStart=chosen,CurrentDate=current.SelectedDate==DateTime.Today?null:current.SelectedDate,
+                Week=week,AllDays=(string)mode.SelectedValue=="Calendar days",BulgarianCalendar=bg.IsChecked==true,
+                ExcludePublic=skip.IsChecked==true,Hourly=hourly.IsChecked==true,StatusDate=status.SelectedDate,
+                Target=back?target.SelectedDate??throw new FormatException(L.Tr("Project finish")):null,Threshold=int.Parse(threshold.Text),ProgressLine=line.IsChecked==true});
             Refresh(i);
         });
     }
@@ -97,6 +120,7 @@ public partial class MainWindow
         var due=f.Field("Deadline",new DatePicker{SelectedDate=j.Deadline});
         var cost=f.Text("Fixed cost",j.Cost.ToString());
         var spent=f.Text("Actual cost",j.Spent?.ToString()??"");
+        var dayRule=f.Pick("Count days",j.DayRule,DayRules);
         var pattern=f.Text("Task calendar",j.Pattern);
         f.Hint(L.T("Leave blank for the project calendar. Use 1111100 for Monday–Friday or 1111111 for every day. Project holidays apply.","Празно поле използва календара на проекта. 1111100 означава понеделник–петък, а 1111111 — всеки ден. Празниците важат и тук."));
         var breaks=f.Text("Split",string.Join(", ",j.Pauses.Select(p=>$"{p.After}+{p.Gap}")));
@@ -104,13 +128,13 @@ public partial class MainWindow
         f.ShowForm(()=>{
             if(finish.SelectedDate!=null&&actual.SelectedDate==null)throw new FormatException(L.T("Enter an actual start first.","Първо въведете реално начало."));
             Plan.Change(i,j with{Progress=finish.SelectedDate!=null?100:int.Parse(pct.Text.TrimEnd('%')),ActualStart=actual.SelectedDate,ActualFinish=finish.SelectedDate,
-                Deadline=due.SelectedDate,Cost=Rules.Numeric(cost.Text),Spent=string.IsNullOrWhiteSpace(spent.Text)?null:Rules.Numeric(spent.Text),Pattern=pattern.Text.Trim(),Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(i);
+                Deadline=due.SelectedDate,Cost=Rules.Numeric(cost.Text),Spent=string.IsNullOrWhiteSpace(spent.Text)?null:Rules.Numeric(spent.Text),DayRule=(string)dayRule.SelectedValue,Pattern=pattern.Text.Trim(),Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(i);
         });
     }
     void UpdateProgress(bool move)
     {
         var selected=Selection().Select(r=>r.Id).ToHashSet();var f=new Form(this,move?"Reschedule":"Update tasks");
-        var date=f.Field("Status date",new DatePicker{SelectedDate=Plan.Settings.StatusDate??DateTime.Today});
+        var date=f.Field("Status date",new DatePicker{SelectedDate=Plan.Settings.StatusDate??Plan.Settings.CurrentDate??DateTime.Today});
         var all=f.Check("All",selected.Count==0);
         f.Hint(move?L.T("Move unfinished work after this date. Whole days only. Clear a project finish target first.","Премества оставащата работа след датата в цели дни. Първо изчистете целевия край на проекта."):
             L.T("Raise progress to the planned percentage through this date. Existing higher values stay unchanged. Actual dates are not inferred.","Увеличава процента до планираното изпълнение към датата. Запазва по-високите стойности. Не попълва реални дати."));
@@ -166,7 +190,7 @@ public partial class MainWindow
         var p=Store.Load(dialog.FileName);if(!Discard())return;
         var f=new Form(this,"From template");var date=f.Field("Start",new DatePicker{SelectedDate=DateTime.Today});
         f.Hint(L.T("Dates shift together. Check holidays and exact constraints.","Датите се преместват заедно. Проверете празниците и точните ограничения."));
-        f.ShowForm(()=>Reset(Schedule.Template(Calendar.Calculate(p.Jobs,p.Settings),date.SelectedDate??throw new FormatException()),null,false,p.Settings));
+        f.ShowForm(()=>Reset(Schedule.Template(Calendar.Calculate(p.Jobs,p.Settings),date.SelectedDate??throw new FormatException()),null,false,p.Settings with{ProjectStart=date.SelectedDate}));
     }
     void Append()
     {

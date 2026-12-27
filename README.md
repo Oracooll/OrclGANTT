@@ -11,11 +11,11 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 1. Install the [Microsoft .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10) if necessary.
 2. Extract the entire release ZIP to a writable folder and run OrclGANTT.exe. Keep the DLLs and subfolders together.
 3. Choose **Try sample** or **File → Open**. Choose **Help → Български** to switch languages.
-4. Save to a new .ogantt file. Keep a backup before upgrading. Version 1.0.0 reads earlier project formats. Older versions cannot open 1.0.0 saves. Use Save as to preserve your original.
+4. Save to a new .ogantt file. Keep a backup before upgrading. Version 1.0.2 reads earlier project formats. Older versions cannot open 1.0.2 saves. Use Save as to preserve your original.
 
 ## Scheduling
 
-- **Task** adds tasks and milestones. Double-click a cell to edit its value, Enter to confirm or Esc to cancel. F2 opens all task details. Enter percentages as whole numbers. Use dd.MM.yyyy for dates.
+- **Task** adds tasks and milestones. Type or use F2 to edit a cell, Enter to confirm or Esc to cancel. Double-click for task details. Enter percentages as whole numbers. Use dd.MM.yyyy for dates.
 - Indent beneath the preceding task to create a summary. Fold or expand with the Ribbon. Summary progress is duration-weighted. Link leaf tasks only. Deleting a summary deletes its subtree and associated links.
 - Enter predecessor numbers in Links. For example, `2, 4SS+1, 7FF-2` means finish-to-start after task 2, start-to-start one working day after task 4, and finish-to-finish with two working days of lead on task 7. FS, SS, FF and SF are supported.
 - Drag a bar to change its earliest start, its right edge to resize it, or Shift-drag from a bar to another task to add an FS link. Other dependencies may constrain the resulting date.
@@ -26,7 +26,7 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 
 ## Обобщение на български
 
-Изберете **Help → Български**, след това **Файл → Пример**. За редакция щракнете два пъти върху клетка или натиснете F2. В **Проект** са календарът, базовият план и критичният път. В **Формат** настройвате таблицата и лентите. За връзка между задачи задръжте Shift и плъзнете от първата лента върху следващия ред. Запазвайте основния график във формат .ogantt.
+Изберете **Help → Български**, след това **Файл → Пример**. Пишете в клетката или натиснете F2. Двойно щракване отваря подробностите за задачата. В **Проект** са календарът, базовият план и критичният път. В **Формат** настройвате таблицата и лентите. За връзка между задачи задръжте Shift и плъзнете от първата лента върху следващия ред. Запазвайте основния график във формат .ogantt.
 
 ## Working with 0.4.0
 
@@ -54,14 +54,14 @@ Links refer to rows within the copied block. External links, summary rows and ad
 
 - Ctrl-click or Shift-click rows and choose **Data → Bulk edit**. Change progress, duration, colour, start offsets and custom values together. The shift applies to the earliest start in calendar days. Empty fields keep existing values. Link chain follows ID order. Selecting a summary for deletion also removes its descendants.
 - **Filter & sort** keeps the original task IDs and sorts within groups. It shows ancestor rows for context. Clear the view before changing outline order. Filter and sort are temporary.
-- **Data → Custom fields** names three text fields and one decimal field. Add the columns under Format, then use F2 or double-click to edit. Format → Save view writes a reusable .ogview template with column choices, labels, colours, field titles and timescale. Loading it keeps the project's work calendar.
+- **Data → Custom fields** names three text fields and one decimal field. Add the columns under Format, then type or use F2 to edit. Format → Save view writes a reusable .ogview template with column choices, labels, colours, field titles and timescale. Loading it keeps the project's work calendar.
 - **Format → Timescale** changes the starting weekday, day width and day, week or calendar month headings.
-- **F2 → Constraint** sets an exact start or finish, a lower or upper date bound, or schedules as late as possible within the calculated project finish. Earliest start and predecessor links still apply. The scheduler rejects conflicting dates.
+- **Double-click → Constraint** sets an exact start or finish, a lower or upper date bound, or schedules as late as possible within the calculated project finish. Earliest start and predecessor links still apply. The scheduler rejects conflicting dates.
 - **File → Print** (Ctrl+P) and **Export PDF** use visible rows, columns and timescale. The A4 landscape PDF embeds lossless images. Its text is not searchable. Large schedules may span multiple pages in both directions. Zoom out before printing to reduce the page count.
 
 ## Ново в 0.3.0
 
-В **Данни** можете да поставяте редове от Excel, да свързвате и променяте няколко задачи наведнъж и да филтрирате по статус или поле. Колоните при поставяне са име, дни, начало, процент, връзки, бележки, три текста и число. Номерата на връзките са спрямо поставения блок. В **Формат** се настройват времевата скала и шаблоните. Натиснете F2 за ограниченията на датите. От **Файл** можете да отпечатате видимия график или да създадете PDF.
+В **Данни** можете да поставяте редове от Excel, да свързвате и променяте няколко задачи наведнъж и да филтрирате по статус или поле. Колоните при поставяне са име, дни, начало, процент, връзки, бележки, три текста и число. Номерата на връзките са спрямо поставения блок. В **Формат** се настройват времевата скала и шаблоните. Щракнете два пъти за ограниченията на датите. От **Файл** можете да отпечатате видимия график или да създадете PDF.
 
 ## Exchange and limits
 
@@ -141,3 +141,14 @@ Versions follow 1.0.0, 1.0.1 through 1.0.999, then 1.1.0. Keep .ogantt as the ed
 Each task has one daily shift. Pauses and date constraints are day based. Calendars, intra-day starts, baseline times and splits may differ after Project XML or MPP import. Imported tasks with a partial day or an hourly link enable minute calculation. Keep .ogantt as your master. MPP import only.
 
 Почасово планиране и часова скала на Гант. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 1.0.2 · Direct task entry and drag-and-drop scheduling
+
+- Click a blank Name cell and type. Enter creates a task and moves down. Tab moves across fields. F2 edits a value. Esc cancels an edit. Double-click a task or its Gantt row for details. Paste a list of names into a blank row with Ctrl+V. New rows append to the outline. Clear filters and sorting to show the entry area and reorder tasks.
+- Drag a task name or number left or right to outdent or indent. Drag it up or down to move the task and its children before or after a target. Drag a bar vertically to reorder or horizontally to move it. The right edge resizes the task by days. Shift-drag a bar to link tasks. Constraints and predecessors still apply. Ctrl+Z undoes a change.
+- Drag the divider to resize the table and chart. Double-click it to restore the proportions. Scroll either pane vertically to move both. Shift + wheel scrolls only the pane under the pointer horizontally.
+- Ctrl + wheel zooms the chart around the pointer and returns to automatic tiers. Year, quarter/month/week and grouped days adapt to zoom. Hourly uses year, date and hours. Set the middle tier, days per column and weekend shading in Format → Timescale.
+- **Project → Project information** stores the title, manager, scheduling direction, start or finish, current and status dates, informational priority, and calendar in this project. New projects use Monday–Friday and skip Bulgarian public holidays by default. Existing files retain their previous options. Choose Working days or Calendar days for the project. Double-click a task to override it. Elapsed tasks always run continuously.
+- **Project → BG holidays** retrieves national public holidays by project year from [Nager.Holidays](https://nagerholidays.com/api). Review and apply the dates to save them in the project. Leave the exclusion option off for shading only. The offline Bulgarian calendar uses rules from 2017, Orthodox Easter and known exceptions for the euro changeover. Check newly announced exceptions and add manual dates under Project → Calendar.
+
+Директно въвеждане и преместване на задачи с мишката. Преди запис направете резервно копие. Старите версии не отварят новите записи.

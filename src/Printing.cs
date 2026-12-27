@@ -12,11 +12,11 @@ using Microsoft.Win32;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    internal Sheets Pages()=>new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),Table.Items.Cast<Row>().ToArray(),
+    internal Sheets Pages()=>new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),VisibleJobs().ToArray(),
         Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,Header(v.Key),v.Width)).ToArray(),Plan.Settings);
     void Output(bool pdf)
     {
-        if(Table.Items.Count==0)return;
+        if(!VisibleJobs().Any())return;
         var pages=Pages();
         if(pages.PageCount>20&&MessageBox.Show(this,pages.PageCount+L.T(" pages at current scale. Continue?"," страници в текущия мащаб. Продължаване?"),L.Tr("Output"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         if(pdf)
@@ -66,7 +66,7 @@ internal sealed class Sheets:DocumentPaginator
         double span=end-start;
         across=Math.Max(1,(int)Math.Ceiling(span/(available*1.35)));
         tileWidth=Math.Max(available,Math.Ceiling(span/across));
-        perPage=(int)((H-165)/Strip.Size);
+        perPage=(int)((H-186)/Strip.Size);
         PageCount=across*((rows.Length+perPage-1)/perPage);
         if(PageCount>500)throw new InvalidOperationException(L.T("Over 500 pages. Zoom out or filter first.","Над 500 страници. Намалете мащаба или филтрирайте."));
     }
@@ -119,8 +119,8 @@ internal sealed class Sheets:DocumentPaginator
             dc.DrawLine(pen,new Point(32,y+h),new Point(W-32,y+h));
             dc.DrawLine(pen,new Point(boundary,y),new Point(boundary,y+h));
         }
-        Line(null,80,48);
-        for(int i=top;i<Math.Min(top+perPage,rows.Length);i++)Line(rows[i],128+(i-top)*Strip.Size,Strip.Size);
+        Line(null,80,69);
+        for(int i=top;i<Math.Min(top+perPage,rows.Length);i++)Line(rows[i],149+(i-top)*Strip.Size,Strip.Size);
         Text($"{page+1} / {PageCount}",1084,H-34,90);
         Text(L.T("Schedule","График")+"  •  "+DateTime.Today.ToString("dd.MM.yyyy"),32,H-34,700);
         dc.Pop();return new DocumentPage(visual,PageSize,new Rect(PageSize),new Rect(PageSize));

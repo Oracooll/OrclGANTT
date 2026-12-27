@@ -1,0 +1,91 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+namespace OrclGANTT;
+public partial class MainWindow
+{
+    bool changingSelection;
+    double initialPosition;
+    void AttachPanes()
+    {
+        void MirrorSelection(DataGrid from,DataGrid to,SelectionChangedEventArgs args)
+        {
+            if(changingSelection||!ReferenceEquals(from.ItemsSource,to.ItemsSource))return;
+            changingSelection=true;
+            try{
+                foreach(var item in args.RemovedItems)to.SelectedItems.Remove(item);
+                foreach(var item in args.AddedItems)if(!to.SelectedItems.Contains(item))to.SelectedItems.Add(item);
+            }finally{changingSelection=false;}
+        }
+        Table.SelectionChanged+=(_,e)=>MirrorSelection(Table,Chart,e);
+        Chart.SelectionChanged+=(_,e)=>MirrorSelection(Chart,Table,e);
+        Chart.MouseDoubleClick+=DoubleClick;
+        Scale.MouseLeftButtonDown+=(_,e)=>{if(e.ClickCount==2){e.Handled=true;Run(ScaleDialog);}};
+        Loaded+=(_,_)=>{
+            var left=Find<ScrollViewer>(Table)!;
+            var right=Find<ScrollViewer>(Chart)!;
+            Sheet.PreviewMouseWheel+=(_,e)=>{
+                if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)||e.Delta==0)return;
+                e.Handled=true;
+                double x=e.GetPosition(Chart).X;
+                if(x<0||x>right.ViewportWidth)x=right.ViewportWidth/2;
+                Run(()=>WheelZoom(Math.Sign(e.Delta),x));
+            };
+            void Tie(ScrollViewer source,ScrollViewer other)
+            {
+                source.ScrollChanged+=(_,e)=>{
+                    if(e.OriginalSource!=source||e.VerticalChange==0||Math.Abs(source.VerticalOffset-other.VerticalOffset)<.1)return;
+                    other.ScrollToVerticalOffset(source.VerticalOffset);
+                };
+                source.PreviewMouseWheel+=(_,e)=>{
+                    if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))return;
+                    source.ScrollToHorizontalOffset(Math.Max(0,source.HorizontalOffset-e.Delta));
+                    e.Handled=true;
+                };
+            }
+            void HeaderViewport(){
+                Scale.ViewLeft=right.HorizontalOffset;
+                Scale.ViewWidth=right.ViewportWidth;
+                Scale.InvalidateVisual();
+            }
+            right.ScrollChanged+=(_,e)=>{if(e.HorizontalChange!=0||e.ViewportWidthChange!=0||e.ExtentWidthChange!=0)HeaderViewport();};
+            HeaderViewport();
+            Tie(left,right);Tie(right,left);
+            right.ScrollToHorizontalOffset(initialPosition);
+        };
+        Divider.MouseDoubleClick+=(_,e)=>{
+            LeftPane.Width=new GridLength(46,GridUnitType.Star);
+            RightPane.Width=new GridLength(54,GridUnitType.Star);e.Handled=true;
+        };
+    }
+    static readonly int[] Levels=[2,3,4,6,8,10,12,14,17,20,22,24,28,32,40,48,360,432,528,576,648,720];
+    internal void WheelZoom(int direction,double x)
+    {
+        var scroll=Find<ScrollViewer>(Chart)!;
+        int previous=Plan.Settings.Zoom;
+        int zoom=direction>0?Levels.FirstOrDefault(z=>z>previous,previous):Levels.LastOrDefault(z=>z<previous,previous);
+        if(zoom==previous)return;
+        double anchor=(scroll.HorizontalOffset+x)/previous;
+        bool clean=!Dirty;
+        Plan.ViewScale(zoom);
+        if(clean)saved=Plan.Current;
+        Strip.Layout(Plan.Settings,VisibleJobs().ToArray());
+        int days=Plan.Rows.Length==0?0:(Plan.Rows.Max(Schedule.Last)-Strip.Origin).Days;
+        double width=Math.Max(2000,(days+40)*zoom+250);
+        Timeline.Width=width;Scale.Width=width;
+        Chart.UpdateLayout();
+        Scroll(anchor*zoom-x);
+        Chart.UpdateLayout();
+        Scale.ViewLeft=scroll.HorizontalOffset;Scale.ViewWidth=scroll.ViewportWidth;Scale.InvalidateVisual();
+        void Paint(DependencyObject node){
+            if(node is Strip strip){strip.InvalidateVisual();return;}
+            for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);i++)Paint(System.Windows.Media.VisualTreeHelper.GetChild(node,i));
+        }
+        Paint(Chart);Enable();
+    }
+    void Scroll(double x)
+    {
+        initialPosition=Math.Max(0,x);
+        Find<ScrollViewer>(Chart)?.ScrollToHorizontalOffset(initialPosition);
+    }
+}

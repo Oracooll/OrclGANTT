@@ -22,7 +22,7 @@ public partial class MainWindow
         var dock=new DockPanel();w.Content=dock;
         var banner=new DockPanel{Background=Navy,LastChildFill=true};
         banner.Children.Add(LabelOf(L.Tr(title),20,true,Brushes.White));
-        banner.Children.Add(new TextBlock{Text=L.Tr("As of")+"  "+(Plan.Settings.StatusDate??DateTime.Today).ToString("dd.MM.yyyy"),TextAlignment=TextAlignment.Right,Margin=new Thickness(12),Foreground=Brushes.White});
+        banner.Children.Add(new TextBlock{Text=L.Tr("As of")+"  "+(Plan.Settings.StatusDate??Plan.Settings.CurrentDate??DateTime.Today).ToString("dd.MM.yyyy"),TextAlignment=TextAlignment.Right,Margin=new Thickness(12),Foreground=Brushes.White});
         DockPanel.SetDock(banner,Dock.Top);dock.Children.Add(banner);
         if(toolbar!=null){DockPanel.SetDock(toolbar,Dock.Top);dock.Children.Add(toolbar);}
         dock.Children.Add(new ScrollViewer{Content=body,Padding=new Thickness(12),HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -73,6 +73,7 @@ public partial class MainWindow
     }
     void MonthView()
     {
+        var monthWeek=new WorkWeek(Plan.Settings);
         var ci=CultureInfo.GetCultureInfo(L.Bg?"bg-BG":"en-GB");
         var d=Plan.Settings.StatusDate??(Plan.Rows.Length>0?Plan.Rows.Min(r=>r.Start):DateTime.Today);
         DateTime month=new(d.Year,d.Month,1);
@@ -88,7 +89,8 @@ public partial class MainWindow
             for(int i=0;i<count;i++)
             {
                 var day=from.AddDays(i);var box=new StackPanel();
-                var header=LabelOf(day.Day.ToString(),13,true,day.Month==month.Month?Navy:Brushes.Gray);
+                var special=monthWeek.Public(day);
+                var header=LabelOf(day.Day.ToString()+(special==null?"":" •"),13,true,day.Month==month.Month?Navy:Brushes.Gray);
                 box.Children.Add(header);
                 var list=new StackPanel();
                 foreach(var r in Plan.Rows.Where(r=>!r.Summary&&r.Start<=day&&r.Finish>=day&&!r.Breaks.Any(b=>b.From<=day&&day<=b.To)))
@@ -97,7 +99,7 @@ public partial class MainWindow
                     var item=TaskCard(r,true);item.Margin=new Thickness(1);list.Children.Add(item);
                 }
                 box.Children.Add(new ScrollViewer{Height=count>35?64:82,Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-                grid.Children.Add(new Border{Child=box,BorderThickness=new Thickness(.5),BorderBrush=Brushes.LightSteelBlue,Background=day==DateTime.Today?Brushes.LightCyan:day.Month==month.Month?Brushes.White:Brushes.WhiteSmoke});
+                grid.Children.Add(new Border{Child=box,BorderThickness=new Thickness(.5),BorderBrush=Brushes.LightSteelBlue,ToolTip=special?.Label,Background=special!=null||Strip.Weekend(day)?Ice:day==(Plan.Settings.CurrentDate??DateTime.Today)?Brushes.LightCyan:day.Month==month.Month?Brushes.White:Brushes.WhiteSmoke});
             }
         }
         foreach(var n in new[]{-1,0,1})

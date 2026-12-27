@@ -91,7 +91,7 @@ public partial class MainWindow
         int n=Array.IndexOf(Rules.Extra,key);
         return key=="Progress"?"%":L.Tr(n<0?key:Plan.Settings.Titles[n]);
     }
-    Row[] Selection()=>Table.SelectedItems.Cast<Row>().OrderBy(x=>x.Id).ToArray();
+    Row[] Selection()=>Table.SelectedItems.Cast<Row>().Where(r=>r.Id>0).OrderBy(x=>x.Id).ToArray();
     internal void ApplySelection(Func<Job,Job> change)
     {
         int i=Index;var tasks=(Job[])Plan.Jobs.Clone();
@@ -132,7 +132,7 @@ public partial class MainWindow
     void CopyRows()
     {
         var selected=Table.SelectedItems.Cast<Row>().ToHashSet();
-        var rows=Table.Items.Cast<Row>().Where(r=>selected.Contains(r)&&!r.Summary).ToArray();
+        var rows=VisibleJobs().Where(r=>selected.Contains(r)&&!r.Summary).ToArray();
         if(rows.Length>0){Clipboard.SetText(ExcelRows.Copy(rows));Status.Text=L.T("Copied tasks: ","Копирани задачи: ")+rows.Length;}
     }
     void PasteRows()
@@ -144,7 +144,7 @@ public partial class MainWindow
         var box=f.Text(L.T("Tab-separated rows","Редове с табулации"),raw);box.AcceptsReturn=box.AcceptsTab=true;box.Height=160;
         box.HorizontalScrollBarVisibility=box.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
         f.ShowForm(()=>{
-            int i=Plan.Jobs.Length;var added=ExcelRows.Parse(box.Text,i==0?DateTime.Today:Plan.Rows.Min(r=>r.Start),i,skip.IsChecked==true);
+            int i=Plan.Jobs.Length;var added=ExcelRows.Parse(box.Text,DefaultStart,i,skip.IsChecked==true);
             Plan.Set([..Plan.Jobs,..added]);query=new();Refresh(i);
         });
     }
@@ -190,12 +190,16 @@ public partial class MainWindow
         var f=new Form(this,"Timescale");var s=Plan.Settings;
         var mode=f.Pick("Timescale",s.ScaleMode,["Auto","Daily","Weekly","Monthly","Hourly"]);
         var pix=f.Text("Pixels per day",s.Zoom.ToString());
+        var middle=f.Pick("Middle tier",s.MiddleTier,["Auto","Quarter","Month","Week"]);
+        var interval=f.Text("Days per column",s.GroupDays.ToString());
+        var weekends=f.Check("Weekends",s.Shade);
+        f.Hint(L.T("0 = automatic. Ctrl + wheel restores automatic tiers. Shift + wheel scrolls horizontally.","0 = автоматично. Ctrl + колелце връща автоматичните редове. Shift + колелце превърта хоризонтално."));
         string[] days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
         var first=f.Pick("First day",days[s.FirstDay],days);
         f.Hint(L.T("Hourly 360–720, otherwise 2–48 pixels/day. Minimum 22 for daily labels, 9 for weekly and 3 for monthly.","По часове 360–720, иначе 2–48 пиксела/ден. Минимум 22 за дневни, 9 за седмични и 3 за месечни надписи."));
         f.ShowForm(()=>{
             var key=(string)mode.SelectedValue;
-            Configure(s with{ScaleMode=key,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex});
+            Configure(s with{ScaleMode=key,MiddleTier=(string)middle.SelectedValue,GroupDays=int.Parse(interval.Text),Shade=weekends.IsChecked==true,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex});
         });
     }
 }

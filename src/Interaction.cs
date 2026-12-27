@@ -11,15 +11,11 @@ public partial class MainWindow
     void Localize()
     {
         VersionTag.Text=VersionText;
-        string[] labels=["File","Task","Project","Format","Data","Help","View","Tracking","Reports"];
+        Divider.ToolTip=L.T("Drag to resize panes. Double-click to reset.","Влачете за промяна на ширината. Двоен клик за възстановяване.");
+        string[] labels=["File","Task","Project","Format","Data","View","Tracking","Reports","Help"];
         for(int i=0;i<labels.Length;i++)((TabItem)Tools.Items[i]).Header=L.Tr(labels[i]);
         ChartTitle.Text=L.Tr("Gantt Chart");
-        Tip.Text=L.T("Double-click a cell to edit   •   F2 details   •   Ctrl+S save","Двоен клик за промяна   •   F2 детайли   •   Ctrl+S запис");
-        ((TextBlock)Empty.Children[0]).Text=L.Tr("Start your schedule");
-        ((TextBlock)Empty.Children[1]).Text=L.Tr("Add your first task or open an existing project.");
-        var line=(StackPanel)Empty.Children[2];
-        string[] names=["＋ Add task","Open project","Try sample"];
-        for(int i=0;i<3;i++)((Button)line.Children[i]).Content=L.Tr(names[i]);
+        Tip.Text=L.T("Type or F2 to edit   •   Double-click for details   •   Enter ↓","Писане или F2 за промяна   •   Двоен клик за детайли   •   Enter ↓");
         Language=System.Windows.Markup.XmlLanguage.GetLanguage(L.Bg?"bg-BG":"en-GB");
     }
     void LanguageSwitch(bool bg)
@@ -75,25 +71,19 @@ public partial class MainWindow
         if(columnKey==key)return;
         columnKey=key;
         Table.FrozenColumnCount=0;
-        while(Table.Columns.Count>1)Table.Columns.RemoveAt(0);
-        Table.Columns.Insert(0,new DataGridTextColumn{Header="#",Width=42,Binding=new Binding("Id")});
+        Table.Columns.Clear();
+        Table.Columns.Insert(0,new DataGridTextColumn{Header="#",Width=42,Binding=new Binding("NumberLabel")});
         foreach(var field in Fields.Parse(Plan.Settings.Columns))
         {
             var c=new DataGridTextColumn{Header=Header(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
-            Table.Columns.Insert(Table.Columns.Count-1,c);
+            Table.Columns.Add(c);
         }
         Pin();
     }
     void Pin()
     {
         if(Table.Columns.Count<2)return;
-        int n=0;double sum=0;
-        foreach(var col in Table.Columns)
-        {
-            if(col==Timeline||sum+col.Width.Value>Math.Max(260,ActualWidth-295))break;
-            sum+=col.Width.Value;n++;
-        }
-        Table.FrozenColumnCount=n;
+        Table.FrozenColumnCount=Table.Columns[1].SortMemberPath=="Name"&&Table.Columns[1].Width.Value+190<Table.ActualWidth?2:1;
     }
     internal void Commit(int i,string field,string text)
     {
@@ -105,26 +95,10 @@ public partial class MainWindow
         j=field switch{
             "Text 1"=>j with{Text1=text},"Text 2"=>j with{Text2=text},"Text 3"=>j with{Text3=text},"Number"=>j with{Number=Rules.Numeric(text)},
             "Name"=>j with{Name=text.Trim()},"Days"=>j with{Days=int.Parse(text)},"Progress"=>j with{Progress=int.Parse(text.TrimEnd('%'))},
-            "Start"=>j with{Earliest=Date()},"Finish"=>j with{Days=Duration()},"Links"=>j.Link(text),"Notes"=>j with{Notes=text},_=>j};
+            "Hours"=>Shifts.Assign(j,Rules.Numeric(text),j.ShiftStart,j.ShiftMinutes/60m,j.Elapsed),
+            "Fixed cost"=>j with{Cost=Rules.Numeric(text)},"Actual cost"=>j with{Spent=string.IsNullOrWhiteSpace(text)?null:Rules.Numeric(text)},
+            "Deadline"=>j with{Deadline=string.IsNullOrWhiteSpace(text)?null:Date()},"Start"=>j with{Earliest=Date()},"Finish"=>j with{Days=Duration()},"Links"=>j.Link(text),"Notes"=>j with{Notes=text},_=>j};
         Plan.Change(i,j);Refresh(i);
-    }
-    void DoubleClick(object sender,MouseButtonEventArgs e)
-    {
-        var cell=Ancestor<DataGridCell>(e.OriginalSource as DependencyObject);
-        if(cell?.DataContext is not Row row)return;
-        int i=row.Id-1;string key=cell.Column.SortMemberPath;
-        if(row.Summary&&cell.Column==Table.Columns[0]){Fold();return;}
-        if(!Rules.Extra.Contains(key)&&(key is not ("Name" or "Days" or "Start" or "Finish" or "Progress" or "Links" or "Notes")||row.Summary&&key!="Name"&&key!="Notes"))
-        {Run(()=>EditJob(-1));return;}
-        var box=new TextBox{Text=key=="Start"?row.Start.ToString("dd.MM.yyyy"):key=="Finish"?row.Finish.ToString("dd.MM.yyyy"):row.Text(key),
-            Width=Math.Max(cell.ActualWidth,100),Height=cell.ActualHeight,Padding=new Thickness(4),VerticalContentAlignment=VerticalAlignment.Center};
-        string initial=box.Text;
-        var popup=new Popup{PlacementTarget=cell,Placement=PlacementMode.Relative,Child=box,StaysOpen=false};
-        bool cancel=false;
-        box.PreviewKeyDown+=(_,a)=>{if(a.Key is Key.Escape or Key.Enter or Key.Tab){cancel=a.Key==Key.Escape;popup.IsOpen=false;a.Handled=true;}};
-        popup.Closed+=(_,_)=>{if(!cancel&&i<Plan.Rows.Length&&ReferenceEquals(row,Plan.Rows[i])&&box.Text!=initial)
-            Run(()=>Commit(i,key,box.Text));};
-        popup.Opened+=(_,_)=>{box.Focus();box.SelectAll();};popup.IsOpen=true;e.Handled=true;
     }
     internal void LinkRows(int from,int to)=>Run(()=>{
         if(from==to||to<0||to>=Plan.Rows.Length||Plan.Rows[to].Summary)return;

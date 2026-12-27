@@ -21,7 +21,7 @@ public partial class MainWindow
         var p=Plan.Settings;
         var panel=new StackPanel{Width=1000};
         var tasks=Plan.Rows.Where(x=>!x.Summary).ToArray();
-        var rows=tasks.Where(x=>x.Job.Plans[p.Slot]!=null).Select(x=>(Task:x,M:Metrics.For(x.Job,x.Job.Plans[p.Slot]!,p.StatusDate??DateTime.Today))).ToArray();
+        var rows=tasks.Where(x=>x.Job.Plans[p.Slot]!=null).Select(x=>(Task:x,M:Metrics.For(x.Job,x.Job.Plans[p.Slot]!,p.StatusDate??p.CurrentDate??DateTime.Today))).ToArray();
         panel.Children.Add(LabelOf(L.Tr("Baseline")+" "+p.Slot+"    •    "+rows.Length+" / "+tasks.Length+" "+L.T("tasks with a saved budget","задачи със запазен бюджет"),16,true));
         panel.Children.Add(LabelOf(L.T("PV spreads baseline cost evenly across calendar days. EV uses reported progress. Enter actual costs in Tracking → Details. A dash means unavailable.",
             "PV разпределя бюджета равномерно по календарни дни. EV отчита напредъка. Въведете реалните разходи в Отчитане → Детайли. Тире означава липса на данни.")));

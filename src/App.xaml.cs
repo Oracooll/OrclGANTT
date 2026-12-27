@@ -199,6 +199,29 @@ public partial class App:Application
         try{Calendar.Calculate([task with{Pattern="0000000"}]);throw new Exception("Empty calendar accepted");}catch(InvalidDataException){Log("PASS Empty calendar rejected");}
         var prior=Environment.GetEnvironmentVariable("ORCL_V03_PROJECT");
         if(!string.IsNullOrEmpty(prior))Check(Store.Load(prior).Jobs.Length==8,"Open 0.3.0 database");
+        var bgPrefs=Prefs.Fresh();
+        var may=new DateTime(2026,5,22);
+        var weekendTask=new Job("Work",may,2,0,[]);
+        Check(Calendar.Calculate([weekendTask],bgPrefs)[0].Finish==may.AddDays(4),"Default skips weekend and observed May holiday");
+        Check(Calendar.Calculate([weekendTask],bgPrefs with{AllDays=true})[0].Finish==may.AddDays(1),"Project calendar day mode");
+        Check(Calendar.Calculate([weekendTask with{DayRule="Calendar days"}],bgPrefs)[0].Finish==may.AddDays(1),"Task calendar day exception");
+        Check(Calendar.Calculate([weekendTask with{DayRule="Working days"}],bgPrefs with{AllDays=true})[0].Finish==may.AddDays(4),"Task working day exception");
+        Check(BulgarianDays.Local(2027).Any(x=>x.Date==new DateTime(2027,5,4)),"Easter and May Day substitute");
+        Check(BulgarianDays.Local(2026).Any(x=>x.Date==new DateTime(2026,12,28)),"Christmas substitute");
+        Check(BulgarianDays.Local(2026).Count(x=>x.Date.Month==4)==4,"No substitute for Easter");
+        if(Environment.GetEnvironmentVariable("ORCL_BG_TEST")=="1"){
+            var online=BulgarianDays.Download(2026,2027,default).GetAwaiter().GetResult();
+            Check(online.Any(x=>x.Date==new DateTime(2027,5,4))&&online.Any(x=>x.Date==new DateTime(2026,1,2)),"Live Bulgaria holidays across years");
+            Store.Write(db,[weekendTask],bgPrefs with{ProjectTitle="Мост",PublicDays=online,ImportYears=[2026,2027],Priority=900});
+            var calendarFile=Store.Load(db);
+            Check(calendarFile.Settings.ProjectTitle=="Мост"&&calendarFile.Settings.Priority==900&&calendarFile.Settings.PublicDays.Length==online.Length,"Project and offline holiday persistence");
+        }
+        var shownOnly=bgPrefs with{ExcludePublic=false};
+        Check(Calendar.Calculate([weekendTask],shownOnly)[0].Finish==may.AddDays(3),"Holiday colour without exclusion");
+        Check(Calendar.Calculate([weekendTask],bgPrefs with{Holidays=[may.AddDays(4)]})[0].Finish==may.AddDays(5),"Public and manual holidays combine");
+        Check(Calendar.Calculate([weekendTask],bgPrefs with{Hourly=true})[0].Finish==may.AddDays(4),"Hourly calendar skips observed holiday");
+        Check(Calendar.Calculate([weekendTask with{DayRule="Calendar days"}],bgPrefs with{Hourly=true})[0].Finish==may.AddDays(1),"Hourly calendar override");
+        Check(BulgarianDays.Range(Calendar.Calculate([J("New year",7)],bgPrefs),bgPrefs)==(2026,2027),"Project holiday year span");
         var w=new MainWindow{Width=1180,Height=670,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
         w.Show();
         void Capture(string name)
@@ -208,11 +231,100 @@ public partial class App:Application
             img.Render(w);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(img));
             using var stream=File.Create(name+".png");encoder.Save(stream);
         }
-        Capture("empty");w.Reset(jobs,null,true);Capture("preview");w.Width=960;w.Zoom(10);w.Tools.SelectedIndex=2;Capture("compact");
-        w.Zoom(4);w.Tools.SelectedIndex=0;Capture("file-tab");Check(w.Table.Items.Count==8,"Grid row count");
-        var viewer=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!;
+        Capture("empty");
+        Check(w.Table.Items.Count>=30&&w.Plan.Jobs.Length==0&&w.Table.GridLinesVisibility==DataGridGridLinesVisibility.All,"Blank worksheet with grid lines");
+        Check(((TabItem)w.Tools.Items[w.Tools.Items.Count-1]).Header.ToString()=="Help","Help is last");
+        Check(w.Plan.Settings.BulgarianCalendar&&w.Plan.Settings.ExcludePublic&&!w.Plan.Settings.AllDays,"New project skips BG holidays by default");
+        w.SelectCell(0,"Name");
+        var typedInput=new System.Windows.Input.TextComposition(System.Windows.Input.InputManager.Current,w.Table,"Survey");
+        w.Table.RaiseEvent(new System.Windows.Input.TextCompositionEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,typedInput){RoutedEvent=System.Windows.Input.TextCompositionManager.PreviewTextInputEvent});
+        Check(w.Editor.IsVisible&&w.Editor.Text=="Survey","Type first task");Capture("entry");
+        Check(w.EndCell(System.Windows.Input.Key.Enter)&&w.Plan.Jobs.Single().Name=="Survey"&&w.Table.SelectedIndex==1,"Enter to next empty row");
+        Check(w.BeginCell("Design")&&w.EndCell(System.Windows.Input.Key.Tab)&&w.Table.CurrentColumn.SortMemberPath=="Days","Tab to duration");
+        Check(w.BeginCell("3")&&w.EndCell(System.Windows.Input.Key.Enter)&&w.Plan.Jobs[1].Days==3,"Duration in grid");
+        w.SelectCell(0,"Name");Check(w.BeginCell("Cancelled")&&w.EndCell(System.Windows.Input.Key.Escape)&&w.Plan.Jobs[0].Name=="Survey","Cancel cell edit");
+        w.Reset([J("A",1),J("B",1,"1SS+1"),J("C",1,"2")],null,true);
+        w.Reorder(0,2,true);
+        Check(w.Plan.Jobs[2].Name=="A"&&w.Plan.Rows[0].Links=="3SS+1"&&w.Plan.Rows[1].Links=="1","Drag down preserves link type, offset and IDs");
+        w.Reorder(2,0,false);
+        Check(w.Plan.Jobs[0].Name=="A"&&w.Plan.Rows[1].Links=="1SS+1","Drag up renumbers links");
+        w.Reset(demo,null,true);w.Reorder(0,5,true);
+        Check(w.Plan.Rows[1].Summary&&w.Plan.Rows[2].Job.Name==demo[1].Name&&w.Plan.Rows[0].Links=="6","Move summary with all descendants");
+        var saveOrder=w.Plan.Current;w.Reorder(1,3,true);Check(w.Plan.Current==saveOrder,"Refuse self drop");
+        w.Plan.Back(false);w.Refresh(0);Check(w.Plan.Jobs==demo,"Undo drag in one step");
+        w.Reset([J("A",1),J("B",1),J("C",1)],null,true);
+        w.DropLevel(1,1);Check(w.Plan.Rows[0].Summary&&w.Plan.Jobs[1].Level==1,"Drag right indents");
+        w.DropLevel(1,-1);Check(!w.Plan.Rows[0].Summary&&w.Plan.Jobs[1].Level==0,"Drag left outdents");
+        w.Drag(w.Plan.Rows[0],3,false);Check(w.Plan.Rows[0].Start==friday.AddDays(3),"Bar right across weekend");
+        w.Drag(w.Plan.Rows[0],-3,false);Check(w.Plan.Rows[0].Start==friday,"Bar left");
+        w.MoveHours(w.Plan.Rows[0],2);Check(w.Plan.Rows[0].ClockStart==friday.AddHours(10),"Hourly drag forward");
+        w.MoveHours(w.Plan.Rows[0],-1);Check(w.Plan.Rows[0].ClockStart==friday.AddHours(9),"Hourly drag backward");
+        w.Reset([J("Detail",2)],null,true);
+        bool dialogSeen=false;
+        w.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{
+            if(Windows.OfType<Form>().FirstOrDefault() is Form detail){dialogSeen=detail.Title==L.Tr("Edit");detail.Close();}
+        }));
+        w.UpdateLayout();
+        var nameCell=OrclGANTT.MainWindow.Find<DataGridCell>((DataGridRow)w.Table.ItemContainerGenerator.ContainerFromIndex(0))!;
+        w.Table.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left){RoutedEvent=Control.MouseDoubleClickEvent,Source=nameCell});
+        Check(dialogSeen,"Double-click opens task details");
+        w.Reset([],null,true);
+        w.SelectCell(0,"Name");w.BeginCell("Първа задача");w.EndCell(System.Windows.Input.Key.Enter);
+        w.BeginCell("Втора задача");w.EndCell(System.Windows.Input.Key.Enter);
+        Check(w.Plan.Jobs.Length==2&&w.Plan.Jobs[1].Name=="Втора задача","Repeat Bulgarian name entry");
+        Store.Write(db,w.Plan.Jobs,w.Plan.Settings);Check(Store.Read(db).Length==2,"Ignore blank rows in file");
+        w.Table.SelectAll();w.ApplySelection(j=>j with{Progress=20});Check(w.Plan.Jobs.Length==2&&w.Plan.Jobs.All(x=>x.Progress==20),"Ignore blank rows in select all");
+        w.Reset(jobs,null,true);Capture("preview");w.Width=960;w.Zoom(10);w.Tools.SelectedIndex=2;Capture("compact");
+        w.Zoom(4);w.Tools.SelectedIndex=0;Capture("file-tab");Check(w.Table.Items.Cast<Row>().Count(x=>x.Id>0)==8,"Grid row count");
+        var viewer=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Chart)!;
+        var leftPane=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!;
+        Check(w.Table.RowHeight==w.Chart.RowHeight&&ReferenceEquals(w.Table.ItemsSource,w.Chart.ItemsSource),"Shared rows and height");
+        viewer.ScrollToVerticalOffset(137);w.UpdateLayout();w.UpdateLayout();
+        Check(viewer.VerticalOffset>0&&Math.Abs(leftPane.VerticalOffset-viewer.VerticalOffset)<.1,"Chart scroll follows to sheet");
+        leftPane.ScrollToVerticalOffset(50);w.UpdateLayout();w.UpdateLayout();
+        Check(Math.Abs(viewer.VerticalOffset-50)<.1,"Sheet scroll follows to chart");
+        leftPane.ScrollToVerticalOffset(0);w.UpdateLayout();w.UpdateLayout();
+        leftPane.ScrollToHorizontalOffset(80);w.UpdateLayout();double taskOffset=leftPane.HorizontalOffset;
+        Check(taskOffset>0,"Task pane horizontal scroll");
         viewer.ScrollToHorizontalOffset(100);w.UpdateLayout();
-        Check(viewer.HorizontalOffset>0,"Timeline horizontal navigation");
+        Check(viewer.HorizontalOffset>0&&leftPane.HorizontalOffset==taskOffset,"Timeline horizontal navigation");
+        leftPane.ScrollToHorizontalOffset(0);
+        w.Chart.SelectedIndex=4;Check(w.Table.SelectedIndex==4,"Selecting a bar selects the task");
+        w.LeftPane.Width=new GridLength(310);
+        w.Reset(jobs,null,true,new Prefs{RowSize=54,Zoom=28});
+        w.UpdateLayout();viewer.ScrollToVerticalOffset(85);w.UpdateLayout();w.UpdateLayout();
+        var leftRow=(DataGridRow)w.Table.ItemContainerGenerator.ContainerFromIndex(2);
+        var rightRow=(DataGridRow)w.Chart.ItemContainerGenerator.ContainerFromIndex(2);
+        Check(leftRow.ActualHeight==rightRow.ActualHeight&&leftRow.ActualHeight>=54&&Math.Abs(leftRow.TranslatePoint(new(),w.Sheet).Y-rightRow.TranslatePoint(new(),w.Sheet).Y)<.1,"Row alignment after splitter resize and pixel scroll");
+        Capture("panes");
+        viewer.ScrollToVerticalOffset(0);w.UpdateLayout();w.UpdateLayout();
+        w.LeftPane.Width=new GridLength(46,GridUnitType.Star);
+        w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);
+        w.UpdateLayout();w.UpdateLayout();
+        Point BarPoint(){
+            var strip=OrclGANTT.MainWindow.Find<Strip>((DataGridRow)w.Chart.ItemContainerGenerator.ContainerFromIndex(0))!;
+            return strip.TranslatePoint(new Point((w.Plan.Rows[0].Start-Strip.Origin).Days*Strip.Zoom+12,strip.ActualHeight/2),w.Sheet);
+        }
+        double anchor=(viewer.HorizontalOffset+160)/Strip.Zoom;
+        w.WheelZoom(1,160);w.UpdateLayout();
+        Check(Strip.Zoom==32&&Math.Abs((viewer.HorizontalOffset+160)/Strip.Zoom-anchor)<.1,"Cursor date after wheel zoom");
+        w.WheelZoom(-1,160);w.UpdateLayout();Check(Strip.Zoom==28&&!w.Plan.CanUndo,"Zoom keeps task history");
+        Check(Strip.Tiers(new Prefs{Zoom=4})==(14,"Quarter")&&Strip.Tiers(new Prefs{Zoom=10})==(7,"Month")&&Strip.Tiers(new Prefs{Zoom=28})==(1,"Week"),"Year, quarter, month, week and day levels");
+        Check(Strip.Weekend(friday.AddDays(1))&&Strip.Weekend(friday.AddDays(2))&&!Strip.Weekend(friday),"Weekend shading");
+        Check(w.Chart.ColumnHeaderHeight==69&&w.Table.ColumnHeaderHeight==69,"Three header tiers aligned");
+        var startPoint=BarPoint();
+        Check(w.PickTask(startPoint,false)&&w.MovePointer(startPoint+new Vector(0,83),false),"Hit chart and preview vertical drag");
+        Capture("drop");w.ReleasePointer(startPoint+new Vector(0,83));
+        Check(w.Plan.Jobs[2].Name=="First","Bar drag reorders tasks");
+        w.UpdateLayout();w.UpdateLayout();
+        startPoint=BarPoint();
+        Check(w.PickTask(startPoint,false)&&w.MovePointer(startPoint+new Vector(84,0),false),"Hit bar for date drag");
+        w.ReleasePointer(startPoint+new Vector(84,0));
+        Check(w.Plan.Rows[0].Start==friday.AddDays(3),"Bar drop updates dates");
+        w.UpdateLayout();w.UpdateLayout();
+        var cellPoint=((DataGridRow)w.Table.ItemContainerGenerator.ContainerFromIndex(1)).TranslatePoint(new Point(80,16),w.Sheet);
+        Check(w.PickTask(cellPoint,false)&&w.MovePointer(cellPoint+new Vector(36,0),false),"Hit task name for indent");
+        w.ReleasePointer(cellPoint+new Vector(36,0));Check(w.Plan.Jobs[1].Level==1,"Name drag changes outline");
         w.Reset(demo,null,true);w.Commit(1,"Days","4");w.Drag(w.Plan.Rows[1],1,true);Check(w.Plan.Jobs[1].Days>=5,"Cell edit and resize");
         w.LinkRows(2,3);Check(w.Plan.Jobs[3].After.Contains(3),"Link gesture handler");
         w.Reset(demo,null,true);
@@ -226,6 +338,9 @@ public partial class App:Application
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
         w.Pages().WritePdf("schedule-test.pdf");
         Check(File.ReadAllBytes("schedule-test.pdf").Length>5000,"PDF export");
+        w.Zoom(4);Capture("quarters");w.Zoom(10);Capture("months");w.Zoom(28);Capture("days");
+        w.Reset(demo,null,true,Prefs.Fresh() with{Zoom=28,Critical=true});
+        w.Tools.SelectedIndex=2;Capture("project-grid");
         w.Tools.SelectedIndex=4;Capture("data-tab");
         var tracked=(Job[])demo.Clone();
         tracked[2]=tracked[2] with{Pauses=[new(3,2)],Deadline=demo[2].Earliest.AddDays(12),Cost=12400};
@@ -233,11 +348,11 @@ public partial class App:Application
         var comparison=new Plan();comparison.Set(demo,true);comparison.Baseline(false);
         tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
         w.Reset([Shifts.Assign(new Job("Survey",friday,1,100,[]),2,480,8,false),Shifts.Assign(new Job("Design",friday,1,60,[1]),3,480,8,false),Shifts.Assign(new Job("Review",friday,1,0,[]).Link("2FS+1h"),2,480,8,false)],null,true,new Prefs{Hourly=true,ScaleMode="Hourly",Zoom=576,Columns="Name:145,Hours:65,Start time:94,Finish time:94,Links:88"});
-        w.Tools.SelectedIndex=6;Capture("hourly");
+        w.Tools.SelectedIndex=5;Capture("hourly");
         Check(w.Plan.Rows[2].ClockStart==friday.AddHours(14),"Hourly Gantt positions");
         w.Zoom(28);Check(w.Plan.Settings.Hourly&&w.Plan.Rows[1].ClockStart==friday.AddHours(10),"Scale preserves schedule");
         w.Reset(tracked,null,true,new Prefs{Zoom=12,Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
-        w.Tools.SelectedIndex=7;w.Table.SelectedIndex=2;Capture("tracking");
+        w.Tools.SelectedIndex=6;w.Table.SelectedIndex=2;Capture("tracking");
         foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value","My report","Check project"})
         {
             bool opened=false;
@@ -254,14 +369,15 @@ public partial class App:Application
         }
         L.Bg=true;var bg=new MainWindow{Width=960,Height=680,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
         bg.Show();bg.Reset(OrclGANTT.MainWindow.Example().Select((j,i)=>tracked[i] with{Name=j.Name}).ToArray(),null,true,new Prefs{Zoom=10,Left="ID",Above="Name",Right="None",Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
-        bg.Tools.SelectedIndex=7;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
+        Check(((TabItem)bg.Tools.Items[bg.Tools.Items.Count-1]).Header.ToString()==L.Tr("Help"),"BG Help is last");
+        bg.Tools.SelectedIndex=6;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Reset(Enumerable.Range(1,34).Select(i=>new Job("Дейност "+i,friday.AddDays(i*3),3,50,[])).ToArray(),null,true,new Prefs{ScaleMode="Monthly",Zoom=5});
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
-        bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
+        bg.Reset(OrclGANTT.MainWindow.Example(),null,true,Prefs.Fresh() with{Zoom=10,Critical=true,ProjectTitle="Примерен проект"});
         bg.Table.SelectedIndex=1;
-        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula","Design report","Working time"})
+        foreach(string label in new[]{"Edit","Bar styles","Columns","Calendar","Bulk edit","Filter & sort","Custom fields","Timescale","Project options","Details","Baseline slot","Formula","Design report","Working time","BG holidays"})
         {
             bool opened=false,applied=false;
             var button=Walk(bg.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);

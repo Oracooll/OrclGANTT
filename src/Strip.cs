@@ -3,7 +3,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Globalization;
 namespace OrclGANTT;
-public class Strip:FrameworkElement
+public partial class Strip:FrameworkElement
 {
     public static DateTime Origin;
     public static int Zoom=>Settings.Zoom;
@@ -54,35 +54,18 @@ public class Strip:FrameworkElement
             Segment(i,lane,0,y,0,true);
         }
     }
-    double? pressed;bool resize,link;int delta;
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    internal bool HitBar(Point pt,out bool resize)
     {
-        base.OnMouseLeftButtonDown(e);
-        if(Item is not Row r||r.Summary)return;
-        var point=e.GetPosition(this);
-        if(point.X<Begin(r)-1||point.X>End(r)+1||Math.Abs(point.Y-ActualHeight/2)>Settings.Height/2+3)return;
-        link=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);pressed=point.X;resize=r.Job.Days>0&&End(r)-point.X<Math.Min(6,(End(r)-Begin(r))*.4);delta=0;CaptureMouse();
+        resize=false;
+        if(Item is not Row r||r.Id==0||pt.X<Begin(r)-1||pt.X>End(r)+1||Math.Abs(pt.Y-ActualHeight/2)>Settings.Height/2+3)return false;
+        resize=!r.Summary&&r.Job.Days>0&&End(r)-pt.X<Math.Min(6,(End(r)-Begin(r))*.32);
+        return true;
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if(Item is not Row r||r.Summary)return;
-        double x=e.GetPosition(this).X;
-        if(pressed.HasValue&&link){Cursor=Cursors.Cross;return;}
-        if(pressed.HasValue){delta=(int)Math.Round((x-pressed.Value)/Zoom);InvalidateVisual();}
-        Cursor=x>=Begin(r)&&x<=End(r)?(r.Job.Days>0&&End(r)-x<Math.Min(6,(End(r)-Begin(r))*.4)?Cursors.SizeWE:Cursors.SizeAll):Cursors.Arrow;
-    }
-    protected override void OnLostMouseCapture(MouseEventArgs e){pressed=null;delta=0;InvalidateVisual();}
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
-    {
-        if(pressed==null)return;
-        int n=delta;var r=Item;ReleaseMouseCapture();
-        if(link&&r!=null&&Window.GetWindow(this) is MainWindow window)
-        {
-            var element=window.Table.InputHitTest(e.GetPosition(window.Table)) as DependencyObject;
-            while(element is Visual v){if(v is System.Windows.Controls.DataGridRow row&&row.Item is Row target){window.LinkRows(r.Id-1,target.Id-1);break;}element=VisualTreeHelper.GetParent(v);}
-            return;
-        }
-        if(n!=0&&r!=null&&Window.GetWindow(this) is MainWindow w)w.Drag(r,n,resize);
+        var date=Origin.AddDays(Math.Floor(e.GetPosition(this).X/Zoom));
+        ToolTip=week.Public(date)?.Label??(Item==null?L.T("Double-click to set the timescale. Ctrl + wheel to zoom.","Двоен клик за настройка. Ctrl + колелце за мащаб."):null);
+        Cursor=HitBar(e.GetPosition(this),out bool resize)?(resize?Cursors.SizeWE:Cursors.SizeAll):Cursors.Arrow;
     }
     internal double PrintOffset {get;init;}
     internal void Paint(DrawingContext dc)=>OnRender(dc);
@@ -100,34 +83,13 @@ public class Strip:FrameworkElement
             if(mask)dc.DrawRoundedRectangle(ColorOf("#EFFFFFFF"),null,new Rect(x-w*align/2-1,y-8,w+2,16),2,2);
             dc.DrawText(ft,new Point(x-w*align/2,y-8));
         }
-        int step=s.ScaleMode switch{"Daily"=>1,"Weekly"=>7,"Monthly"=>30,_=>Zoom>=22?1:Zoom>=9?7:28};
-        bool month=s.ScaleMode=="Monthly";
-        for(int i=0;i<ActualWidth/Zoom;i+=step)
-        {
-            var d=Origin.AddDays(i);double x=i*Zoom;
-            if(month)step=DateTime.DaysInMonth(d.Year,d.Month)-d.Day+1;
-            if(s.Shade&&step==1&&!week.Working(d))dc.DrawRectangle(ColorOf("#168099B3"),null,new Rect(x,0,Zoom,ActualHeight));
-            if(Item==null&&x>=PrintOffset)
-            {
-                if(s.ScaleMode=="Hourly"){
-                    Label(d.ToString("ddd dd MMM yyyy",culture),x+6,11);
-                    for(int hour=0;hour<24;hour+=Zoom<528?2:1)
-                        Label(hour.ToString("00"),x+Zoom*hour/24d+3,34);
-                }
-                else if(month){if(step*Zoom>=55){Label(d.ToString("yyyy",culture),x+6,11);Label(d.ToString(step*Zoom<90?"MMM":"MMMM",culture),x+6,34,width:step*Zoom-10);}}
-                else if(step==1){if(i%7==0)Label(d.ToString("MMM yyyy",culture),x+6,11);Label(d.ToString("dd"),x+6,34);}
-                else{Label(d.ToString("MMM yy",culture),x+5,12);Label(d.ToString("dd MMM",culture),x+5,34);}
-            }
-            if(s.ScaleMode=="Hourly"&&(s.Grid||Item==null))
-                for(int hour=1;hour<24;hour++)
-                    dc.DrawRectangle(ColorOf(hour%6==0?"#CCDCE9":"#EAF0F5"),null,new Rect(x+Zoom*hour/24d,23*(Item==null?1:0),1,ActualHeight));
-            if(s.Grid||Item==null)dc.DrawRectangle(ColorOf("#DBE4EE"),null,new Rect(x,Item==null&&step==1&&i%7!=0&&s.ScaleMode!="Hourly"?23:0,1,ActualHeight));
-        }
-        double today=X(DateTime.Today);
+        PaintCalendar(dc,culture,dpi);
+        if(Item==null)return;
+        double today=X(s.CurrentDate??DateTime.Today);
         if(s.Today&&today>=0&&today<ActualWidth)dc.DrawRectangle(Brushes.Coral,null,new Rect(today,0,2,ActualHeight));
         if(s.ProgressLine&&s.StatusDate is DateTime asOf&&X(asOf)>=0&&X(asOf)<ActualWidth)
             dc.DrawLine(new Pen(Brushes.Purple,1.5){DashStyle=DashStyles.Dash},new(X(asOf)+Zoom,0),new(X(asOf)+Zoom,ActualHeight));
-        if(Item is not Row r)return;
+        if(Item is not Row r||r.Id==0)return;
         double left=Begin(r),right=End(r),mid=ActualHeight/2,h=s.Height;
         if(indices.TryGetValue(r.Id,out int pos))
         {
@@ -146,7 +108,7 @@ public class Strip:FrameworkElement
         }
         if(s.Baseline&&r.Job.BaseStart is DateTime bs&&r.Job.BaseFinish is DateTime bf)
             dc.DrawRectangle(Brushes.SlateGray,null,new Rect(X(bs),mid+h/2+2,Math.Max(3,X(bf)+Zoom-X(bs)),3));
-        if(pressed.HasValue){right+=delta*Zoom;if(!resize)left+=delta*Zoom;}
+
         double width=Math.Max(3,right-left),center=left+width/2;
         var fill=ColorOf(r.Summary?s.Summary:s.Critical&&r.Critical?s.CriticalColor:r.Job.Color!=""?r.Job.Color:r.Job.Days==0?s.Diamond:s.Bar);
         if(r.Summary)

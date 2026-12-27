@@ -33,7 +33,7 @@ public static class Calendar
         prefs??=new();prefs.Validate();
         int n=jobs.Length;if(n==0)return [];
         if(n>10000)throw new InvalidDataException(L.T("Maximum 10,000 tasks.","Максимум 10 000 задачи."));
-        var cal=new WorkWeek(prefs);
+        var cal=Schedule.Week(jobs[0] with{DayRule="Project default",Elapsed=false,Pattern=""},prefs);
         var rows=new Row[n];var origin=jobs.Min(j=>j.Earliest.Date);
         var axes=new Dictionary<string,Axis>();
         var clocks=new Axis[n];
@@ -44,7 +44,7 @@ public static class Calendar
         for(int i=0;i<n;i++)
         {
             var j=jobs[i];
-            if(j.ShiftStart is <0 or >1439||j.ShiftMinutes is <1 or >1440||j.ShiftStart+j.ShiftMinutes>1440||j.TailMinutes<0||j.TailMinutes>=j.ShiftMinutes||j.Elapsed&&(j.ShiftStart!=0||j.ShiftMinutes!=1440||j.Pauses.Length>0)||j.Plans.Length!=11||j.ActualStart>j.ActualFinish||j.ActualFinish!=null&&(j.ActualStart==null||j.Progress!=100)||
+            if(j.DayRule is not ("Project default" or "Calendar days" or "Working days")||j.StartOffset<0||j.StartOffset>=j.ShiftMinutes||j.ShiftStart is <0 or >1439||j.ShiftMinutes is <1 or >1440||j.ShiftStart+j.ShiftMinutes>1440||j.TailMinutes<0||j.TailMinutes>=j.ShiftMinutes||j.Elapsed&&(j.ShiftStart!=0||j.ShiftMinutes!=1440||j.Pauses.Length>0)||j.Plans.Length!=11||j.ActualStart>j.ActualFinish||j.ActualFinish!=null&&(j.ActualStart==null||j.Progress!=100)||
                 j.ActualStart?.Year is <1900 or >9800||j.ActualFinish?.Year is <1900 or >9800||j.Deadline?.Year is <1900 or >9800||
                 Math.Abs(((j.Deadline??j.Earliest)-j.Earliest).Days)>36525||j.Spent is <0 or >1000000000000m||j.Cost is <0 or >1000000000000m||
                 j.Pattern!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Pattern,"^[01]{7}$")||j.Pattern=="0000000"||
@@ -58,8 +58,8 @@ public static class Calendar
             if(Group(jobs,i)&&j.After.Length!=0)throw new InvalidDataException(L.T("Remove summary links first.","Първо премахнете връзките на обобщаващата задача."));
             if(Group(jobs,i))continue;
             var pattern=j.Pattern==""?prefs.Week:j.Pattern;
-            string key=j.Elapsed?"elapsed":pattern;
-            if(!axes.TryGetValue(key,out var axis))axes[key]=axis=new Axis(origin,j.Elapsed?prefs with{Week="1111111",Holidays=[]}:prefs with{Week=pattern});
+            string key=Schedule.EveryDay(j,prefs)?"elapsed":pattern;
+            if(!axes.TryGetValue(key,out var axis))axes[key]=axis=new Axis(origin,Schedule.DaysFor(j,prefs));
             clocks[i]=axis;starts[i]=axis.Index(j.Earliest);
             if(j.Rule!="Flexible"&&j.Rule!="As late as possible")
             {
@@ -81,7 +81,7 @@ public static class Calendar
             }
             if((degree[i]=j.After.Length)==0)ready.Enqueue(i);
         }
-        if(prefs.Hourly||jobs.Any(j=>j.Edges.Any(e=>e.HourLag)))
+        if(prefs.Hourly||jobs.Any(j=>j.StartOffset!=0||j.Edges.Any(e=>e.HourLag)))
             MinutePlan.Solve(jobs,prefs,clocks,degree,next,ready,rows);
         else
         {
@@ -133,7 +133,7 @@ public static class Calendar
             late[i]=Latest(i,Math.Min(caps[i],max),late);
             if(late[i]<starts[i])throw new InvalidDataException(L.T("Date conflict on task ","Конфликт на датите за задача ")+(i+1));
         }
-        var asOf=prefs.StatusDate??DateTime.Today;
+        var asOf=prefs.StatusDate??prefs.CurrentDate??DateTime.Today;
         foreach(int i in order)
         {
             var j=jobs[i];var axis=clocks[i];

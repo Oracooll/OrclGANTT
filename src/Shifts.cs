@@ -12,7 +12,7 @@ internal static class Shifts
         int total=decimal.ToInt32(Math.Round(hours*60)),length=decimal.ToInt32(Math.Round(shift*60));
         if(hours<0||hours>0&&total==0||length is <1 or >1440||start<0||start+length>1440||elapsed&&j.Pauses.Length>0)
             throw new FormatException(L.T("Check duration and shift. Remove splits before selecting elapsed time.","Проверете продължителността и смяната. Премахнете паузите преди непрекъснат режим."));
-        return j with{ShiftStart=start,ShiftMinutes=length,TailMinutes=total%length,Days=(total+length-1)/length,Elapsed=elapsed};
+        return j with{StartOffset=start==j.ShiftStart&&length==j.ShiftMinutes?j.StartOffset:0,ShiftStart=start,ShiftMinutes=length,TailMinutes=total%length,Days=(total+length-1)/length,Elapsed=elapsed};
     }
 }
 public partial class MainWindow

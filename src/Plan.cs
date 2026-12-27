@@ -18,15 +18,28 @@ public record Prefs
     public string Expression {get;init;}="Progress - Expected";
     public decimal Low {get;init;}=-10;
     public decimal High {get;init;}=0;
+    public string ProjectTitle {get;init;}="";
+    public string Manager {get;init;}="";
+    public int Priority {get;init;}=500;
+    public DateTime? ProjectStart {get;init;}
+    public DateTime? CurrentDate {get;init;}
+    public bool AllDays {get;init;}
+    public bool BulgarianCalendar {get;init;}
+    public bool ExcludePublic {get;init;}=true;
+    public int[] ImportYears {get;init;}=[];
+    public Holiday[] PublicDays {get;init;}=[];
+    internal static Prefs Fresh()=>new(){BulgarianCalendar=true};
     public bool Hourly {get;init;}
     public DateTime? StatusDate {get;init;}
     public DateTime? Target {get;init;}
     public int Slot {get;init;}
     public int Threshold {get;init;}
     public bool ProgressLine {get;init;}=true;
-    public Prefs KeepProject(Prefs old)=>this with{Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold,Hourly=old.Hourly};
+    public Prefs KeepProject(Prefs old)=>this with{ProjectTitle=old.ProjectTitle,Manager=old.Manager,Priority=old.Priority,ProjectStart=old.ProjectStart,CurrentDate=old.CurrentDate,AllDays=old.AllDays,BulgarianCalendar=old.BulgarianCalendar,ExcludePublic=old.ExcludePublic,ImportYears=old.ImportYears,PublicDays=old.PublicDays,Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold,Hourly=old.Hourly};
     public string[] Titles {get;init;}=["Text 1","Text 2","Text 3","Number"];
     public int FirstDay {get;init;}
+    public int GroupDays {get;init;}
+    public string MiddleTier {get;init;}="Auto";
     public string ScaleMode {get;init;}="Auto";
     public string Week {get;init;}="1111100";
     public DateTime[] Holidays {get;init;}=[];
@@ -55,7 +68,9 @@ public record Prefs
     public void Validate()
     {
         if(ReportKeys.Length is <1 or >10||ReportKeys.Distinct().Count()!=ReportKeys.Length||ReportKeys.Any(k=>k!="ID"&&!Fields.All.Contains(k)))throw new FormatException(L.T("Choose distinct report columns.","Изберете различни колони за отчета."));
-        if(Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >720||ScaleMode=="Hourly"&&Zoom<360||ScaleMode!="Hourly"&&Zoom>48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily" or "Hourly")
+        if(Priority is <0 or >1000||ProjectStart?.Year is <1900 or >9800||CurrentDate?.Year is <1900 or >9800||PublicDays.Length>10000||ImportYears.Length>8000)
+            throw new FormatException(L.T("Check project dates, calendar and priority (0–1000).","Проверете датите, календара и приоритета (0–1000)."));
+        if(GroupDays is <0 or >31||MiddleTier is not ("Auto" or "Week" or "Month" or "Quarter")||Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >720||ScaleMode=="Hourly"&&Zoom<360||ScaleMode!="Hourly"&&Zoom>48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily" or "Hourly")
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
         foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond})
@@ -80,6 +95,8 @@ public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] Afte
     public DateTime? Deadline {get;init;}
     public DateTime? ActualStart {get;init;}
     public DateTime? ActualFinish {get;init;}
+    public string DayRule {get;init;}="Project default";
+    public int StartOffset {get;init;}
     public int ShiftStart {get;init;}=480;
     public int ShiftMinutes {get;init;}=480;
     public int TailMinutes {get;init;}
@@ -156,12 +173,21 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Free slack"=>Summary?"":FreeSlack.ToString(),"Late start"=>Summary?"":LateStart.ToString("dd.MM.yy"),
         "Late finish"=>Summary?"":LateFinish.ToString("dd.MM.yy"),"Start variance"=>Job.BaseStart is DateTime b?(Start-b).Days.ToString("+0;-0;0"):"",
         "ID"=>Id.ToString(),_=>""};
-    public string this[string field]=>field=="Name"?DisplayName:Text(field);
+    public int Blank {get;init;}
+    public string NumberLabel=>Id>0?Id.ToString():Blank==1?"+":"";
+    public string this[string field]=>Id==0?"":field=="Name"?DisplayName:Text(field);
 }
 public class WorkWeek(Prefs settings)
 {
     readonly HashSet<DateTime> holidays=settings.Holidays.Select(x=>x.Date).ToHashSet();
-    public bool Working(DateTime d)=>settings.Week[((int)d.DayOfWeek+6)%7]=='1'&&!holidays.Contains(d.Date);
+    readonly Dictionary<int,Dictionary<DateTime,Holiday>> byYear=new();
+    internal Holiday? Public(DateTime d)
+    {
+        if(!byYear.TryGetValue(d.Year,out var days))
+            byYear[d.Year]=days=BulgarianDays.ForYear(settings,d.Year).DistinctBy(x=>x.Date).ToDictionary(x=>x.Date);
+        return days.GetValueOrDefault(d.Date);
+    }
+    public bool Working(DateTime d)=>(!settings.ExcludePublic||Public(d)==null)&&settings.Week[((int)d.DayOfWeek+6)%7]=='1'&&!holidays.Contains(d.Date);
     public DateTime Work(DateTime d){while(!Working(d))d=d.AddDays(1);return d;}
     public int Count(DateTime from,DateTime to)
     {
@@ -184,6 +210,12 @@ public class Plan:ObservableObject
         var rows=Calendar.Calculate(jobs,p.Settings);
         if(reset)undo.Clear();else undo.Push(Current);
         redo.Clear();Current=p;Rows=rows;
+    }
+    internal void ViewScale(int zoom)
+    {
+        var settings=Settings with{Zoom=zoom,ScaleMode=zoom>=360?"Hourly":"Auto",GroupDays=0,MiddleTier="Auto"};
+        settings.Validate();
+        Current=Current with{Settings=settings};
     }
     public void Back(bool forward)
     {
@@ -252,7 +284,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=11=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=12=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -266,7 +298,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=11,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

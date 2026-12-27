@@ -46,7 +46,7 @@ internal static class MinutePlan
             if(Calendar.Group(jobs,i))continue;
             var j=jobs[i];int length=j.ShiftMinutes;
             span[i]=Shifts.Minutes(j)+j.Pauses.Sum(p=>p.Gap)*length;
-            begin[i]=clocks[i].Index(j.Earliest)*length;
+            begin[i]=clocks[i].Index(j.Earliest)*length+j.StartOffset;
             if(j.Rule is "Flexible" or "As late as possible")continue;
             var d=j.Limit!.Value.Date;
             bool exact=j.Rule.StartsWith("Must");
@@ -92,7 +92,7 @@ internal static class MinutePlan
             late[i]=Latest(i,Math.Min(limit[i],last-span[i]),late);
             if(late[i]<begin[i])throw Conflict(i);
         }
-        var status=prefs.StatusDate??DateTime.Today;
+        var status=prefs.StatusDate??prefs.CurrentDate??DateTime.Today;
         foreach(int i in order)
         {
             var j=jobs[i];int length=j.ShiftMinutes;

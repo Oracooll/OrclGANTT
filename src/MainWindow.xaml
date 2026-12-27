@@ -12,10 +12,10 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <TabItem Header="Project"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Projects" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Format"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Formats" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Data"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="DataPanel" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Help"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="HelpBar" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="View"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Views" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Tracking"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tracking" Orientation="Horizontal"/></ScrollViewer></TabItem>
 <TabItem Header="Reports"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Reports" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Help"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="HelpBar" Orientation="Horizontal"/></ScrollViewer></TabItem>
 </TabControl>
 <Border DockPanel.Dock="Bottom" Background="#12304D" Padding="14,7"><DockPanel>
 <TextBlock DockPanel.Dock="Right" Foreground="#D7E6F2" x:Name="Tip"/>
@@ -25,27 +25,28 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <TextBlock x:Name="ChartTitle" FontSize="17" FontWeight="SemiBold"/>
 <TextBlock x:Name="Legend" TextAlignment="Right" VerticalAlignment="Center"/>
 </DockPanel>
-<Grid><DataGrid x:Name="Table" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E6EDF4" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="50" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
-<DataGrid.Resources>
+<Grid x:Name="Sheet" ClipToBounds="True"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LeftPane" Width="46*" MinWidth="250"/><ColumnDefinition Width="6"/><ColumnDefinition x:Name="RightPane" Width="54*" MinWidth="220"/></Grid.ColumnDefinitions>
+<Grid.Resources>
 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#D6E8FF"/>
 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#113453"/>
 <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#E2EEFE"/>
 <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EAF0F7"/><Setter Property="Foreground" Value="#36506D"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="6,0"/><Setter Property="BorderBrush" Value="#D6DFEB"/><Setter Property="BorderThickness" Value="0,0,1,1"/></Style>
-<Style TargetType="DataGridCell"><Setter Property="BorderThickness" Value="0"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/></Style>
+<Style TargetType="DataGridCell"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+<Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#00816E"/><Setter Property="Foreground" Value="#173451"/></Trigger></Style.Triggers></Style>
 <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
-</DataGrid.Resources>
+</Grid.Resources>
+<DataGrid x:Name="Table" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Visible" ScrollViewer.VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="All" HorizontalGridLinesBrush="#CBD6E1" VerticalGridLinesBrush="#CBD6E1" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="69" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
+</DataGrid>
+<GridSplitter x:Name="Divider" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#94ADBD" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+<DataGrid x:Name="Chart" Grid.Column="2" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Visible" ScrollViewer.VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="All" HorizontalGridLinesBrush="#CBD6E1" VerticalGridLinesBrush="#CBD6E1" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="69" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
 <DataGrid.Columns>
 <DataGridTemplateColumn x:Name="Timeline" CanUserResize="False" MaxWidth="2000000">
-<DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="#EAF0F7"/><Setter Property="BorderThickness" Value="0"/></Style></DataGridTemplateColumn.HeaderStyle><DataGridTemplateColumn.Header><local:Strip x:Name="Scale" Height="50"/></DataGridTemplateColumn.Header>
+<DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="#EAF0F7"/><Setter Property="BorderThickness" Value="0"/></Style></DataGridTemplateColumn.HeaderStyle><DataGridTemplateColumn.Header><local:Strip x:Name="Scale" Height="69"/></DataGridTemplateColumn.Header>
 <DataGridTemplateColumn.CellTemplate><DataTemplate><local:Strip Item="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
 </DataGridTemplateColumn>
 </DataGrid.Columns></DataGrid>
-<StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
-<TextBlock Text="Start your schedule" HorizontalAlignment="Center" FontSize="23" FontWeight="SemiBold"/>
-<TextBlock Text="Add your first task or open an existing project." HorizontalAlignment="Center" Foreground="#56718A" Margin="0,6,0,18"/>
-<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-<Button Content="＋ Add task" Click="FirstTask" Background="#08776C" Foreground="White"/>
-<Button Content="Open project" Click="OpenProject"/>
-<Button Content="Try sample" Click="TrySample"/>
-</StackPanel></StackPanel></Grid>
-</DockPanel></Window>
+<Border Grid.ColumnSpan="3" x:Name="Guide" IsHitTestVisible="False" Visibility="Collapsed" Height="3" VerticalAlignment="Top" Background="#00816E"/>
+<Border Grid.ColumnSpan="3" x:Name="DragBadge" IsHitTestVisible="False" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#14344D" CornerRadius="4" Padding="10,6" MaxWidth="225">
+<TextBlock x:Name="DragText" Foreground="White" TextTrimming="CharacterEllipsis"/></Border>
+<TextBox x:Name="Editor" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Left" VerticalContentAlignment="Center" Padding="5,0" BorderThickness="2" BorderBrush="#00816E" Background="White"/>
+</Grid></DockPanel></Window>
