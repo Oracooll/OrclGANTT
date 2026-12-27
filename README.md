@@ -147,8 +147,16 @@ Each task has one daily shift. Pauses and date constraints are day based. Calend
 - Click a blank Name cell and type. Enter creates a task and moves down. Tab moves across fields. F2 edits a value. Esc cancels an edit. Double-click a task or its Gantt row for details. Paste a list of names into a blank row with Ctrl+V. New rows append to the outline. Clear filters and sorting to show the entry area and reorder tasks.
 - Drag a task name or number left or right to outdent or indent. Drag it up or down to move the task and its children before or after a target. Drag a bar vertically to reorder or horizontally to move it. The right edge resizes the task by days. Shift-drag a bar to link tasks. Constraints and predecessors still apply. Ctrl+Z undoes a change.
 - Drag the divider to resize the table and chart. Double-click it to restore the proportions. Scroll either pane vertically to move both. Shift + wheel scrolls only the pane under the pointer horizontally.
+- Hold the middle mouse button and drag in either pane to pan. Both panes follow vertically. Release the button or press Esc to stop.
+- Right-click a cell, row number, column heading, empty row, task bar, dependency arrow, chart background or timescale for local commands. Right-click a selected task to keep a multiple selection. Copy and Paste work on tasks, while Copy cell and Paste into cell work on one field.
 - Ctrl + wheel zooms the chart around the pointer and returns to automatic tiers. Year, quarter/month/week and grouped days adapt to zoom. Hourly uses year, date and hours. Set the middle tier, days per column and weekend shading in Format → Timescale.
 - **Project → Project information** stores the title, manager, scheduling direction, start or finish, current and status dates, informational priority, and calendar in this project. New projects use Monday–Friday and skip Bulgarian public holidays by default. Existing files retain their previous options. Choose Working days or Calendar days for the project. Double-click a task to override it. Elapsed tasks always run continuously.
 - **Project → BG holidays** retrieves national public holidays by project year from [Nager.Holidays](https://nagerholidays.com/api). Review and apply the dates to save them in the project. Leave the exclusion option off for shading only. The offline Bulgarian calendar uses rules from 2017, Orthodox Easter and known exceptions for the euro changeover. Check newly announced exceptions and add manual dates under Project → Calendar.
 
 Директно въвеждане и преместване на задачи с мишката. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 1.0.3 · Middle-button panning and context menus
+
+Hold the middle button and drag either pane. Right-click a bar, column or arrow to edit it.
+
+[План за следващите версии](docs/Roadmap-bg.md)

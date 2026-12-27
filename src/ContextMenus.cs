@@ -1,0 +1,204 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+
+namespace OrclGANTT;
+public partial class MainWindow
+{
+    void InstallMenus()
+    {
+        foreach(var pane in new[]{Table,Chart})
+        {
+            pane.PreviewMouseRightButtonDown+=(_,e)=>{
+                if(Ancestor<ScrollBar>(e.OriginalSource as DependencyObject)==null)e.Handled=true;
+            };
+            pane.PreviewMouseRightButtonUp+=(_,e)=>{
+                if(busy||editing!=null||panning!=null||gesture!=null)return;
+                var source=e.OriginalSource as DependencyObject;
+                if(Ancestor<ScrollBar>(source)!=null)return;
+                e.Handled=true;
+                Run(()=>{
+                    var header=Ancestor<DataGridColumnHeader>(source);
+                    var cell=Ancestor<DataGridCell>(source);
+                    var row=Ancestor<DataGridRow>(source)?.Item as Row;
+                    bool chart=pane==Chart;
+                    var strip=chart&&cell!=null?Find<Strip>(cell):null;
+                    bool bar=strip!=null&&strip.HitBar(e.GetPosition(strip),out bool _);
+                    var links=strip!=null&&!bar?strip.HitLinks(e.GetPosition(strip)).Distinct().ToArray():[];
+                    var menu=links.Length>0?LinkMenu(links):BuildMenu(chart,header!=null,header?.Column??cell?.Column,row,bar,e.GetPosition(Chart).X);
+                    menu.PlacementTarget=pane;
+                    menu.Placement=PlacementMode.MousePoint;
+                    menu.IsOpen=true;
+                });
+            };
+        }
+    }
+
+    internal ContextMenu BuildMenu(bool chart,bool heading,DataGridColumn? column,Row? row,bool bar,double x)
+    {
+        var menu=new ContextMenu{MinWidth=195};
+        MenuItem Add(string label,Action action,ItemsControl? parent=null,bool enabled=true)
+        {
+            var item=new MenuItem{Header=label,IsEnabled=enabled};
+            item.Click+=(_,_)=>Run(action);
+            (parent??menu).Items.Add(item);
+            return item;
+        }
+        MenuItem Sub(string label)
+        {
+            var item=new MenuItem{Header=label};
+            menu.Items.Add(item);
+            return item;
+        }
+        void Line()=>menu.Items.Add(new Separator());
+        void Commands(ItemsControl parent,params string[] names)
+        {
+            foreach(var name in names)
+            {
+                var b=buttons[name];
+                var item=Add(L.Tr(name),()=>{if(b.IsEnabled)b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));},parent,b.IsEnabled);
+                if(name is "Show links" or "Show baseline" or "Critical path")
+                    item.IsChecked=name=="Show links"?Plan.Settings.Links:name=="Show baseline"?Plan.Settings.Baseline:Plan.Settings.Critical;
+            }
+        }
+        void ZoomMenu(ItemsControl parent)
+        {
+            Add(L.T("Zoom in","Увеличаване"),()=>WheelZoom(1,x),parent);
+            Add(L.T("Zoom out","Намаляване"),()=>WheelZoom(-1,x),parent);
+            Commands(parent,"Hourly","Days","Weeks","4 weeks","Timescale");
+        }
+        void GridMenu()
+        {
+            Commands(menu,"Columns","Custom fields","Filter & sort","Clear view");
+            Commands(Sub(L.T("Tables","Таблици")),"Schedule table","Tracking table","Cost table");
+        }
+        var key=column?.SortMemberPath??"";
+        if(heading&&!chart)
+        {
+            if(column!=null&&column!=Table.Columns[0])
+            {
+                var columns=Fields.Parse(Plan.Settings.Columns);
+                int pos=columns.FindIndex(c=>c.Key==key);
+                void Apply()=>Configure(Plan.Settings with{Columns=string.Join(",",columns.Select(c=>c.Key+":"+c.Width))});
+                var insert=Sub(L.T("Insert column","Вмъкване на колона"));
+                foreach(string field in Fields.All.Where(k=>columns.All(c=>c.Key!=k)).OrderBy(Header))
+                    Add(Header(field),()=>{columns.Insert(pos,(field,110));Apply();},insert);
+                insert.IsEnabled=insert.HasItems;
+                Add(L.T("Hide column","Скриване на колона"),()=>{columns.RemoveAt(pos);Apply();},null,key!="Name");
+                void Sort(bool desc){query=query with{Sort=key,Desc=desc};Refresh(Index);}
+                Add(L.T("Sort ascending","Възходящо сортиране"),()=>Sort(false));
+                Add(L.T("Sort descending","Низходящо сортиране"),()=>Sort(true));
+                Line();
+            }
+            GridMenu();
+            return menu;
+        }
+        if(chart&&!bar)
+        {
+            if(heading){
+                ZoomMenu(menu);Line();
+                Commands(menu,"Calendar","BG holidays","Project information");
+            }else{
+                Commands(menu,"Bar styles","Timescale");
+                ZoomMenu(Sub(L.T("Zoom","Мащаб")));
+                Line();
+                Add(L.Tr("Grid lines"),()=>Configure(Plan.Settings with{Grid=!Plan.Settings.Grid})).IsChecked=Plan.Settings.Grid;
+                Add(L.Tr("Weekends"),()=>Configure(Plan.Settings with{Shade=!Plan.Settings.Shade})).IsChecked=Plan.Settings.Shade;
+                Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
+                Commands(menu,"Show links","Show baseline","Critical path");
+                Line();Commands(menu,"Project start","Go to task","Add task","Milestone");
+            }
+            return menu;
+        }
+        if(row==null||row.Id==0)
+        {
+            if(row!=null)Add(L.T("Type task name","Въвеждане на задача"),()=>{SelectCell(Table.Items.IndexOf(row),"Name");BeginCell(null);});
+            Commands(menu,"Add task","Milestone","Recurring","Paste");
+            Line();GridMenu();
+            return menu;
+        }
+        if(!Table.SelectedItems.Contains(row))Table.SelectedItem=row;
+        Enable();
+        bool single=Table.SelectedItems.Count==1;
+        if(!bar&&key!=""&&single)
+        {
+            if(Writable(row,key))Add(L.T("Edit cell","Редактиране на клетката"),()=>{SelectCell(Table.Items.IndexOf(row),key);BeginCell(null);});
+            Add(L.T("Copy cell","Копиране на клетката"),()=>Clipboard.SetText(row.Text(key)));
+            if(Writable(row,key))Add(L.T("Paste into cell","Поставяне в клетката"),()=>{
+                if(Clipboard.ContainsText())Commit(row.Id-1,key,Clipboard.GetText().TrimEnd('\r','\n'));
+            });
+            if(row.Text(key)!="")Add(L.T("Filter by text containing this value","Филтър по съдържание"),()=>{
+                query=query with{Field=key,Term=row.Text(key)};Refresh(Index);
+            });
+            Line();
+        }
+        if(single)
+        {
+            Add(L.T("Task information…","Данни за задачата…"),()=>OpenDetails(row));
+            if(!row.Summary)
+            {
+                Commands(menu,"Details","Working time");
+                Add(L.T("Split task…","Разделяне на задача…"),()=>SplitTask(row),null,row.Job.Days>1);
+                if(bar)Add(L.T("Bar colour…","Цвят на лентата…"),()=>BarColour(row));
+            }else Commands(menu,"Fold");
+        }else Commands(menu,"Bulk edit","Link chain");
+        if(bar)Commands(menu,"Bar styles");
+        else Commands(menu,"Go to task");
+        Commands(menu,"Complete");
+        Line();
+        if(single&&!row.Summary)Commands(menu,"Link","Unlink");
+        if(single)Commands(Sub(L.Tr("Outline")),"Indent","Outdent","Move up","Move down","Expand all","Collapse all");
+        if(single&&buttons["Detach"].IsEnabled)Commands(menu,"Refresh source","Detach");
+        Commands(Sub(L.Tr("Insert")),"Insert above","Add task","Milestone","Recurring");
+        Line();
+        Commands(menu,"Copy","Paste","Delete");
+        if(!bar)Commands(Sub(L.Tr("Grid")),"Columns","Filter & sort","Clear view");
+        return menu;
+    }
+
+    internal ContextMenu LinkMenu((int From,int To)[] links)
+    {
+        var menu=new ContextMenu();
+        foreach(var (from,to) in links)
+        {
+            var job=Plan.Jobs[to-1];
+            var edge=job.Edges.First(e=>e.Id==from);
+            string title=$"{from} → {to}   {edge.Type}";
+            void Save(Edge? replacement)
+            {
+                var edges=replacement==null?job.Edges.Where(e=>e.Id!=from):job.Edges.Select(e=>e.Id==from?replacement:e);
+                Plan.Change(to-1,job.Link(edges.ToArray()));Refresh(to-1);
+            }
+            var edit=new MenuItem{Header=L.T("Edit link","Промяна на връзка")+"   "+title};
+            edit.Click+=(_,_)=>Run(()=>{
+                var form=new Form(this,"Link");
+                form.Hint(Plan.Jobs[from-1].Name+" → "+job.Name);
+                var value=form.Text("Links",edge.ToString());
+                form.Hint(L.T("Predecessor, type and lag, e.g. ","Предшественик, тип и закъснение, напр. ")+from+"FS+2");
+                form.ShowForm(()=>Save(Edge.Parse(value.Text)));
+            });
+            var remove=new MenuItem{Header=L.T("Remove link","Премахване на връзка")+"   "+title};
+            remove.Click+=(_,_)=>Run(()=>Save(null));
+            menu.Items.Add(edit);menu.Items.Add(remove);
+        }
+        return menu;
+    }
+
+    void SplitTask(Row row)
+    {
+        var form=new Form(this,"Split");
+        form.Hint(row.Job.Name);
+        var breaks=form.Text("Split",string.Join(", ",row.Job.Pauses.Select(p=>$"{p.After}+{p.Gap}")));
+        form.Hint(L.T("2+3 pauses work for three days after day two. Separate breaks with commas. Clear to remove breaks.","2+3 прекъсва работата за три дни след втория ден. Разделете прекъсванията със запетая. Изчистете полето за премахване."));
+        form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(row.Id-1);});
+    }
+
+    void BarColour(Row row)
+    {
+        var form=new Form(this,L.T("Bar colour","Цвят на лентата"));
+        var colour=form.Text(L.T("Colour (#RRGGBB), blank for default","Цвят (#RRGGBB), празно за стандартния"),row.Job.Color);
+        if(Plan.Settings.Critical&&row.Critical)form.Hint(L.T("Critical path colour takes priority.","Цветът на критичния път е с предимство."));
+        form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Color=colour.Text.Trim()});Refresh(row.Id-1);});
+    }
+}

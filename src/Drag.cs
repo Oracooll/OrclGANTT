@@ -49,6 +49,7 @@ public partial class MainWindow
     void InstallDrag()
     {
         Sheet.PreviewMouseLeftButtonDown+=(_,e)=>{
+            if(panning!=null){e.Handled=true;return;}
             StopDrag();
             if(e.ClickCount!=1||busy||editing!=null||Keyboard.Modifiers.HasFlag(ModifierKeys.Control))return;
             bool link=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);

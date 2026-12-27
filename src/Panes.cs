@@ -6,8 +6,52 @@ public partial class MainWindow
 {
     bool changingSelection;
     double initialPosition;
+    sealed record Pan(DataGrid Pane,ScrollViewer View,Point Start,double X,double Y);
+    Pan? panning;
+
+    internal void PanBy(Vector delta)
+    {
+        if(panning is not Pan p)return;
+
+        p.View.ScrollToHorizontalOffset(Math.Clamp(p.X-delta.X,0,p.View.ScrollableWidth));
+        p.View.ScrollToVerticalOffset(Math.Clamp(p.Y-delta.Y,0,p.View.ScrollableHeight));
+    }
+
+    void EndPan()
+    {
+        if(panning is not Pan p)return;
+        panning=null;
+        p.Pane.ClearValue(CursorProperty);
+        if(p.Pane.IsMouseCaptured)p.Pane.ReleaseMouseCapture();
+    }
+
+    void AttachPan(DataGrid pane,ScrollViewer view)
+    {
+        pane.PreviewMouseDown+=(_,e)=>{
+            if(panning!=null){e.Handled=true;return;}
+            if(e.ChangedButton!=MouseButton.Middle||busy||editing!=null||gesture!=null||
+               e.LeftButton==MouseButtonState.Pressed||e.RightButton==MouseButtonState.Pressed)return;
+            var start=e.GetPosition(Sheet);
+            if(!pane.CaptureMouse())return;
+            panning=new(pane,view,start,view.HorizontalOffset,view.VerticalOffset);
+            pane.Cursor=Cursors.SizeAll;
+            e.Handled=true;
+        };
+        pane.PreviewMouseMove+=(_,e)=>{
+            if(panning?.Pane!=pane)return;
+            if(e.MiddleButton==MouseButtonState.Pressed)PanBy(e.GetPosition(Sheet)-panning.Start);
+            else EndPan();
+            e.Handled=true;
+        };
+        pane.PreviewMouseUp+=(_,e)=>{
+            if(panning?.Pane!=pane||e.ChangedButton!=MouseButton.Middle)return;
+            EndPan();e.Handled=true;
+        };
+        pane.LostMouseCapture+=(_,_)=>{if(panning?.Pane==pane&&!pane.IsMouseCaptured)EndPan();};
+    }
     void AttachPanes()
     {
+        InstallMenus();
         void MirrorSelection(DataGrid from,DataGrid to,SelectionChangedEventArgs args)
         {
             if(changingSelection||!ReferenceEquals(from.ItemsSource,to.ItemsSource))return;
@@ -20,11 +64,16 @@ public partial class MainWindow
         Table.SelectionChanged+=(_,e)=>MirrorSelection(Table,Chart,e);
         Chart.SelectionChanged+=(_,e)=>MirrorSelection(Chart,Table,e);
         Chart.MouseDoubleClick+=DoubleClick;
+        Deactivated+=(_,_)=>EndPan();
+        PreviewKeyDown+=(_,e)=>{if(panning!=null&&e.Key==Key.Escape){EndPan();e.Handled=true;}};
         Scale.MouseLeftButtonDown+=(_,e)=>{if(e.ClickCount==2){e.Handled=true;Run(ScaleDialog);}};
         Loaded+=(_,_)=>{
             var left=Find<ScrollViewer>(Table)!;
             var right=Find<ScrollViewer>(Chart)!;
+            AttachPan(Table,left);
+            AttachPan(Chart,right);
             Sheet.PreviewMouseWheel+=(_,e)=>{
+                if(panning!=null){e.Handled=true;return;}
                 if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)||e.Delta==0)return;
                 e.Handled=true;
                 double x=e.GetPosition(Chart).X;

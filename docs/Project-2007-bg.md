@@ -1,4 +1,4 @@
-# OrclGANTT 1.0.2 и Microsoft Office Project 2007
+# OrclGANTT 1.0.3 и Microsoft Office Project 2007
 
 Сравнението обхваща локално планиране за един потребител. Управлението на ресурси, назначенията и натоварването не са част от целта. Използвах документацията за Project 2007, преглед на кода и тестове на OrclGANTT с примерни графици. Не е правено паралелно сравнение на всяка дата в двете програми.
 
@@ -133,3 +133,7 @@ MPP се отваря чрез импорт. Записвайте нов фай�
 - [Кодекс на труда, чл. 154](https://www.gli.government.bg/sites/default/files/upload/documents/2022-10/kodeks-na-truda.pdf#page=83)
 - [Министерски съвет, 19.11.2025 г.](https://www.government.bg/special/bg/prestsentar/zasedaniya-na-ms/dneven-red-na-zasedanie-na-ministerskiya-savet-na-19-11-2025-g)
 - [Nager.Holidays API](https://nagerholidays.com/api)
+
+## 1.0.3 · Навигация със средния бутон и контекстни менюта
+
+Задръжте средния бутон и влачете в единия панел. Щракнете с десен бутон върху лента, колона или стрелка за редакция.

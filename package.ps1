@@ -14,7 +14,7 @@ foreach($path in 'ikvm/win-x64','runtimes/win-x64','runtimes/win'){
 }
 Copy-Item README.md,THIRD-PARTY.md $target
 New-Item -ItemType Directory "$target/docs" | Out-Null
-Copy-Item docs/Project-2007-bg.md,docs/schedule.png,docs/bulgarian.png "$target/docs"
+Copy-Item docs/Roadmap-bg.md,docs/Project-2007-bg.md,docs/schedule.png,docs/bulgarian.png "$target/docs"
 $packages=(Get-Content src/packages.lock.json -Raw | ConvertFrom-Json -AsHashtable).dependencies.'net10.0-windows7.0'
 foreach($id in $packages.Keys){
     $v=$packages[$id].resolved

@@ -10,8 +10,8 @@ public partial class Strip:FrameworkElement
     static Prefs Settings=new();
     static WorkWeek week=new(Settings);
     static readonly Dictionary<string,Brush> brushes=new();
-    static readonly Dictionary<int,List<(Point A,Point B,bool Head)>> routes=new();
-    static readonly List<(int Start,int Finish,double X)> spans=[];
+    static readonly Dictionary<int,List<(Point A,Point B,bool Head,int From,int To)>> routes=new();
+    static readonly List<(int Start,int Finish,double X,int From,int To)> spans=[];
     static readonly Dictionary<int,int> indices=new();
     static Brush ColorOf(string value)
     {
@@ -44,15 +44,26 @@ public partial class Strip:FrameworkElement
             void Segment(int k,double x1,double y1,double x2,double y2,bool head=false)
             {
                 if(!routes.TryGetValue(rows[k].Id,out var lines))routes[rows[k].Id]=lines=[];
-                lines.Add((new(x1,y1),new(x2,y2),head));
+                lines.Add((new(x1,y1),new(x2,y2),head,edge.Id,rows[i].Id));
             }
             Segment(p,x,0,lane,0);
             Segment(p,lane,0,lane,dir*Size/2);
             if(detour){Segment(p,lane,dir*(Size/2-2),y+9*b,dir*(Size/2-2));Segment(p,y+9*b,dir*(Size/2-2),y+9*b,dir*Size/2);lane=y+9*b;}
-            if(Math.Abs(i-p)>1)spans.Add((Math.Min(i,p),Math.Max(i,p),lane));
+            if(Math.Abs(i-p)>1)spans.Add((Math.Min(i,p),Math.Max(i,p),lane,edge.Id,rows[i].Id));
             Segment(i,lane,-dir*Size/2,lane,0);
             Segment(i,lane,0,y,0,true);
         }
+    }
+    internal IEnumerable<(int From,int To)> HitLinks(Point pt)
+    {
+        if(Item is not Row row||!indices.TryGetValue(row.Id,out int pos))yield break;
+        foreach(var span in spans)
+            if(pos>span.Start&&pos<span.Finish&&Math.Abs(pt.X-span.X)<=4)yield return (span.From,span.To);
+        if(!routes.TryGetValue(row.Id,out var lines))yield break;
+        double y=pt.Y-ActualHeight/2;
+        foreach(var (a,b,_,from,to) in lines)
+            if(pt.X>=Math.Min(a.X,b.X)-4&&pt.X<=Math.Max(a.X,b.X)+4&&y>=Math.Min(a.Y,b.Y)-4&&y<=Math.Max(a.Y,b.Y)+4)
+                yield return (from,to);
     }
     internal bool HitBar(Point pt,out bool resize)
     {
@@ -99,7 +110,7 @@ public partial class Strip:FrameworkElement
         if(routes.TryGetValue(r.Id,out var lines))
         {
             var pen=new Pen(ColorOf(s.Arrow),1.35);
-            foreach(var (a,b,head) in lines)
+            foreach(var (a,b,head,_,_) in lines)
             {
                 Point first=new(a.X,a.Y+mid),last=new(b.X,b.Y+mid);
                 dc.DrawLine(pen,first,last);

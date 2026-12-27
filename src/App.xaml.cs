@@ -288,7 +288,42 @@ public partial class App:Application
         Check(taskOffset>0,"Task pane horizontal scroll");
         viewer.ScrollToHorizontalOffset(100);w.UpdateLayout();
         Check(viewer.HorizontalOffset>0&&leftPane.HorizontalOffset==taskOffset,"Timeline horizontal navigation");
+        void Middle(DataGrid pane,RoutedEvent action)=>pane.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+            System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Middle){RoutedEvent=action});
+
+        var beforePan=w.Plan.Current;
+        Middle(w.Chart,System.Windows.Input.Mouse.PreviewMouseDownEvent);
+        w.PanBy(new Vector(-60,-75));w.UpdateLayout();w.UpdateLayout();
+        Check(w.Chart.IsMouseCaptured&&viewer.HorizontalOffset==160&&leftPane.HorizontalOffset==taskOffset&&
+            Math.Abs(viewer.VerticalOffset-75)<1&&viewer.VerticalOffset==leftPane.VerticalOffset,$"Middle drag on chart {w.Chart.IsMouseCaptured} {viewer.HorizontalOffset} {leftPane.HorizontalOffset} {taskOffset} {viewer.VerticalOffset} {leftPane.VerticalOffset}");
+        Middle(w.Chart,System.Windows.Input.Mouse.PreviewMouseUpEvent);
+        Check(!w.Chart.IsMouseCaptured,"Middle release stops pan");
+        Middle(w.Table,System.Windows.Input.Mouse.PreviewMouseDownEvent);
+        w.PanBy(new Vector(200,150));w.UpdateLayout();w.UpdateLayout();
+        Check(leftPane.HorizontalOffset==0&&viewer.HorizontalOffset==160&&viewer.VerticalOffset==0&&
+            leftPane.VerticalOffset==0,"Middle drag on table clamps at top left");
+        w.Table.ReleaseMouseCapture();
+        w.PanBy(new Vector(80,90));w.UpdateLayout();w.UpdateLayout();
+        Check(w.Table.ReadLocalValue(FrameworkElement.CursorProperty)==DependencyProperty.UnsetValue&&leftPane.VerticalOffset==0&&beforePan==w.Plan.Current,"Lost capture ends pan without edits");
+        viewer.ScrollToHorizontalOffset(100);
         leftPane.ScrollToHorizontalOffset(0);
+        bool HasMenu(ContextMenu menu,string label)=>menu.Items.OfType<MenuItem>().Any(item=>Equals(item.Header,L.Tr(label)));
+        var targetRow=w.Plan.Rows.First(r=>!r.Summary);
+        var nameCol=w.Table.Columns.First(c=>c.SortMemberPath=="Name");
+        var cellMenu=w.BuildMenu(false,false,nameCol,targetRow,false,0);
+        Check(HasMenu(cellMenu,"Edit cell")&&ReferenceEquals(w.Table.SelectedItem,targetRow),"Cell menu selects task");
+        var idMenu=w.BuildMenu(false,false,w.Table.Columns[0],targetRow,false,0);
+        Check(!HasMenu(idMenu,"Edit cell")&&HasMenu(idMenu,"Delete"),"Row number menu");
+        var barMenu=w.BuildMenu(true,false,w.Timeline,targetRow,true,90);
+        Check(HasMenu(barMenu,"Bar colour…")&&HasMenu(barMenu,"Bar styles"),"Bar menu");
+        var fieldMenu=w.BuildMenu(true,false,w.Timeline,targetRow,false,90);
+        Check(HasMenu(fieldMenu,"Grid lines")&&!HasMenu(fieldMenu,"Delete"),"Chart background menu");
+        Check(HasMenu(w.BuildMenu(true,true,w.Timeline,null,false,90),"Timescale"),"Timescale menu");
+        Check(HasMenu(w.BuildMenu(false,true,nameCol,null,false,0),"Insert column"),"Column menu");
+        Check(!HasMenu(w.BuildMenu(false,false,null,null,false,0),"Delete"),"Blank menu cannot delete");
+        w.Table.SelectedItems.Add(w.Plan.Rows.First(r=>!r.Summary&&r!=targetRow));
+        Check(HasMenu(w.BuildMenu(false,false,nameCol,targetRow,false,0),"Bulk edit")&&w.Table.SelectedItems.Count==2,"Menu preserves multi-selection");
+        w.Table.UnselectAll();
         w.Chart.SelectedIndex=4;Check(w.Table.SelectedIndex==4,"Selecting a bar selects the task");
         w.LeftPane.Width=new GridLength(310);
         w.Reset(jobs,null,true,new Prefs{RowSize=54,Zoom=28});
@@ -299,6 +334,10 @@ public partial class App:Application
         Capture("panes");
         viewer.ScrollToVerticalOffset(0);w.UpdateLayout();w.UpdateLayout();
         w.LeftPane.Width=new GridLength(46,GridUnitType.Star);
+        w.Reset([J("First",3),J("Second",2),J("Third",2).Link("1,2")],null,true);
+        var linkMenu=w.LinkMenu([(1,3)]);
+        ((MenuItem)linkMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(w.Plan.Jobs[2].After.SequenceEqual(new[]{2}),"Arrow menu removes only one dependency");
         w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);
         w.UpdateLayout();w.UpdateLayout();
         Point BarPoint(){
