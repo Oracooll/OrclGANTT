@@ -61,6 +61,7 @@ public partial class MainWindow
         Group(Reports,"My report",("Design report",0xE70F,DesignTable),("My report",0xE8A1,ShowTable));
         Group(Projects,"Subprojects",("Link project",0xE71B,()=>SourceProject(false)),("Refresh source",0xE72C,()=>SourceProject(true)),("Detach",0xE711,DetachSource));
         Group(Tracking,"Schedule",("Working time",0xE823,WorkingTime));
+        Group(Projects,"Automation",("Check project",0xE73E,InspectPlan));
         Group(Reports,"Report",("Statistics",0xE9D2,Stats),("Group by",0xE8A1,Grouped),("Network",0xE8CE,Network),("Calendar view",0xE787,MonthView));
         Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Cost table",0xE8A1,()=>Preset(2)));
         Group(Files,"Templates",("Save template",0xE74E,()=>ProjectTemplate(true)),("From template",0xE8DA,()=>ProjectTemplate(false)),("Copy project",0xE8C8,Append));

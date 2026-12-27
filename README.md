@@ -11,7 +11,7 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 1. Install the [Microsoft .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10) if necessary.
 2. Extract the entire release ZIP to a writable folder and run OrclGANTT.exe. Keep the DLLs and subfolders together.
 3. Choose **Try sample** or **File → Open**. Choose **Help → Български** to switch languages.
-4. Save to a new .ogantt file. Keep a backup before upgrading. Version 0.4 reads 0.1, 0.2 and 0.3 files. Older versions do not read 0.4 saves. Use Save as to preserve your original.
+4. Save to a new .ogantt file. Keep a backup before upgrading. Version 1.0.0 reads earlier project formats. Older versions cannot open 1.0.0 saves. Use Save as to preserve your original.
 
 ## Scheduling
 
@@ -19,7 +19,7 @@ Personal Windows scheduling with a bilingual English and Bulgarian Ribbon interf
 - Indent beneath the preceding task to create a summary. Fold or expand with the Ribbon. Summary progress is duration-weighted. Link leaf tasks only. Deleting a summary deletes its subtree and associated links.
 - Enter predecessor numbers in Links. For example, `2, 4SS+1, 7FF-2` means finish-to-start after task 2, start-to-start one working day after task 4, and finish-to-finish with two working days of lead on task 7. FS, SS, FF and SF are supported.
 - Drag a bar to change its earliest start, its right edge to resize it, or Shift-drag from a bar to another task to add an FS link. Other dependencies may constrain the resulting date.
-- **Project → Calendar** selects working weekdays and excluded dates. Tasks may override weekdays. Holidays are shared. Use whole working days of eight hours each. A milestone is a zero-duration event at the start of a working day.
+- **Project → Calendar** selects working weekdays and excluded dates. Tasks may override weekdays. Holidays are shared. Use Tracking → Working time for task hours. Chart and dependencies use days. A milestone is a zero-duration event at the start of a working day.
 - **Project → Critical path** highlights tasks at or below the critical float threshold. Set a baseline before changing dates. Variance is finish minus baseline finish in calendar days.
 - **Format → Columns** sets visibility, order and widths. **Bar styles** sets colours, dimensions, shape and labels in five positions. Narrow bars omit centre text. View settings are saved with the schedule.
 - Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+F, Ctrl+Z, Ctrl+Y, Insert, Delete and F2 are supported.
@@ -112,3 +112,21 @@ Project → Link project appends a copy and stores its source path. Select its s
 Tracking → Working time assigns a duration in hours, one shift per working day and a partial last shift. Elapsed starts at midnight and includes weekends and holidays. Editing Days retains the final shift length. Dependencies, chart scale, float and XML exchange still operate in whole days. Use .ogantt for shifts.
 
 Работни смени и непрекъснати интервали. Преди запис направете резервно копие. Старите версии не отварят новите записи.
+
+## 1.0.0 · Schedule automation and project checks
+
+Project → Check project lists isolated tasks, missed deadlines, slippage and incomplete tracking data. Select a row to jump to the task. Review suggestions before changing the schedule.
+
+For unattended runs use .NET 10 Desktop on Windows x64. Run from the extracted folder. Input accepts .ogantt, .mpp or Project XML. Exit status 0 means success, 1 means an error. Choose a new output file for every run. CSV uses the report columns across the project with the saved summary option. Interactive filters are not applied.
+
+```powershell
+dotnet OrclGANTT.dll --batch validate plan.ogantt
+dotnet OrclGANTT.dll --batch convert original.mpp imported.ogantt
+dotnet OrclGANTT.dll --batch issues plan.ogantt review.csv
+dotnet OrclGANTT.dll --batch csv plan.ogantt report.csv
+dotnet OrclGANTT.dll --batch xml plan.ogantt exchange.xml
+```
+
+Versions follow 1.0.0, 1.0.1 through 1.0.999, then 1.1.0. Keep .ogantt as the editable master. No resource module, VBA, COM or MPP writer.
+
+Автоматизация и проверка на графици. Преди запис направете резервно копие. Старите версии не отварят новите записи.

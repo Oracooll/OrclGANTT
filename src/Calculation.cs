@@ -63,7 +63,7 @@ public partial class MainWindow
     {
         var p=Plan.Settings;var f=new Form(this,"Formula");
         var expr=f.Text("Expression",p.Expression);
-        f.Hint("Days, Progress, Expected, Slack, Cost, Number, Variance   •   + − * / ( )   •   1.25");
+        f.Hint("Days, Progress, Expected, Slack, Cost, Number, Variance   •   + - * / ( )   •   1.25");
         f.Hint(L.T("Variance is zero without a baseline. Use a period for decimals.","Без базов план Variance е нула. Използвайте точка за дробни числа."));
         var low=f.Text("Lower threshold",p.Low.ToString());
         var high=f.Text("Upper threshold",p.High.ToString());
@@ -73,7 +73,7 @@ public partial class MainWindow
             var cols=p.Columns;
             if(show.IsChecked==true)foreach(var key in new[]{"Formula","Indicator"})
                 if(!Fields.Parse(cols).Any(c=>c.Key==key))cols+=","+key+":105";
-            Configure(p with{Expression=expr.Text,Low=decimal.Parse(low.Text.Replace(',','.')),High=decimal.Parse(high.Text.Replace(',','.')),Columns=cols});
+            Configure(p with{Expression=expr.Text,Low=Rules.Numeric(low.Text),High=Rules.Numeric(high.Text),Columns=cols});
         });
     }
 }

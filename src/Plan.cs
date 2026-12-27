@@ -244,7 +244,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=9=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=10=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -258,7 +258,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=9,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=10,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

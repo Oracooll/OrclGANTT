@@ -30,11 +30,11 @@ public static class Exchange
                 BaseStart=t.BaselineStart?.Date,BaseFinish=t.BaselineFinish?.Date,Notes=t.Notes?.ToString()??""}.Link(links);
         }).ToArray();
     }
-    public static void Export(string path,Row[] rows)
+    public static void Export(string path,Row[] rows,string? projectName=null)
     {
         XNamespace ns="http://schemas.microsoft.com/project";
         XElement E(string key,object value)=>new(ns+key,value);
-        var root=new XElement(ns+"Project",E("SaveVersion",14),E("Name",Path.GetFileNameWithoutExtension(path)),
+        var root=new XElement(ns+"Project",E("SaveVersion",14),E("Name",projectName??Path.GetFileNameWithoutExtension(path)),
             E("ScheduleFromStart",1),E("StartDate",(rows.Length==0?DateTime.Today:rows.Min(r=>r.Start)).AddHours(8)),
             E("MinutesPerDay",480),E("MinutesPerWeek",2400),
             E("Tasks",rows.Select(r=>new XElement(ns+"Task",E("UID",r.Id),E("ID",r.Id),E("Name",r.Job.Name),E("Type",1),

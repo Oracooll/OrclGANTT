@@ -6,7 +6,7 @@ internal record Metrics(decimal Budget,decimal Planned,decimal Earned,decimal? A
 {
     internal decimal? Cpi=>Actual>0?Earned/Actual:null;
     internal decimal? Spi=>Planned>0?Earned/Planned:null;
-    internal decimal? Forecast=>Earned>0?Budget*Actual/Earned:null;
+    internal decimal? Forecast=>Earned>0&&Actual>0?Budget*Actual/Earned:null;
     internal static Metrics For(Job job,Snapshot baseline,DateTime date)
     {
         int span=Math.Max(1,(baseline.Finish-baseline.Start).Days+1);

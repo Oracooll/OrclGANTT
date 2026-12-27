@@ -13,6 +13,13 @@ public partial class App:Application
         _=L.Bg;
         CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-GB");
         CultureInfo.CurrentUICulture=CultureInfo.CurrentCulture;
+        if(e.Args.FirstOrDefault()=="--batch")
+        {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try{Batch.Run(e.Args[1..]);Shutdown(0);}
+            catch(Exception ex){Console.Error.WriteLine(ex.GetBaseException().Message);Shutdown(1);}
+            return;
+        }
         if(!e.Args.Contains("--audit")){
             try{if(!e.Args.Contains("--selected")&&OrclGANTT.MainWindow.Forward()){Shutdown();return;}}catch(Exception ex){MessageBox.Show(ex.Message);}
             new MainWindow().Show();return;
@@ -79,6 +86,19 @@ public partial class App:Application
         string dir=Directory.CreateTempSubdirectory("OrclAudit").FullName;
         string db=Path.Combine(dir,"test.ogantt"),xml=Path.Combine(dir,"test.xml");
         Store.Write(db,[]);Store.Write(db,jobs);
+        {
+            var exportCsv=Path.Combine(dir,"report.csv");
+            Batch.Run(["validate",db]);Batch.Run(["csv",db,exportCsv]);
+            Check(File.ReadAllLines(exportCsv).Length==jobs.Length+1,"Automated CSV export");
+            try{Batch.Run(["csv",db,exportCsv]);throw new Exception("Replaced file");}catch(IOException){Log("PASS Preserve existing output");}
+            var batchXml=Path.Combine(dir,"tasks.xml");
+            Batch.Run(["xml",db,batchXml]);
+            Check(File.Exists(batchXml),"Automated XML export");
+            var converted=Path.Combine(dir,"copy.ogantt");
+            Batch.Run(["convert",batchXml,converted]);
+            Check(Store.Read(converted).Length==jobs.Length,"Automated XML conversion");
+            Check(Batch.Issues(Calendar.Calculate([new Job("Late",friday,1,0,[]){Deadline=friday.AddDays(-1)}])[0]).Any(),"Schedule warning");
+        }
         Check(System.Text.Json.JsonSerializer.Serialize(Store.Read(db))==System.Text.Json.JsonSerializer.Serialize(jobs),"SQLite round trip");
         var prefs=new Prefs{Holidays=[friday.AddDays(3)],Critical=true,Left="ID",Columns="WBS:60,Name:175,Slack:64"};
         Job J(string name,int d,string links="")=>new Job(name,friday,d,0,[]).Link(links);
@@ -189,7 +209,7 @@ public partial class App:Application
         tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
         w.Reset(tracked,null,true,new Prefs{Zoom=12,Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
         w.Tools.SelectedIndex=7;w.Table.SelectedIndex=2;Capture("tracking");
-        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value","My report"})
+        foreach(var label in new[]{"Network","Calendar view","Statistics","Compare","Earned value","My report","Check project"})
         {
             bool opened=false;
             var button=Walk(w.Tools.Items.Cast<TabItem>().Select(t=>t.Content).OfType<ScrollViewer>().Select(s=>s.Content).OfType<StackPanel>()).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label);

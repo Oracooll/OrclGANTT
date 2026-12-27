@@ -85,6 +85,18 @@ public partial class MainWindow:Window
     void Enable()
     {
         foreach(string name in new[]{"Edit","Delete","Complete","Go to task"})buttons[name].IsEnabled=Index>=0;
+        buttons["Working time"].IsEnabled=buttons["Details"].IsEnabled=Index>=0&&Index<Plan.Rows.Length&&!Plan.Rows[Index].Summary;
+        bool linked=false;
+        if(Index>=0&&Index<Plan.Jobs.Length)
+        {
+            int depth=Plan.Jobs[Index].Level+1;
+            for(int k=Index;k>=0&&depth>0;k--)if(Plan.Jobs[k].Level<depth)
+            {
+                if(!string.IsNullOrEmpty(Plan.Jobs[k].Source)){linked=true;break;}
+                depth=Plan.Jobs[k].Level;
+            }
+        }
+        buttons["Refresh source"].IsEnabled=buttons["Detach"].IsEnabled=linked;
         buttons["Move up"].IsEnabled=buttons["Move down"].IsEnabled=Index>=0;
         buttons["Undo"].IsEnabled=Plan.CanUndo;buttons["Redo"].IsEnabled=Plan.CanRedo;
         foreach(var name in new[]{"Indent","Outdent","Fold","Link","Unlink","Insert above"})buttons[name].IsEnabled=Index>=0;
