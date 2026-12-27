@@ -86,11 +86,16 @@ public partial class MainWindow
                     Add(Header(field),()=>{columns.Insert(pos,(field,110));Apply();},insert);
                 insert.IsEnabled=insert.HasItems;
                 Add(L.T("Hide column","Скриване на колона"),()=>{columns.RemoveAt(pos);Apply();},null,key!="Name");
+                Add(L.T("Move column left","Премести колоната наляво"),()=>MoveColumn(key,-1),null,pos>0);
+                Add(L.T("Move column right","Премести колоната надясно"),()=>MoveColumn(key,1),null,pos<columns.Count-1);
+                Add(L.T("AutoFit column","Автоматична ширина на колоната"),()=>FitColumns(key));
+                Line();
                 void Sort(bool desc){query=query with{Sort=key,Desc=desc};Refresh(Index);}
                 Add(L.T("Sort ascending","Възходящо сортиране"),()=>Sort(false));
                 Add(L.T("Sort descending","Низходящо сортиране"),()=>Sort(true));
                 Line();
             }
+            Add(L.T("AutoFit all columns","Автоматична ширина на всички колони"),()=>FitColumns(null));
             GridMenu();
             return menu;
         }

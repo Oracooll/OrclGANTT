@@ -160,3 +160,7 @@ Each task has one daily shift. Pauses and date constraints are day based. Calend
 Hold the middle button and drag either pane. Right-click a bar, column or arrow to edit it.
 
 [План за следващите версии](docs/Roadmap-bg.md)
+
+## 1.0.4 · Column order and automatic widths
+
+Right-click a heading to move the column or fit its width to the listed tasks. AutoFit all columns updates the entire table in one step. Tasks outside the viewport count, while filtered and collapsed rows are excluded. Widths stay within 36–600 device-independent pixels. Undo reverses each change.

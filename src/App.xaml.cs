@@ -338,6 +338,19 @@ public partial class App:Application
         var linkMenu=w.LinkMenu([(1,3)]);
         ((MenuItem)linkMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Check(w.Plan.Jobs[2].After.SequenceEqual(new[]{2}),"Arrow menu removes only one dependency");
+        w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
+        var originalColumns=w.Plan.Settings.Columns;
+        w.MoveColumn("Name",-1);
+        Check(!w.Plan.CanUndo,"Cannot move before row numbers");
+        w.MoveColumn("Name",1);
+        Check(w.Table.Columns[2].SortMemberPath=="Name"&&w.Table.Columns[0].Header.ToString()=="#","Move column and keep row numbers");
+        w.FitColumns("Name");
+        Check(w.Table.Columns[2].Width.Value==600&&w.Table.Columns[1].Width.Value==50,"AutoFit includes offscreen rows and only changes one column");
+        w.Plan.Back(false);w.Plan.Back(false);
+        Check(w.Plan.Settings.Columns==originalColumns,"Undo column move and fit");
+        w.MoveColumn("Days",-1);w.FitColumns(null);
+        Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+        Check(Store.Load(db).Settings.Columns==w.Plan.Settings.Columns&&w.Table.Columns[1].SortMemberPath=="Days","Persist order and fitted widths");
         w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);
         w.UpdateLayout();w.UpdateLayout();
         Point BarPoint(){
