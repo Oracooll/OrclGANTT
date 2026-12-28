@@ -516,3 +516,7 @@ Filter for tasks with notes, constraints, splits, deadlines or issues from the p
 ## 1.0.92 · Progress update methods
 
 Update planned percentages or mark only tasks due by the status date as complete. Choose selected, visible or all tasks. Higher progress and actual dates are preserved.
+
+## 1.0.93 · Preview tracking changes
+
+Preview changed dates and percentages before updating progress or rescheduling unfinished work. The preview includes shifts in dependent tasks outside the selection.

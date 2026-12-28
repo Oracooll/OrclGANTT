@@ -147,19 +147,50 @@ public partial class MainWindow
             L.T("Raise progress to plan or mark 100% only if the planned finish is on or before this date. Higher progress is kept. Actual dates are unchanged.","Увеличете напредъка до плана или задайте 100% само при планиран край до датата включително. Запазват се по-високият напредък и реалните дати."));
         f.Hint(L.T("The status date applies to the whole project. Summary rows are calculated automatically.",
             "Датата на отчета важи за целия проект. Обобщаващите редове се изчисляват автоматично."));
-        apply=()=>{
+        Project Candidate(){
             var d=date.SelectedDate?.Date??throw new FormatException(L.Tr("Status date"));
             var ids=scope.SelectedIndex switch{0=>selected,1=>visible,_=>Plan.Rows.Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet()};
             if(ids.Count==0)throw new FormatException(L.T("No tasks in this scope.","Няма задачи в този обхват."));
             var prefs=Plan.Settings with{StatusDate=d};
             if(move&&prefs.Target!=null)throw new InvalidOperationException(L.Tr("Project finish"));
             var rows=Calendar.Calculate(Plan.Jobs,prefs);
-            int i=Index;
             var jobs=Plan.Jobs.Select((j,k)=>rows[k].Summary||!ids.Contains(k+1)?j:
                 move?Schedule.Resume(rows[k],d.AddDays(1),prefs):j with{Progress=Math.Max(j.Progress,
                     mode?.SelectedIndex==1?(rows[k].Finish.Date<=d?100:0):rows[k].Expected)}).ToArray();
-            if(prefs==Plan.Settings&&jobs.SequenceEqual(Plan.Jobs))return;
-            Plan.Set(jobs,false,prefs);
+            return new(jobs,prefs);
+        }
+        var changes=new ListBox{Height=154,Visibility=Visibility.Collapsed};
+        var info=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,6)};
+        void Clear(){info.Text="";changes.ItemsSource=null;changes.Visibility=Visibility.Collapsed;}
+        void Preview(){
+            Clear();
+            try{
+                var p=Candidate();
+                var rows=Calendar.Calculate(p.Jobs,p.Settings);
+                var items=new List<string>();
+                string Dates(Row r)=>r.Start.ToString("dd.MM.yyyy")+" – "+r.Finish.ToString("dd.MM.yyyy");
+                foreach(var after in rows){
+                    var before=Plan.Rows[after.Id-1];
+                    if(after.Summary)continue;
+                    string delta=before.Job.Progress==after.Job.Progress?"":before.Percent+" → "+after.Percent;
+                    if(before.Start!=after.Start||before.Finish!=after.Finish)delta+=(delta==""?"":"  ·  ")+Dates(before)+" → "+Dates(after);
+                    if(delta!="")items.Add("#"+after.Id+"  "+delta+"  ·  "+after.Job.Name);
+                }
+                info.Text=L.T("Tasks with changed dates or progress: ","Задачи с промяна на датите или напредъка: ")+items.Count;
+                changes.ItemsSource=items;
+                if(items.Count>0)changes.Visibility=Visibility.Visible;
+            }catch(Exception ex){info.Text=ex.Message;}
+        }
+        date.SelectedDateChanged+=(_,_)=>Clear();
+        scope.SelectionChanged+=(_,_)=>Clear();
+        if(mode!=null)mode.SelectionChanged+=(_,_)=>Clear();
+        f.Buttons((L.T("Preview changes","Преглед на промените"),Preview));
+        f.Add(info);f.Add(changes);
+        apply=()=>{
+            var p=Candidate();
+            if(p.Settings==Plan.Settings&&p.Jobs.SequenceEqual(Plan.Jobs))return;
+            int i=Index;
+            Plan.Set(p.Jobs,false,p.Settings);
             Refresh(i);
         };
         return f;

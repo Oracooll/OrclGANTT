@@ -1259,6 +1259,27 @@ public partial class App:Application
             Check(w.Plan.Jobs[1].Progress==20&&w.Plan.Jobs[0].Progress==0,"Only visible progress updated");
             w.ApplyView(new());ProgressUpdate(2,0);
             Check(w.Plan.Jobs[2].Progress==90,"Keep higher actual progress");
+            w.Reset([J("Start",1),J("Next",1,"1"),J("Other",2)],null,true);
+            var moveForm=w.ProgressForm(true,out var applyMovePreview);
+            var moveDate=Walk([moveForm]).OfType<DatePicker>().Single();
+            moveDate.SelectedDate=friday;
+            var previewMove=Walk([moveForm]).OfType<Button>().Single();
+            var moves=Walk([moveForm]).OfType<ListBox>().Single();
+            previewMove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(!w.Plan.CanUndo&&moves.Items.Count==2&&moves.Items[1].ToString()!.Contains("Next"),"Preview rescheduling includes successor outside selection");
+            moveDate.SelectedDate=friday.AddDays(3);
+            Check(moves.Items.Count==0&&moves.Visibility==Visibility.Collapsed,"Clear preview on date change");
+            previewMove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var moveText=(string)moves.Items[1];
+            applyMovePreview();moveForm.Close();
+            Check(moveText.Contains(w.Plan.Rows[1].Start.ToString("dd.MM.yyyy"))&&w.Plan.Rows[1].Start>friday.AddDays(3),"Reschedule matches preview");
+            var previewOnly=w.ProgressForm(false,out _);
+            Walk([previewOnly]).OfType<DatePicker>().Single().SelectedDate=friday.AddDays(10);
+            var originalPreview=w.Plan.Current;
+            Walk([previewOnly]).OfType<Button>().Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(Walk([previewOnly]).OfType<ListBox>().Single().Items[0].ToString()!.Contains("0% → 100%"),"Progress preview percentages");
+            previewOnly.Close();
+            Check(ReferenceEquals(originalPreview,w.Plan.Current),"Cancel preview preserves dates and progress");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);
