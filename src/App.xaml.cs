@@ -876,6 +876,20 @@ public partial class App:Application
             using(var namedStore=new Store(db,false))Check(namedStore.Schedule.Single().Id==17,"Named table version guard");
             w.Plan.Back(false);
             Check(w.Plan.Settings.Columns!=namedColumns&&w.Plan.Settings.NamedTables.Count==1,"Undo named table switch");
+            w.SaveNamedTable("Second");
+            var beforeManage=w.Plan.Current;
+            var manageForm=w.ManageTables(out var noRename);noRename();manageForm.Close();
+            Check(ReferenceEquals(beforeManage,w.Plan.Current),"Unchanged table management");
+            try{w.ChangeTable("Second",0,"Моя_таблица");throw new Exception("Overwrote table");}
+            catch(FormatException){Check(ReferenceEquals(beforeManage,w.Plan.Current),"Rename conflict preserves saved layouts");}
+            w.ChangeTable("Моя_таблица",0,"First");
+            Check(w.Plan.Settings.NamedTables["First"]==namedColumns,"Rename table preserves saved columns");
+            w.ChangeTable("First",1,"");
+            Check(w.Plan.Settings.NamedTables["First"]==beforeManage.Settings.Columns,"Update saved columns");
+            w.ChangeTable("First",2,"");
+            Check(!w.Plan.Settings.NamedTables.ContainsKey("First")&&w.Plan.Settings.Columns==beforeManage.Settings.Columns,"Remove layout without changing active columns");
+            w.Plan.Back(false);
+            Check(w.Plan.Settings.NamedTables.Count==2,"Undo table removal");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

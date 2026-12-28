@@ -412,3 +412,7 @@ Use the column header menu to restore entry columns or compare scheduled and bas
 ## 1.0.66 · Save named task tables
 
 Save the current task columns, widths and order under a name and restore them from the column header menu. Projects with named tables require version 1.0.66 or later. Titles and alignment are shared.
+
+## 1.0.67 · Manage saved tables
+
+Rename, update or remove named tables while keeping the active columns intact. The dialog previews the saved fields and widths.
