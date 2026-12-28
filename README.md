@@ -468,3 +468,7 @@ Control row lines, table column dividers and calendar intervals separately. Choo
 ## 1.0.80 · ISO week numbers
 
 Show dates, ISO numbers or both on the middle week tier for Monday-based weeks. Narrow combined labels show only the number.
+
+## 1.0.81 · Weekday labels
+
+Display day numbers, two-letter weekday names or both on the daily timescale. Combined labels need at least 36 pixels per day.

@@ -1231,6 +1231,18 @@ public partial class App:Application
                 Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
                 Check(Store.Load(db).Settings.WeekLabels=="Both","Week label file round trip");
                 Capture("iso-weeks");
+                var dayPrefs=isoPrefs with{Zoom=36,DayLabels="Both"};
+                var bulgarian=CultureInfo.GetCultureInfo("bg-BG");
+                Check(Strip.DayLabel(dayPrefs,yearEnd,36,bulgarian)=="Пн 28","Bulgarian day and date");
+                Check(Strip.DayLabel(dayPrefs,yearEnd,35,bulgarian)=="28","Narrow day label");
+                Check(Strip.DayLabel(dayPrefs,yearEnd.AddDays(5),36,bulgarian)=="Сб 02","Bulgarian Saturday");
+                Check(Strip.DayLabel(dayPrefs with{DayLabels="Day"},yearEnd.AddDays(6),22,CultureInfo.InvariantCulture)=="Su","Sunday abbreviation");
+                w.Reset(demo,null,true,dayPrefs);
+                var dailyForm=w.ScaleForm(out var applyDays);applyDays();dailyForm.Close();
+                Capture("weekday-dates");
+                w.Zoom(10);w.Zoom(42);
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                Check(Store.Load(db).Settings.DayLabels=="Both","Keep weekday preference across zoom and save");
             }
             Check(Strip.ProgressBounds("Full",4,15,30,20)==new Rect(4,5,30,20),"Full progress height");
             Check(Strip.ProgressBounds("Middle",4,15,30,20)==new Rect(4,12.5,30,5),"Middle progress stripe");

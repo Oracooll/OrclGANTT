@@ -38,6 +38,16 @@ public partial class Strip
         var number=L.T("W","С")+ISOWeek.GetWeekOfYear(period).ToString("00");
         return s.WeekLabels=="Number"||room<135?number:number+" · "+dates;
     }
+    static readonly string[] ShortDaysEn=["Su","Mo","Tu","We","Th","Fr","Sa"];
+    static readonly string[] ShortDaysBg=["Нд","Пн","Вт","Ср","Чт","Пт","Сб"];
+    internal static string DayLabel(Prefs s,DateTime date,double room,CultureInfo culture)
+    {
+        var number=date.ToString("dd",culture);
+        if(s.DayLabels=="Date")return number;
+        var day=(culture.TwoLetterISOLanguageName=="bg"?ShortDaysBg:ShortDaysEn)[(int)date.DayOfWeek];
+        if(s.DayLabels=="Day")return day;
+        return room>=36?day+" "+number:number;
+    }
     void PaintCalendar(DrawingContext dc,CultureInfo culture,double dpi)
     {
         var s=Settings;var (step,tier)=Tiers(s);
@@ -95,7 +105,7 @@ public partial class Strip
             if(DayShade(s,week,date,step) is string tint)
                 dc.DrawRectangle(ColorOf(tint),null,new Rect(x,lower,Zoom,ActualHeight-lower));
             if(head&&!hour){
-                string title=step==0?date.ToString("MMM",culture):days==1?date.ToString("dd"):tier=="Quarter"||date.Month!=date.AddDays(days-1).Month?date.ToString("dd.MM"):date.ToString("dd")+"–"+date.AddDays(days-1).ToString("dd");
+                string title=step==0?date.ToString("MMM",culture):days==1?DayLabel(s,date,Math.Min(end,to)-Math.Max(x,from),culture):tier=="Quarter"||date.Month!=date.AddDays(days-1).Month?date.ToString("dd.MM"):date.ToString("dd")+"–"+date.AddDays(days-1).ToString("dd");
                 Label(title,x,end,2);
             }
             if(hour)

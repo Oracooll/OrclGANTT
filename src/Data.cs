@@ -440,12 +440,17 @@ public partial class MainWindow
         var week=f.Pick(L.T("Week labels","Надписи за седмици"),labels[Array.IndexOf(keys,s.WeekLabels)],labels);
         week.IsEnabled=first.SelectedIndex==0;
         first.SelectionChanged+=(_,_)=>week.IsEnabled=first.SelectedIndex==0;
+        string[] dailyLabels=[L.T("Date only","Само дата"),L.T("Weekday","Ден от седмицата"),L.T("Weekday and date","Ден и дата")];
+        string[] dailyKeys=["Date","Day","Both"];
+        var day=f.Pick(L.T("Day labels","Надписи за дни"),dailyLabels[Array.IndexOf(dailyKeys,s.DayLabels)],dailyLabels);
+        f.Hint(L.T("Weekday and date need at least 36 px per day. Narrower columns show the date.",
+            "За ден и дата са нужни поне 36 px на ден. В по-тесни колони се вижда датата."));
         f.Hint(L.T("ISO numbers appear on the weekly middle tier when weeks start on Monday.",
             "Номерата по ISO се виждат в средния ред със седмици, когато те започват в понеделник."));
         f.Hint(L.T("Hourly 360–720, otherwise 2–48 pixels/day. Minimum 22 for daily labels, 9 for weekly and 3 for monthly.","По часове 360–720, иначе 2–48 пиксела/ден. Минимум 22 за дневни, 9 за седмични и 3 за месечни надписи."));
         apply=()=>{
             var key=(string)mode.SelectedValue;
-            var next=s with{WeekLabels=keys[week.SelectedIndex],ScaleMode=key,MiddleTier=(string)middle.SelectedValue,GroupDays=int.Parse(interval.Text),Shade=weekends.IsChecked==true,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex};
+            var next=s with{WeekLabels=keys[week.SelectedIndex],DayLabels=dailyKeys[day.SelectedIndex],ScaleMode=key,MiddleTier=(string)middle.SelectedValue,GroupDays=int.Parse(interval.Text),Shade=weekends.IsChecked==true,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex};
             if(next!=s)Configure(next);
         };
         return f;

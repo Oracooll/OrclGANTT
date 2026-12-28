@@ -44,6 +44,7 @@ public record Prefs
     public string Alignment(string key)=>Alignments.GetValueOrDefault(key,"Left");
     public int FirstDay {get;init;}
     public string WeekLabels {get;init;}="Dates";
+    public string DayLabels {get;init;}="Date";
     public int GroupDays {get;init;}
     public string MiddleTier {get;init;}="Auto";
     public string ScaleMode {get;init;}="Auto";
@@ -107,6 +108,8 @@ public record Prefs
             throw new FormatException(L.T("Invalid progress style.","Невалиден стил на напредъка."));
         if(WeekLabels is not ("Dates" or "Number" or "Both"))
             throw new FormatException(L.T("Invalid week label.","Невалиден надпис за седмица."));
+        if(DayLabels is not ("Date" or "Day" or "Both"))
+            throw new FormatException(L.T("Invalid day label.","Невалиден надпис за ден."));
         if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
             throw new FormatException(L.T("Invalid milestone symbol.","Невалиден символ за етап."));
         if(Alignments==null||Alignments.Any(p=>!Fields.All.Contains(p.Key)||p.Value is not ("Left" or "Center" or "Right")))
