@@ -364,3 +364,7 @@ Right-click the chart background to choose solid, dashed or dotted dependencies 
 ## 1.0.54 · Highlight links between critical tasks
 
 Optionally use the critical path colour for arrows between two critical tasks. Both endpoints must be critical. This visual rule does not identify driving dependencies.
+
+## 1.0.55 · Show task details on hover
+
+Hover over a task, summary or milestone to see dates, duration and progress, including times for hourly tasks. The tooltip also shows deadlines and public holidays when present.

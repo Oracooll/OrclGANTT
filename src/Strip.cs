@@ -136,11 +136,36 @@ public partial class Strip:FrameworkElement
         resize=!r.Summary&&r.Job.Days>0&&End(r)-pt.X<Math.Min(6,(End(r)-Begin(r))*.32);
         return true;
     }
+    internal static System.Windows.Controls.TextBlock BarTip(Row r,string? holiday)
+    {
+        string Stamp(DateTime date,DateTime? clock)=>clock?.ToString("dd.MM.yyyy HH:mm")??date.ToString("dd.MM.yyyy");
+        var lines=new List<string>{
+            $"#{r.Id}   {r.Job.Name}",
+            L.Tr("Start")+"   "+Stamp(r.Start,r.ClockStart),
+            L.Tr("Finish")+"   "+Stamp(r.Finish,r.ClockFinish)};
+        var duration=r.Summary?L.Tr("Summary")+" · "+L.Tr("Days")+" "+r.Job.Days:
+            r.Job.Days==0?L.Tr("Milestone"):r.ClockStart!=null?L.Tr("Hours")+" "+r.Text("Hours"):L.Tr("Days")+" "+r.Job.Days;
+        lines.Add(duration+"    ·    "+L.Tr("Progress")+" "+r.Percent);
+        if(r.Job.Deadline is DateTime limit)lines.Add(L.Tr("Deadline")+"   "+limit.ToString("dd.MM.yyyy"));
+        if(holiday!=null)lines.Add(holiday);
+        return new(){Text=string.Join(Environment.NewLine,lines),TextWrapping=TextWrapping.Wrap,MaxWidth=390,MaxHeight=420,TextTrimming=TextTrimming.CharacterEllipsis};
+    }
+    Row? lastTipRow;
+    string? lastHoliday;
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        var date=Origin.AddDays(Math.Floor(e.GetPosition(this).X/Zoom));
-        ToolTip=week.Public(date)?.Label??(Item==null?L.T("Double-click to set the timescale. Ctrl + wheel to zoom.","Двоен клик за настройка. Ctrl + колелце за мащаб."):null);
-        Cursor=HitBar(e.GetPosition(this),out bool resize)?(resize?Cursors.SizeWE:Cursors.SizeAll):Cursors.Arrow;
+        var pt=e.GetPosition(this);
+        var date=Origin.AddDays(Math.Floor(pt.X/Zoom));
+        var holiday=week.Public(date)?.Label;
+        bool hit=HitBar(pt,out bool resize);
+        if(hit&&Item is Row row){
+            if(!ReferenceEquals(lastTipRow,row)||lastHoliday!=holiday)ToolTip=BarTip(row,holiday);
+            lastTipRow=row;lastHoliday=holiday;
+        }else{
+            lastTipRow=null;
+            ToolTip=holiday??(Item==null?L.T("Double-click to set the timescale. Ctrl + wheel to zoom.","Двоен клик за настройка. Ctrl + колелце за мащаб."):null);
+        }
+        Cursor=hit?(resize?Cursors.SizeWE:Cursors.SizeAll):Cursors.Arrow;
     }
     internal double PrintOffset {get;init;}
     internal void Paint(DrawingContext dc)=>OnRender(dc);

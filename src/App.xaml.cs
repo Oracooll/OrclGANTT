@@ -1010,6 +1010,16 @@ public partial class App:Application
             w.Reset(demo,null,true,criticalArrows);Capture("critical-links");
             Store.Write(db,w.Plan.Jobs,criticalArrows);
             Check(Store.Load(db).Settings.HighlightLinks,"Critical arrow preference persists");
+            var taskTip=Strip.BarTip(w.Plan.Rows[1],"Holiday");
+            Check(taskTip.Text.Contains(w.Plan.Rows[1].Job.Name)&&taskTip.Text.Contains("100%")&&taskTip.Text.Contains("Holiday"),"Task tooltip retains holiday and progress");
+            Check(Strip.BarTip(w.Plan.Rows[0],null).Text.Contains(L.Tr("Summary")),"Summary tooltip");
+            Check(Strip.BarTip(w.Plan.Rows[4],null).Text.Contains(L.Tr("Milestone")),"Milestone tooltip");
+            var timedTip=Strip.BarTip(arrowRows[0] with{ClockStart=friday.AddHours(8),ClockFinish=friday.AddHours(16)},null);
+            Check(timedTip.Text.Contains("08:00")&&timedTip.Text.Contains("16:00")&&timedTip.Text.Contains(L.Tr("Hours")),"Hourly bar tooltip");
+            var hitStrip=new Strip{Item=w.Plan.Rows[1]};
+            hitStrip.Measure(new Size(4000,38));hitStrip.Arrange(new Rect(0,0,4000,38));
+            double barX=(w.Plan.Rows[1].Start-Strip.Origin).Days*Strip.Zoom;
+            Check(hitStrip.HitBar(new Point(barX+4,19),out _)&&!hitStrip.HitBar(new Point(barX-5,19),out _),"Bar tooltip hit bounds");
             w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
         }
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
