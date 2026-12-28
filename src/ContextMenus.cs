@@ -110,7 +110,10 @@ public partial class MainWindow
         void GridMenu()
         {
             Commands(menu,"Columns","Custom fields","Filter & sort","Clear view");
-            Commands(Sub(L.T("Tables","Таблици")),"Schedule table","Tracking table","Deadline table","Cost table");
+            var tables=Sub(L.T("Tables","Таблици"));
+            foreach(var (id,title) in new[]{(4,L.T("Entry table","Въвеждане")),(1,L.Tr("Schedule table")),(0,L.Tr("Tracking table")),
+                (5,L.T("Variance table","Отклонения")),(3,L.Tr("Deadline table")),(2,L.Tr("Cost table"))})
+                Add(title,()=>Preset(id),tables).IsChecked=Plan.Settings.Columns==PresetColumns(id);
         }
         var key=column?.SortMemberPath??"";
         if(heading&&!chart)

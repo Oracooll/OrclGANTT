@@ -404,3 +404,7 @@ Show calendar days early or late using the actual finish when available and the 
 ## 1.0.64 · Review deadlines in a dedicated table
 
 Choose the deadline table in Reports or the column menu to compare deadlines, variance, finish dates and progress. Saving with this table requires version 1.0.63 or later to reopen the project.
+
+## 1.0.65 · Switch between entry and variance tables
+
+Use the column header menu to restore entry columns or compare scheduled and baseline dates. A check mark indicates an exact match to a table layout.

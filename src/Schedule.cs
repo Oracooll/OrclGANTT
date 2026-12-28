@@ -169,13 +169,16 @@ public partial class MainWindow
         f.Hint(L.T("Select the baseline to display, set or clear. A check mark indicates stored dates.","Изберете план за показване, запис или изчистване. Отметката показва запазени дати."));
         f.ShowForm(()=>{int i=Index;Plan.SelectSlot(pick.SelectedIndex);Refresh(i);});
     }
-    void Preset(int id)
-    {
-        string columns=id switch{
+    static string PresetColumns(int id)=>id switch{
             0=>"Name:164,Progress:50,Expected:86,Status:104,Remaining:90,Actual start:112,Actual finish:112",
             1=>"Name:164,Start:85,Finish:85,Slack:64,Free slack:110,Late start:96,Late finish:96,Deadline:99,Successors:125",
             3=>"Name:152,Deadline:106,Deadline variance:162,Finish:86,Actual finish:128,Progress:56",
+            4=>new Prefs().Columns,
+            5=>"Name:164,Start:92,Baseline start:132,Start variance:142,Finish:92,Baseline finish:132,Variance:130",
             _=>"Name:196,Fixed cost:126,Actual cost:126,Baseline cost:126,Cost variance:126,Progress:54"};
+    void Preset(int id)
+    {
+        string columns=PresetColumns(id);
         if(Plan.Settings.Columns!=columns)Configure(Plan.Settings with{Columns=columns});
     }
     void ProjectTemplate(bool save)

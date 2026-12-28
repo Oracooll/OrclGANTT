@@ -854,6 +854,14 @@ public partial class App:Application
             deadlinePreset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             w.Plan.Back(false);
             Check(ReferenceEquals(beforeTable,w.Plan.Current),"Undo deadline table and skip duplicate preset");
+            var entryItem=tablesMenu.Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Entry table","Въвеждане")));
+            var varianceItem=tablesMenu.Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Variance table","Отклонения")));
+            varianceItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.Table.Columns[3].SortMemberPath=="Baseline start"&&w.Table.Columns[7].SortMemberPath=="Variance","Variance table contains both date comparisons");
+            entryItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.Plan.Settings.Columns==new Prefs().Columns&&w.Plan.Settings.Right=="Deadline variance"&&w.Plan.Settings.Zoom==variancePrefs.Zoom,"Entry table preserves style and zoom");
+            var checkedMenu=w.BuildMenu(false,true,w.Table.Columns[1],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Tables","Таблици")));
+            Check(checkedMenu.Items.OfType<MenuItem>().Single(m=>m.IsChecked).Header.Equals(entryItem.Header),"Mark only active table");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {
