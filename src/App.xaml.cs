@@ -270,6 +270,7 @@ public partial class App:Application
         var early=task with{Rule="Start no earlier than",Limit=friday.AddDays(-3)};
         Check(Calendar.Calculate([early])[0].Start==friday,"Inactive date lower bound");
         Check(ExcelRows.Copy(Calendar.Calculate([J("=1+1",1)])).StartsWith("'="),"Clipboard formula guard");
+        Check(ExcelRows.Safe("  @sum")=="'  @sum"&&ExcelRows.Safe("A\t\"B\"")=="\"A\t\"\"B\"\"\"","Table quote escaping and formula guard");
         var oldFile=Environment.GetEnvironmentVariable("ORCL_OLD_PROJECT");
         if(!string.IsNullOrWhiteSpace(oldFile))Check(Store.Load(oldFile).Jobs.Length>0,"Open 0.2.0 database");
         var split=J("Split",5) with{Pauses=Schedule.ParseBreaks("2+1, 4+2"),Cost=420,Deadline=friday.AddDays(5)};
@@ -872,6 +873,8 @@ public partial class App:Application
             deadlinePreset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Check(w.Table.Columns.Skip(1).Select(c=>c.SortMemberPath).SequenceEqual(new[]{"Name","Deadline","Deadline variance","Finish","Actual finish","Progress"}),"Deadline table field order");
             Check(w.Table.Items.Count==1&&ReferenceEquals(w.Plan.Jobs,beforeTable.Jobs),"Deadline table preserves filter and task data");
+            var visibleText=w.TableText(false,true,out var filteredCount);
+            Check(filteredCount==1&&visibleText.Split("\r\n").Length==2&&visibleText.Split("\r\n")[1].StartsWith(((Row)w.Table.Items[0]).Id+"\t"),"Copy visible rows with original IDs");
             deadlinePreset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             w.Plan.Back(false);
             Check(ReferenceEquals(beforeTable,w.Plan.Current),"Undo deadline table and skip duplicate preset");
@@ -1021,6 +1024,12 @@ public partial class App:Application
             catch(FormatException){Check(!w.Plan.CanUndo,"Invalid column title");}
             w.SetColumn("Days","  Срок  ","36");
             Check(Equals(w.Table.Columns[2].Header,"Срок")&&w.Table.Columns[2].Width.Value==36&&w.Table.Columns[2].SortMemberPath=="Days","Column title and width preserve field identity");
+            var tableText=w.TableText(false,true,out var realCount);
+            Check(tableText.Split("\r\n")[0].Split('\t')[2]=="Срок"&&realCount==w.Plan.Rows.Length,"Copy aliases and omit input rows");
+            w.Table.SelectedItems.Clear();
+            Check(w.TableText(true,true,out _)=="","No header-only clipboard on empty selection");
+            w.Table.SelectedItems.Add(w.Table.Items[0]);
+            Check(w.TableText(true,false,out var singleCount).StartsWith("1\t")&&singleCount==1,"Selected row without header");
             Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
             Check(Store.Load(db).Settings.ColumnTitles["Days"]=="Срок","Column title persists");
             w.Plan.Back(false);

@@ -436,3 +436,7 @@ Save a filter and its sorting under a name and restore it from the grid menu. Da
 ## 1.0.72 · Relative dates in saved filters
 
 Recalculate today, this week, next week or this month when applying a saved filter. Projects with relative filters require version 1.0.72 or later.
+
+## 1.0.73 · Copy the grid for Excel
+
+Copy selected or visible rows with the displayed columns, optionally including headers. Task IDs, summaries and custom headers are preserved.

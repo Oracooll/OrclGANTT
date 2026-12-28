@@ -99,7 +99,7 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
 }
 public static class ExcelRows
 {
-    static string Safe(string value)
+    internal static string Safe(string value)
     {
         if(value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@')value="'"+value;
         return value.IndexOfAny(['\t','\r','\n','"'])<0?value:"\""+value.Replace("\"","\"\"")+"\"";
@@ -207,6 +207,25 @@ public partial class MainWindow
             Earliest=shift.Text==""?j.Earliest:j.Earliest.AddDays(int.Parse(shift.Text)),Color=colour.Text==""?j.Color:colour.Text,
             Text1=custom[0].Text==""?j.Text1:custom[0].Text,Text2=custom[1].Text==""?j.Text2:custom[1].Text,Text3=custom[2].Text==""?j.Text3:custom[2].Text,
             Number=custom[3].Text==""?j.Number:Rules.Numeric(custom[3].Text)}));
+    }
+    internal string TableText(bool selectedOnly,bool headings,out int count)
+    {
+        var ids=selectedOnly?Table.SelectedItems.Cast<Row>().Select(r=>r.Id).ToHashSet():null;
+        var rows=VisibleJobs().Where(r=>ids==null||ids.Contains(r.Id)).ToArray();
+        count=rows.Length;
+        if(count==0)return "";
+        var columns=Table.Columns.Where(c=>c.Visibility==Visibility.Visible).OrderBy(c=>c.DisplayIndex).ToArray();
+        string Line(IEnumerable<string> cells)=>string.Join("\t",cells.Select(ExcelRows.Safe));
+        IEnumerable<string> lines=rows.Select(r=>Line(columns.Select(c=>c==Table.Columns[0]?r.NumberLabel:r[c.SortMemberPath])));
+        if(headings)lines=lines.Prepend(Line(columns.Select(c=>c.Header?.ToString()??"")));
+        return string.Join("\r\n",lines);
+    }
+    void CopyTable(bool selectedOnly,bool headings)
+    {
+        var text=TableText(selectedOnly,headings,out var count);
+        if(count==0)return;
+        Clipboard.SetText(text);
+        Status.Text=L.T("Copied rows: ","Копирани редове: ")+count;
     }
     void CopyRows()
     {

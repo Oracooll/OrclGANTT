@@ -107,9 +107,21 @@ public partial class MainWindow
             Add(L.T("Zoom out","Намаляване"),()=>WheelZoom(-1,x),parent);
             Commands(parent,"Hourly","Days","Weeks","4 weeks","Fit schedule","Fit selection","Timescale");
         }
+        void CopyTableMenu()
+        {
+            var copy=Sub(L.T("Copy table for Excel","Копирай таблица за Excel"));
+            bool selected=Table.SelectedItems.Cast<Row>().Any(r=>r.Id>0);
+            Add(L.T("Selected rows with headers","Избрани редове със заглавия"),()=>CopyTable(true,true),copy,selected);
+            Add(L.T("Selected rows only","Само избраните редове"),()=>CopyTable(true,false),copy,selected);
+            copy.Items.Add(new Separator());
+            Add(L.T("Visible rows with headers","Видими редове със заглавия"),()=>CopyTable(false,true),copy);
+            Add(L.T("Visible rows only","Само видимите редове"),()=>CopyTable(false,false),copy);
+            copy.IsEnabled=VisibleJobs().Any();
+        }
         void GridMenu()
         {
             Commands(menu,"Columns","Custom fields","Filter & sort","Clear view");
+            CopyTableMenu();
             var filters=Sub(L.T("Saved filters","Запазени филтри"));
             Add(L.T("Save current filter…","Запази текущия филтър…"),()=>{var f=SaveFilterForm(out var apply);f.ShowForm(apply);},filters,query!=new Query());
             if(Plan.Settings.NamedFilters.Count>0){
@@ -311,6 +323,7 @@ public partial class MainWindow
         Commands(insertion,"Add task","Milestone","Recurring");
         Line();
         Commands(menu,"Copy","Paste","Delete");
+        if(!chart)CopyTableMenu();
         if(!bar)Commands(Sub(L.Tr("Grid")),"Columns","Filter & sort","Clear view");
         return menu;
     }
