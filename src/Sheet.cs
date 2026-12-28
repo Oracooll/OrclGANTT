@@ -13,6 +13,32 @@ public partial class MainWindow
         key is "Name" or "Notes"||Rules.Extra.Contains(key)||!row.Summary&&
         key is "Days" or "Start" or "Finish" or "Progress" or "Links" or "Hours" or "Deadline" or "Fixed cost" or "Actual cost";
     DataGridColumn NameColumn=>Table.Columns.First(c=>c.SortMemberPath=="Name");
+    static bool FillField(string key)=>key is "Name" or "Progress" or "Deadline" or "Fixed cost" or "Actual cost" or "Notes"||Rules.Extra.Contains(key);
+    internal void FillSelection(string key,bool up)
+    {
+        if(!FillField(key))return;
+        var ids=Selection().Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet();
+        if(ids.Count<2)return;
+        var source=(up?VisibleJobs().Last(r=>ids.Contains(r.Id)):VisibleJobs().First(r=>ids.Contains(r.Id))).Job;
+        var jobs=(Job[])Plan.Jobs.Clone();
+        foreach(int id in ids){
+            var j=jobs[id-1];
+            jobs[id-1]=key switch{
+                "Name"=>j with{Name=source.Name},"Notes"=>j with{Notes=source.Notes},
+                "Text 1"=>j with{Text1=source.Text1},"Text 2"=>j with{Text2=source.Text2},"Text 3"=>j with{Text3=source.Text3},
+                "Number"=>j with{Number=source.Number},"Deadline"=>j with{Deadline=source.Deadline},
+                "Progress"=>j with{Progress=source.Progress},"Actual cost"=>j with{Spent=source.Spent},
+                "Fixed cost"=>j with{Cost=source.Cost},_=>j};
+        }
+        if(jobs.SequenceEqual(Plan.Jobs))return;
+        int index=Index;
+        Plan.Set(jobs);Refresh(index);
+        selectingChain=true;
+        try{
+            Table.SelectedItems.Clear();
+            foreach(var r in VisibleJobs())if(ids.Contains(r.Id))Table.SelectedItems.Add(r);
+        }finally{selectingChain=false;Enable();SelectionTip();}
+    }
     void SheetEvents()
     {
         Table.PreviewTextInput+=(_,e)=>{
@@ -21,6 +47,9 @@ public partial class MainWindow
             e.Handled=BeginCell(e.Text);
         };
         Table.PreviewKeyDown+=(_,e)=>{
+            if(e.Key==Key.D&&Keyboard.Modifiers==ModifierKeys.Control&&editing==null&&!busy&&Table.CurrentColumn?.SortMemberPath is string key&&FillField(key)){
+                e.Handled=true;Run(()=>FillSelection(key,false));return;
+            }
             if(e.Key==Key.V&&Keyboard.Modifiers==ModifierKeys.Control&&Table.CurrentItem is Row{Id:0}){
                 e.Handled=true;
                 Run(()=>{

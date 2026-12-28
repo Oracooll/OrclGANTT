@@ -444,3 +444,7 @@ Copy selected or visible rows with the displayed columns, optionally including h
 ## 1.0.74 · Outline keyboard shortcuts
 
 Use Alt+Shift with up or down to move tasks and left or right to change outline level. Shortcuts follow the same selection and filter rules as the ribbon.
+
+## 1.0.75 · Fill selected tasks
+
+Fill text, progress, deadline or cost down or up in visible order. Ctrl+D fills down. Summary rows are skipped and one undo restores the entire edit.

@@ -1131,6 +1131,19 @@ public partial class App:Application
             var sortedPlan=w.Plan.Current;
             w.OutlineShortcut(System.Windows.Input.Key.Down,outlineMods);
             Check(ReferenceEquals(sortedPlan,w.Plan.Current),"Sorted view blocks outline shortcut");
+            w.Reset([J("Z",1) with{Text1="Zed"},J("M",2),J("A",1) with{Text1="Alpha"}],null,true);
+            w.ApplyView(new Query(Sort:"Name"));w.Table.SelectAll();w.Table.SelectedItems.Remove(w.Plan.Rows[1]);
+            w.FillSelection("Text 1",false);
+            Check(w.Plan.Jobs.Select(j=>j.Text1).SequenceEqual(["Alpha","","Alpha"]),"Fill down in sorted order skips gaps");
+            var afterFill=w.Plan.Current;
+            w.FillSelection("Text 1",false);w.FillSelection("Links",true);
+            Check(w.Table.SelectedItems.Count==2&&ReferenceEquals(afterFill,w.Plan.Current),"Fill keeps selection and ignores repeats and links");
+            w.FillSelection("Name",true);
+            Check(w.Plan.Jobs[2].Name=="Z"&&w.Plan.Jobs[1].Name=="M","Fill up from last visible selected row");
+            w.Plan.Back(false);Check(w.Plan.Current==afterFill,"Undo fill as one edit");
+            w.Reset([J("Parent",1),J("Child",1) with{Level=1,Progress=30},J("Other",1)],null,true);
+            w.Table.SelectAll();w.FillSelection("Progress",false);
+            Check(w.Plan.Jobs[0].Progress==0&&w.Plan.Jobs[2].Progress==30,"Fill ignores summaries and blank rows");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

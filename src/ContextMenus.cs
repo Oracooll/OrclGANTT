@@ -219,6 +219,12 @@ public partial class MainWindow
         if(!Table.SelectedItems.Contains(row))Table.SelectedItem=row;
         Enable();
         bool single=Table.SelectedItems.Count==1;
+        if(!chart&&!single&&FillField(key)&&Selection().Count(r=>!r.Summary)>1){
+            var fill=Sub(L.T("Fill selected tasks","Запълни избраните задачи"));
+            Add(L.T("Down from first task","Надолу от първата задача"),()=>FillSelection(key,false),fill).InputGestureText="Ctrl+D";
+            Add(L.T("Up from last task","Нагоре от последната задача"),()=>FillSelection(key,true),fill);
+            fill.ToolTip=ColumnTitle(key)+" · "+L.T("In visible order, skipping summary rows.","По реда на екрана, без обобщаващите редове.");
+        }
         if(!bar&&key!=""&&single)
         {
             if(Writable(row,key))Add(L.T("Edit cell","Редактиране на клетката"),()=>{SelectCell(Table.Items.IndexOf(row),key);BeginCell(null);});
