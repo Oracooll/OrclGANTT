@@ -40,6 +40,28 @@ public partial class MainWindow
     void Configure(Prefs settings){int i=Index;Plan.Set(Plan.Jobs,false,settings);Refresh(i);}
     void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles,NamedTables=Plan.Settings.NamedTables}.KeepProject(Plan.Settings));
     void Baseline(bool clear){var f=BaselineForm(clear,out var save);f.ShowForm(save);}
+    internal Form CopyBaselineForm(out Action apply)
+    {
+        var f=new Form(this,L.Tr("Copy baseline")+" · "+Plan.Settings.Slot);
+        var slots=Enumerable.Range(0,11).Where(i=>i!=Plan.Settings.Slot).ToArray();
+        var names=slots.Select(i=>L.Tr("Baseline")+" "+i).ToArray();
+        var pick=f.Pick(L.T("Copy to","Копирай в"),names[0],names);
+        var count=new TextBlock{Margin=new Thickness(0,8,0,8),TextWrapping=TextWrapping.Wrap};
+        f.Add(count);
+        var confirm=f.Check(L.T("Confirm overwrite","Потвърди замяната"),false);
+        f.Hint(L.T("Copies stored values for the entire project. Rows without a source baseline stay unchanged.",
+            "Копира запазените стойности за целия проект. Редовете без данни в изходния план остават непроменени."));
+        void Describe(){
+            int slot=slots[pick.SelectedIndex];
+            var changes=Plan.Jobs.Where(j=>Plan.Stored(j)!=null&&Plan.Stored(j)!=j.Plans[slot]).ToArray();
+            int existing=changes.Count(j=>j.Plans[slot]!=null);
+            confirm.IsChecked=false;confirm.IsEnabled=existing>0;
+            count.Text=L.T("Changed rows: ","Променени редове: ")+changes.Length+L.T("   Overwrites: ","   Замени: ")+existing;
+        }
+        pick.SelectionChanged+=(_,_)=>Describe();Describe();
+        apply=()=>{int i=Index;Plan.CopyBaseline(slots[pick.SelectedIndex],confirm.IsChecked==true);Refresh(i);};
+        return f;
+    }
     internal Form BaselineForm(bool clear,out Action apply)
     {
         var f=new Form(this,L.Tr(clear?"Clear baseline":"Set baseline")+" · "+Plan.Settings.Slot);

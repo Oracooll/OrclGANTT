@@ -392,6 +392,22 @@ public class Plan:ObservableObject
         }).ToArray();
         if(!jobs.SequenceEqual(Jobs))Set(jobs);
     }
+    internal Snapshot? Stored(Job j)=>j.Plans[Settings.Slot]??
+        (j.BaseStart is DateTime s&&j.BaseFinish is DateTime f?new Snapshot(s,f,j.Days,j.Cost):null);
+    internal void CopyBaseline(int target,bool replace)
+    {
+        if(target<0||target>10||target==Settings.Slot)throw new ArgumentOutOfRangeException(nameof(target));
+        if(!Jobs.Any(j=>Stored(j)!=null))throw new FormatException(L.T("The active baseline is empty.","Активният базов план е празен."));
+        var jobs=Jobs.Select(j=>{
+            var source=Stored(j);
+            if(source==null||j.Plans[target]==source)return j;
+            if(j.Plans[target]!=null&&!replace)throw new FormatException(L.T("Confirm overwrite.","Потвърдете замяната."));
+            var slots=(Snapshot?[])j.Plans.Clone();
+            slots[target]=source;
+            return j with{Plans=slots};
+        }).ToArray();
+        if(!jobs.SequenceEqual(Jobs))Set(jobs);
+    }
     public void SelectSlot(int slot)
     {
         Set(Jobs.Select(j=>{

@@ -1297,6 +1297,15 @@ public partial class App:Application
             Walk([removeSome]).OfType<CheckBox>().Single().IsChecked=true;clearSome();removeSome.Close();
             Check(w.Plan.Jobs[2].BaseFinish==null&&w.Plan.Jobs.Count(w.Plan.HasSnapshot)==2,"Clear visible baseline only");
             w.Plan.Back(false);Check(ReferenceEquals(allStored,w.Plan.Current),"Undo partial baseline removal");
+            w.Reset(allStored.Jobs,null,true);
+            var copyPlan=w.CopyBaselineForm(out var copyStored);copyStored();copyPlan.Close();
+            Check(w.Plan.Settings.Slot==0&&w.Plan.Jobs[1].Plans[1]==firstSnapshot,"Copy stored baseline instead of live dates");
+            w.Plan.Baseline(true,[3]);w.Plan.Baseline(false,[2]);
+            var beforeCopy=w.Plan.Current;
+            try{w.Plan.CopyBaseline(1,false);throw new Exception("Unconfirmed copy");}catch(FormatException){Check(ReferenceEquals(beforeCopy,w.Plan.Current),"Atomic copy protection");}
+            w.Plan.CopyBaseline(1,true);
+            Check(w.Plan.Jobs[2].Plans[1]!=null&&w.Plan.Jobs[1].Plans[1]==w.Plan.Jobs[1].Plans[0],"Copy skips absent source rows");
+            w.Plan.Back(false);Check(ReferenceEquals(beforeCopy,w.Plan.Current),"Undo baseline copy");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

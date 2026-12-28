@@ -107,6 +107,7 @@ public static class L
         ["Calendar"]="Календар",
         ["Baseline"]="Базов план",
         ["Set baseline"]="Запази план",
+        ["Copy baseline"]="Копирай план",
         ["Clear baseline"]="Изчисти план",
         ["Critical path"]="Критичен път",
         ["Chart"]="Диаграма",

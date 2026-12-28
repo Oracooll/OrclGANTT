@@ -524,3 +524,7 @@ Preview changed dates and percentages before updating progress or rescheduling u
 ## 1.0.94 · Selective baselines
 
 Set or clear the active baseline for selected, visible or all rows. Fill missing entries without overwriting existing ones. Replacing or clearing stored dates requires confirmation.
+
+## 1.0.95 · Copy baseline
+
+Copy stored dates, duration and cost to another baseline without switching the active one. Rows without source data are skipped. Confirm overwrites.

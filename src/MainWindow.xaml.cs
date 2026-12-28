@@ -46,7 +46,7 @@ public partial class MainWindow:Window
         Group(Views,"Navigate",("Fit selection",0xE8A3,FitSelection),("Go to ID",0xE71B,GoToId),("Go to date",0xE787,GoToDate),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
         Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
         Group(Projects,"Schedule",("Project information",0xE946,OptionsDialog),("BG holidays",0xE787,HolidayDialog),("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
-        Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Clear baseline",0xE75C,()=>Baseline(true)));
+        Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Copy baseline",0xE8C8,()=>{var f=CopyBaselineForm(out var save);f.ShowForm(save);}),("Clear baseline",0xE75C,()=>Baseline(true)));
         Group(Projects,"Dependencies",("Link",0xE71B,()=>SetLinks(true)),("Unlink",0xE711,()=>SetLinks(false)));
         Group(Views,"Outline",("Move up",0xE74A,()=>StepSelection(-1)),("Move down",0xE74B,()=>StepSelection(1)));
         Group(Projects,"Insert",("Insert above",0xE710,()=>EditJob(1,true)));
