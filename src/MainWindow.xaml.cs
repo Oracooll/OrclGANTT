@@ -315,7 +315,8 @@ public partial class MainWindow:Window
         Mark(s.MilestoneShape switch{"Circle"=>"●","Square"=>"■",_=>"◆"},"Milestone",s.Diamond);
         if(s.Critical)Mark("▰","Critical path",s.CriticalColor);
         if(s.HasBaseline(shown))Mark("━","Baseline",s.BaselineColour);
-        if(rows.Any(r=>r.Job.Deadline!=null))Mark("▼","Deadline","#008765");
+        if(shown.Any(r=>s.ShowDeadline(r)&&!r.Missed))Mark("▼","Deadline",s.DeadlineColour);
+        if(shown.Any(r=>s.ShowDeadline(r)&&r.Missed))Mark("▼","Missed deadline",s.MissedColour);
         if(s.StatusDate!=null)CalendarTag.Text=L.Tr("As of")+"  "+s.StatusDate.Value.ToString("dd.MM.yyyy");
         else if(s.AllDays)CalendarTag.Text=L.Tr("Calendar days");
         else CalendarTag.Text=L.T("WORKDAYS  ","РАБОТНИ ДНИ  ")+string.Join(" ",s.Week.Select((c,n)=>c=='1'?(n+1).ToString():"·"));

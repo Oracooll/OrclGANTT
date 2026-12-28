@@ -856,6 +856,19 @@ public partial class App:Application
             var variancePrefs=new Prefs{Columns="Name:130,Deadline:100,Deadline variance:164,Finish:95",Right="Deadline variance"};
             w.Reset([J("Late",1) with{Deadline=friday.AddDays(-12)},J("On time",1) with{Deadline=friday},J("Early",1) with{Deadline=friday.AddDays(2)},J("Open",1)],null,true,variancePrefs);
             Check(w.Plan.Rows.Select(r=>r.Text("Deadline variance")).SequenceEqual(new[]{"+12","0","-2",""}),"Signed deadline differences");
+            Check(variancePrefs.ShowDeadline(w.Plan.Rows[1])&&!variancePrefs.ShowDeadline(w.Plan.Rows[3]),"All deadline markers require dates");
+            var lateOnly=variancePrefs with{DeadlineMarkers="Missed",MissedColour="#CB2070"};
+            Check(w.Plan.Rows.Count(lateOnly.ShowDeadline)==1,"Only late deadline markers");
+            Check(!w.Plan.Rows.Any((lateOnly with{DeadlineMarkers="Hidden"}).ShowDeadline),"Hide all markers");
+            Check(!(w.Plan.Rows[1] with{Job=w.Plan.Jobs[1] with{ActualFinish=friday.AddHours(17)}}).Missed,"Finish on deadline day is on time");
+            try{(lateOnly with{DeadlineMarkers="bad"}).Validate();throw new Exception("Bad marker");}catch(FormatException){Log("PASS Invalid deadline mode rejected");}
+            var markerForm=w.MarkerForm(out var saveMarker);
+            Walk([markerForm]).OfType<ComboBox>().Single().SelectedIndex=1;saveMarker();markerForm.Close();
+            Check(w.Legend.Text.Contains(L.Tr("Missed deadline"))&&w.Legend.Text.Count(c=>c=='▼')==1,"Missed only legend");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.DeadlineMarkers=="Missed","Marker setting persists");
+            w.Plan.Back(false);w.Refresh(0);
+            Check(w.Plan.Settings.DeadlineMarkers=="All"&&w.Legend.Text.Count(c=>c=='▼')==2,"Undo and show both deadline keys");
             var completed=w.Plan.Rows[0] with{Job=w.Plan.Jobs[0] with{ActualFinish=friday.AddDays(-10)}};
             Check(completed.DeadlineVariance==2,"Deadline variance uses actual finish");
             Check(new Query(Sort:"Deadline variance").Show([w.Plan.Rows[0],completed with{Id=2}])[0].Id==2,"Numeric deadline sort");

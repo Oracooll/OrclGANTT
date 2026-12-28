@@ -70,6 +70,10 @@ public record Prefs
     public bool Baseline {get;init;}=true;
     public string BaselineColour {get;init;}="#708090";
     public int BaselineHeight {get;init;}=3;
+    public string DeadlineMarkers {get;init;}="All";
+    public string DeadlineColour {get;init;}="#2E8B57";
+    public string MissedColour {get;init;}="#B22222";
+    internal bool ShowDeadline(Row r)=>r.Job.Deadline!=null&&(DeadlineMarkers=="All"||DeadlineMarkers=="Missed"&&r.Missed);
     internal bool HasBaseline(IEnumerable<Row> rows)=>Baseline&&rows.Any(r=>r.Job.BaseStart!=null&&r.Job.BaseFinish!=null);
     public bool Shade {get;init;}=true;
     public string WeekendColour {get;init;}="#5D8FB7";
@@ -110,7 +114,8 @@ public record Prefs
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
         if(ShadeAlpha is <0 or >128)throw new FormatException(L.T("Use shading intensity 0–128.","Задайте наситеност от 0 до 128."));
         if(BaselineHeight is <1 or >5)throw new FormatException(L.T("Baseline thickness must be 1–5 px.","Дебелината на базовия план трябва да е 1–5 px."));
-        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour})
+        if(DeadlineMarkers is not ("All" or "Missed" or "Hidden"))throw new FormatException(L.T("Invalid deadline markers.","Невалидни маркери за срокове."));
+        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour,DeadlineColour,MissedColour})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
         if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))
             throw new InvalidDataException(L.T("Invalid view template.","Невалиден шаблон."));
@@ -201,7 +206,7 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
     public int Depth {get;init;}
     public int[] Successors {get;init;}=[];
     public (DateTime From,DateTime To)[] Breaks {get;init;}=[];
-    public bool Missed=>Job.Deadline is DateTime d&&(Job.ActualFinish??Finish)>d;
+    public bool Missed=>DeadlineVariance>0;
     public int? DeadlineVariance=>Job.Deadline is DateTime due?((Job.ActualFinish??Finish).Date-due.Date).Days:null;
     public bool Critical=>!Summary&&(SlackMinutes is int minutes?minutes<=Threshold*Job.ShiftMinutes:Slack<=Threshold);
     public string State=>Job.Progress==100?"Complete":Finish<AsOf?"Overdue":Expected>Job.Progress?"Behind":Job.Progress==0?"Not started":"On track";

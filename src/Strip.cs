@@ -313,9 +313,9 @@ public partial class Strip:FrameworkElement
             outside=width<Math.Max(34,inside.Length*6+5);
             if(!outside)Label(inside,center,mid,1,Brushes.White,width-1);
         }
-        if(r.Job.Deadline is DateTime due)
+        if(r.Job.Deadline is DateTime due&&s.ShowDeadline(r))
         {
-            double x=X(due)+Zoom;var marker=r.Missed?Brushes.Firebrick:Brushes.SeaGreen;
+            double x=X(due.Date)+Zoom;var marker=ColorOf(r.Missed?s.MissedColour:s.DeadlineColour);
             dc.DrawLine(new Pen(marker,1.5),new(x,1),new(x,mid-h/2));
             dc.DrawLine(new Pen(marker,2),new(x-4,2),new(x,7));dc.DrawLine(new Pen(marker,2),new(x+4,2),new(x,7));
         }

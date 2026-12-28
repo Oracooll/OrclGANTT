@@ -204,6 +204,7 @@ public partial class MainWindow
                 Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
                 Add(L.T("Date line styles…","Стил на линиите за дати…"),()=>{var form=DateLines(out var save);form.ShowForm(save);});
                 Add(L.T("Baseline bars…","Ленти на базовия план…"),()=>{var form=BaselineBars(out var save);form.ShowForm(save);});
+                Add(L.T("Deadline markers…","Маркери за срокове…"),()=>{var form=MarkerForm(out var save);form.ShowForm(save);});
                 Add(L.T("Dependency arrows…","Стрелки на връзките…"),()=>{var form=LinkStyles(out var save);form.ShowForm(save);});
                 Commands(menu,"Show links","Show baseline","Critical path");
                 Line();Commands(menu,"Project start","Go to date","Go to task","Add task","Milestone");
@@ -415,6 +416,23 @@ public partial class MainWindow
         apply=()=>{
             DateTime? value=clear.IsChecked==true?null:date.SelectedDate??throw new FormatException(L.T("Choose a deadline or select Remove deadline.","Изберете дата или отбележете премахване на крайния срок."));
             UpdateSelectedJobs(ids,j=>j with{Deadline=value});
+        };
+        return f;
+    }
+    internal Form MarkerForm(out Action apply)
+    {
+        var s=Plan.Settings;
+        var f=new Form(this,L.T("Deadline markers","Маркери за срокове"));
+        string[] names=[L.T("All deadlines","Всички срокове"),L.T("Missed only","Само пропуснатите"),L.T("Hide markers","Скрий маркерите")];
+        string[] modes=["All","Missed","Hidden"];
+        var mode=f.Pick(L.T("Show","Показване"),names[Array.IndexOf(modes,s.DeadlineMarkers)],names);
+        var normal=f.Text("Deadline",s.DeadlineColour);
+        var missed=f.Text("Missed deadline",s.MissedColour);
+        f.Hint(L.T("Use #RRGGBB colours. Hiding markers keeps deadlines and filters unchanged.",
+            "Цветове във формат #RRGGBB. Скриването на маркерите запазва сроковете и филтрите."));
+        apply=()=>{
+            var next=s with{DeadlineMarkers=modes[mode.SelectedIndex],DeadlineColour=normal.Text.Trim(),MissedColour=missed.Text.Trim()};
+            next.Validate();if(next!=s)Configure(next);
         };
         return f;
     }

@@ -456,3 +456,7 @@ Choose a full bar, a middle or bottom line, or hide progress fill without hiding
 ## 1.0.77 · Baseline bar formatting
 
 Choose the colour and thickness of baseline bars from the chart menu. The legend omits the baseline when no comparison bars are shown.
+
+## 1.0.78 · Deadline marker options
+
+Show all deadline markers, only missed deadlines or none. Choose separate colours for on-time and late tasks. Finishing on the deadline day counts as on time.
