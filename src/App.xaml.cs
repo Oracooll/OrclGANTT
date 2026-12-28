@@ -853,6 +853,18 @@ public partial class App:Application
             Check(w.Plan.Jobs.All(j=>j.Deadline==null),"Explicitly remove deadlines");
             w.Plan.Back(false);
             Check(w.Plan.Jobs[0].Deadline==friday&&w.Plan.Jobs[2].Deadline==friday,"Undo common deadline removal");
+            w.Reset([J("Short",1),J("Long",5)],null,true);
+            w.Table.SelectAll();
+            var relativeDue=w.DeadlineForm(out var setRelativeDue);
+            var basisDue=Walk([relativeDue]).OfType<ComboBox>().Single();
+            var offsetDue=Walk([relativeDue]).OfType<TextBox>().Single();
+            basisDue.SelectedIndex=2;offsetDue.Text="1.5";
+            try{setRelativeDue();throw new Exception("Invalid offset");}catch(FormatException){Check(!w.Plan.CanUndo,"Reject fractional offset");}
+            offsetDue.Text="2";setRelativeDue();
+            Check(w.Plan.Rows.All(r=>r.Job.Deadline==r.Finish.AddDays(2)),"Calendar offset for each finish");
+            basisDue.SelectedIndex=1;offsetDue.Text="-1";setRelativeDue();relativeDue.Close();
+            Check(w.Plan.Rows.All(r=>r.Job.Deadline==r.Start.AddDays(-1)),"Negative start offset");
+            w.Plan.Back(false);Check(w.Plan.Rows.All(r=>r.Job.Deadline==r.Finish.AddDays(2)),"Undo deadline offsets");
             var variancePrefs=new Prefs{Columns="Name:130,Deadline:100,Deadline variance:164,Finish:95",Right="Deadline variance"};
             w.Reset([J("Late",1) with{Deadline=friday.AddDays(-12)},J("On time",1) with{Deadline=friday},J("Early",1) with{Deadline=friday.AddDays(2)},J("Open",1)],null,true,variancePrefs);
             Check(w.Plan.Rows.Select(r=>r.Text("Deadline variance")).SequenceEqual(new[]{"+12","0","-2",""}),"Signed deadline differences");

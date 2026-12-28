@@ -532,3 +532,7 @@ Copy stored dates, duration and cost to another baseline without switching the a
 ## 1.0.96 · Compare baselines
 
 Compare two baseline date ranges for visible tasks under Tracking. Differences use calendar days. Apply jumps to the selected task.
+
+## 1.0.97 · Deadline offsets
+
+Set deadlines from the start or finish of each selected task via the context menu. Offsets use calendar days once and produce fixed dates.

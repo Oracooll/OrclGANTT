@@ -412,12 +412,26 @@ public partial class MainWindow
         var f=new Form(this,L.T("Set deadline","Задай краен срок"));
         f.Hint(L.T("Tasks excluding summaries","Задачи без обобщения")+" · "+ids.Count);
         if(dates.Length>1)f.Hint(L.T("Selected tasks have different deadlines.","Избраните задачи са с различни крайни срокове."));
+        string[] modes=[L.T("Fixed date","Фиксирана дата"),L.Tr("Start"),L.Tr("Finish")];
+        var basis=f.Pick(L.T("Based on","Спрямо"),modes[0],modes);
         var date=f.Field("Deadline",new DatePicker{SelectedDate=dates.Length==1?dates[0]:null});
+        var offset=f.Text(L.T("Calendar days (+/−)","Календарни дни (+/−)"),"0");
         var clear=f.Check(L.T("Remove deadline","Премахни крайния срок"),false);
-        clear.Checked+=(_,_)=>date.IsEnabled=false;
-        clear.Unchecked+=(_,_)=>date.IsEnabled=true;
+        void Mode(){
+            basis.IsEnabled=clear.IsChecked!=true;
+            date.IsEnabled=basis.IsEnabled&&basis.SelectedIndex==0;
+            offset.IsEnabled=basis.IsEnabled&&basis.SelectedIndex>0;
+        }
+        clear.Checked+=(_,_)=>Mode();clear.Unchecked+=(_,_)=>Mode();basis.SelectionChanged+=(_,_)=>Mode();Mode();
+        f.Hint(L.T("Offsets are applied once to each task and become fixed dates.","Отместването се прилага еднократно за всяка задача и записва фиксирана дата."));
         f.Hint(L.T("A deadline flags late tasks without moving their scheduled dates.","Крайният срок отбелязва закъсненията, без да променя планираните дати."));
         apply=()=>{
+            if(offset.IsEnabled){
+                if(!int.TryParse(offset.Text,out int days)||days is < -36500 or > 36500)
+                    throw new FormatException(L.T("Enter whole days from -36500 to 36500.","Въведете цели дни от -36500 до 36500."));
+                UpdateSelectedJobs(ids,(j,id)=>j with{Deadline=(basis.SelectedIndex==1?Plan.Rows[id-1].Start:Plan.Rows[id-1].Finish).Date.AddDays(days)});
+                return;
+            }
             DateTime? value=clear.IsChecked==true?null:date.SelectedDate??throw new FormatException(L.T("Choose a deadline or select Remove deadline.","Изберете дата или отбележете премахване на крайния срок."));
             UpdateSelectedJobs(ids,j=>j with{Deadline=value});
         };
@@ -586,11 +600,13 @@ public partial class MainWindow
     }
     internal void QuickProgress(int value)=>UpdateSelectedJobs(Selection().Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet(),j=>j with{Progress=value});
     void UpdateSelectedJobs(HashSet<int> ids,Func<Job,Job> update)
+        =>UpdateSelectedJobs(ids,(j,_)=>update(j));
+    void UpdateSelectedJobs(HashSet<int> ids,Func<Job,int,Job> update)
     {
         var jobs=(Job[])Plan.Jobs.Clone();
         bool changed=false;
         foreach(int id in ids){
-            var next=update(jobs[id-1]);
+            var next=update(jobs[id-1],id);
             if(next==jobs[id-1])continue;
             jobs[id-1]=next;changed=true;
         }
