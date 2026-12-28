@@ -218,6 +218,23 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
     public string Percent=>Job.Progress+"%";
     public string Formula {get;set;}="";
     public string Indicator {get;set;}="";
+    IEnumerable<(string Mark,string Detail)> TaskMarks()
+    {
+        if(Id==0)yield break;
+        if(!string.IsNullOrWhiteSpace(Job.Notes)){
+            string note=Job.Notes.Replace('\r',' ').Replace('\n',' ');
+            yield return ("✎",L.Tr("Notes")+" · "+(note.Length<=160?note:note[..159]+"…"));
+        }
+        if(Job.Rule!="Flexible")yield return ("◆",L.Tr(Job.Rule)+(Job.Limit?.ToString(" · dd.MM.yyyy")??""));
+        if(Job.Pauses.Length>0)yield return ("Ⅱ",L.Tr("Split")+" · "+Job.Pauses.Length);
+        if(Job.Deadline is DateTime limit)yield return (Missed?"!":"▼",L.Tr(Missed?"Missed deadline":"Deadline")+" · "+limit.ToString("dd.MM.yyyy"));
+    }
+    public string? MarkDetails{
+        get{
+            string info=string.Join(Environment.NewLine,TaskMarks().Select(x=>x.Mark+"  "+x.Detail));
+            return info==""?null:info;
+        }
+    }
     public string Wbs {get;set;}="";
     public decimal? ReferenceCost {get;init;}
     public Snapshot? Reference {get;init;}
@@ -249,6 +266,7 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Baseline start"=>Job.BaseStart?.ToString("dd.MM.yy")??"","Baseline finish"=>Job.BaseFinish?.ToString("dd.MM.yy")??"",
         "Variance"=>Job.BaseFinish is DateTime d?(Finish-d).Days.ToString("+0;-0;0"):"",
         "Formula"=>Formula,"Indicator"=>Indicator,"Text 1"=>Job.Text1,"Text 2"=>Job.Text2,"Text 3"=>Job.Text3,"Number"=>Job.Number.ToString(),
+        "Task indicators"=>string.Join(" ",TaskMarks().Select(x=>x.Mark)),
         "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
         "Hours"=>Summary?"":Shifts.Hours(Job).ToString("0.####"),
         "Slack hours"=>Summary?"":((SlackMinutes??Slack*Job.ShiftMinutes)/60m).ToString("0.##"),
@@ -390,12 +408,14 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=19=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=20=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
     public static void Write(string path,Job[] jobs,Prefs? settings=null)=>WriteChecked(path,jobs,settings,false,null);
     internal static bool UsesField(Job[] jobs,Prefs s,string key)=>
+        s.NamedTables.Values.Any(columns=>Fields.Parse(columns).Any(c=>c.Key==key))||
+        s.NamedFilters.Values.Any(q=>q.Field==key||q.Sort==key||q.Then==key)||
         Fields.Parse(s.Columns).Any(c=>c.Key==key)||s.ReportKeys.Contains(key)||s.ColumnTitles.ContainsKey(key)||s.Alignments.ContainsKey(key)||
         new[]{s.Left,s.Center,s.Right,s.Above,s.Below}.Contains(key)||
         jobs.Any(j=>j.Labels is {} l&&(l.Left==key||l.Center==key||l.Right==key||l.Above==key||l.Below==key));
@@ -409,7 +429,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=settings.NamedFilters.Values.Any(q=>q.RelativePeriod!="")?19:settings.NamedFilters.Count>0?18:settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=UsesField(jobs,settings,"Task indicators")?20:settings.NamedFilters.Values.Any(q=>q.RelativePeriod!="")?19:settings.NamedFilters.Count>0?18:settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

@@ -174,6 +174,10 @@ public partial class MainWindow
         {
             var c=new DataGridTextColumn{Header=ColumnTitle(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
             var style=new Style(typeof(TextBlock),Table.TryFindResource(typeof(TextBlock)) as Style);
+            if(field.Key=="Task indicators"){
+                style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,new Binding(nameof(Row.MarkDetails))));
+                style.Setters.Add(new Setter(ToolTipService.ShowDurationProperty,20000));
+            }
             style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,Enum.Parse<TextAlignment>(Plan.Settings.Alignment(field.Key))));
             var rule=new Binding{Converter=new StyleRule(Plan.Settings)};
             foreach(var (kind,format) in new[]{("Summary",Plan.Settings.SummaryText),("Milestone",Plan.Settings.MilestoneText),("Highlight",Plan.Settings.HighlightText)}){

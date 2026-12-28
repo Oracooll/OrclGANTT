@@ -1296,6 +1296,19 @@ public partial class App:Application
                 Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
                 Check(Store.Load(db).Settings is {CalendarLines:false,GridColour:"#93A7BD"},"Grid settings persist");
                 Capture("grid-horizontal");
+                var markerPrefs=new Prefs{Columns="Task indicators:135,Name:165,Days:60,Deadline:100"};
+                w.Reset([J("Review",4) with{Notes="Review the plan",Rule="Start no earlier than",Limit=friday,Pauses=[new(2,1)],Deadline=friday},
+                    J("Approval",1) with{Deadline=friday},J("Normal",1)],null,true,markerPrefs);
+                Check(w.Plan.Rows[0].Text("Task indicators")=="✎ ◆ Ⅱ !"&&w.Plan.Rows[0].MarkDetails!.Contains("Review the plan"),"Combined indicators and notes");
+                Check(w.Plan.Rows[1].Text("Task indicators")=="▼"&&w.Plan.Rows[2].MarkDetails==null,"Normal deadline and no marks");
+                Check(((Row)w.Table.Items[3]).MarkDetails==null,"No indicators on input rows");
+                Capture("task-marks");
+                var markCell=w.Table.Columns[1].GetCellContent(w.Table.Items[0]);
+                Check(markCell?.ToolTip is string noteDetails&&noteDetails.Contains(L.Tr("Missed deadline")),"Indicator tooltip binding");
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                using(var marksStore=new Store(db,false))Check(marksStore.Schedule.Single().Id==20,"Task indicators version guard");
+                Check(Store.UsesField([],new Prefs{NamedTables=new(){["Review"]=markerPrefs.Columns}},"Task indicators"),"Indicator in saved layout");
+                Check(Store.UsesField([],new Prefs{NamedFilters=new(){["Review"]=new Query(Sort:"Task indicators")}},"Task indicators"),"Indicator in saved filter");
                 var textPrefs=gridPrefs with{SummaryText=new("#135C42",true),MilestoneText=new("#9D3262",true)};
                 w.Reset(demo,null,true,textPrefs);
                 var textForm=w.TaskTextForm(out var applyTextStyle);applyTextStyle();textForm.Close();

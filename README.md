@@ -504,3 +504,7 @@ Use Ctrl+H to preview replacements in task names, notes or custom text fields be
 ## 1.0.89 · Choose replacements
 
 Check individual preview rows to control which replacements are applied. The counter shows the number selected and the total. Empty selections leave the project unchanged.
+
+## 1.0.90 · Task indicators
+
+Insert the Task indicators column to see notes, constraints, splits and deadlines. Hover for details. Projects using this field require version 1.0.90 or later.
