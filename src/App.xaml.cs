@@ -745,6 +745,23 @@ public partial class App:Application
         ((MenuItem)linkMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Check(w.Plan.Jobs[2].After.SequenceEqual(new[]{2}),"Arrow menu removes only one dependency");
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
+        {
+            var customLabel=BarLabels.Default with{Right="Days"};
+            w.Reset([J("A",1) with{Color="#112233",Labels=customLabel},J("B",1),J("C",0)],null,true);
+            w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[0]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+            var colourForm=w.BulkColour(out var applyMixed);applyMixed();colourForm.Close();
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Color=="#112233","Unchanged mixed colours preserved");
+            try{w.SetBarColours([1,3],"Orange");throw new Exception("Bad colour accepted");}
+            catch(FormatException){Check(!w.Plan.CanUndo,"Bad bulk colour rejected");}
+            w.SetBarColours([1,3],"#CE6415");
+            Check(w.Plan.Jobs[0].Labels==customLabel&&w.Plan.Jobs[0].Color=="#CE6415"&&w.Plan.Jobs[2].Color=="#CE6415"&&w.Plan.Jobs[1].Color=="","Bulk colour preserves labels and skipped row");
+            Check(w.Table.SelectedItems.Count==2&&w.Chart.SelectedItems.Count==2,"Bulk colour keeps selection");
+            w.Plan.Back(false);
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Color=="#112233"&&w.Plan.Jobs[2].Color=="","Single undo for bulk colour");
+            w.SetBarColours([1,3],"");
+            Check(w.Plan.Jobs[0].Color==""&&w.Plan.Jobs[0].Labels==customLabel,"Reset colours preserves labels");
+            w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
+        }
         var originalColumns=w.Plan.Settings.Columns;
         {
             var menuFreeze=w.BuildMenu(false,true,w.Table.Columns[2],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Freeze columns","Фиксиране на колони")));

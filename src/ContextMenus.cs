@@ -217,6 +217,7 @@ public partial class MainWindow
             }else Commands(menu,"Fold");
         }else Commands(menu,"Bulk edit","Link chain");
         if(single)Add(L.T("Format bar…","Формат на лентата…"),()=>BarColour(row));
+        else if(Selection().Length>1)Add(L.T("Colour selected bars…","Цвят на избраните ленти…"),()=>{var form=BulkColour(out var save);form.ShowForm(save);});
         if(bar)Commands(menu,"Bar styles");
         else Commands(menu,"Go to task");
         Commands(menu,"Fit selection","Complete");
@@ -278,6 +279,43 @@ public partial class MainWindow
         form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(row.Id-1);});
     }
 
+    internal Form BulkColour(out Action apply)
+    {
+        var selected=Selection();
+        var ids=selected.Select(r=>r.Id).ToHashSet();
+        var f=new Form(this,L.T("Colour selected bars","Цвят на избраните ленти"));
+        f.Hint(L.T("Selected tasks","Избрани задачи")+" · "+ids.Count);
+        var colours=selected.Select(r=>r.Job.Color).Distinct().ToArray();
+        var input=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),colours.Length==1?colours[0]:"");
+        bool changed=colours.Length==1;
+        input.TextChanged+=(_,_)=>changed=true;
+        if(!changed)f.Hint(L.T("Mixed colours. Choose a colour or reset explicitly.","Различни цветове. Изберете цвят или върнете общия стил."));
+        f.Buttons((L.T("Blue","Син"),()=>input.Text="#2867BE"),(L.T("Green","Зелен"),()=>input.Text="#148253"),
+            (L.T("Orange","Оранжев"),()=>input.Text="#CE6415"),(L.T("Reset bar","Върни общия стил"),()=>{changed=true;input.Clear();}));
+        f.Hint(L.T("Blank restores project colours. Individual labels are preserved.","Празно поле връща цветовете на проекта. Индивидуалните надписи се запазват."));
+        if(Plan.Settings.Critical&&selected.Any(r=>!r.Summary&&r.Critical))f.Hint(L.T("Critical path colour takes priority.","Цветът на критичния път е с предимство."));
+        apply=()=>{if(changed)SetBarColours(ids,input.Text);};
+        return f;
+    }
+    internal void SetBarColours(HashSet<int> ids,string colour)
+    {
+        colour=colour.Trim();
+        if(colour!=""&&!System.Text.RegularExpressions.Regex.IsMatch(colour,"^#[a-fA-F0-9]{6}$"))
+            throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
+        var jobs=(Job[])Plan.Jobs.Clone();
+        bool changed=false;
+        foreach(int id in ids)if(jobs[id-1].Color!=colour){
+            jobs[id-1]=jobs[id-1] with{Color=colour};changed=true;
+        }
+        if(!changed)return;
+        int index=Index;
+        Plan.Set(jobs);Refresh(index);
+        selectingChain=true;
+        try{
+            Table.SelectedItems.Clear();
+            foreach(var r in VisibleJobs())if(ids.Contains(r.Id))Table.SelectedItems.Add(r);
+        }finally{selectingChain=false;Enable();SelectionTip();}
+    }
     void BarColour(Row row)
     {
         var form=new Form(this,L.T("Format bar","Формат на лентата"));

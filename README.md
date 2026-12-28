@@ -332,3 +332,7 @@ Right-click a task or its bar to jump to a predecessor or successor by name and 
 ## 1.0.46 · Select a dependency chain
 
 Select the current task and its direct and indirect predecessors, successors or both from the grid or bar menu. Hidden tasks are traversed but remain unselected.
+
+## 1.0.47 · Colour selected bars
+
+Set a shared colour for selected task bars and milestones while preserving individual labels. Undo the group change in one step. Critical path highlighting takes priority.
