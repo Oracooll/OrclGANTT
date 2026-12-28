@@ -162,6 +162,7 @@ public partial class MainWindow
                 Add(L.Tr("Weekends"),()=>Configure(Plan.Settings with{Shade=!Plan.Settings.Shade})).IsChecked=Plan.Settings.Shade;
                 Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
                 Add(L.T("Date line styles…","Стил на линиите за дати…"),()=>{var form=DateLines(out var save);form.ShowForm(save);});
+                Add(L.T("Dependency arrows…","Стрелки на връзките…"),()=>{var form=LinkStyles(out var save);form.ShowForm(save);});
                 Commands(menu,"Show links","Show baseline","Critical path");
                 Line();Commands(menu,"Project start","Go to date","Go to task","Add task","Milestone");
             }
@@ -298,6 +299,24 @@ public partial class MainWindow
         form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(row.Id-1);});
     }
 
+    internal Form LinkStyles(out Action apply)
+    {
+        var s=Plan.Settings;
+        var f=new Form(this,L.T("Dependency arrows","Стрелки на връзките"));
+        var show=f.Check("Show links",s.Links);
+        var colour=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),s.Arrow);
+        string[] styles=[L.T("Solid","Плътна"),L.T("Dashed","Прекъсната"),L.T("Dotted","Точкова")];
+        string[] keys=["Solid","Dashed","Dotted"];
+        var style=f.Pick(L.T("Line style","Стил на линията"),styles[Array.IndexOf(keys,s.LinkPattern)],styles);
+        string[] weights=["1 px",L.T("Standard","Стандартна"),"2 px","3 px"];
+        var weight=f.Pick(L.T("Thickness","Дебелина"),weights[s.LinkWeight],weights);
+        f.Hint(L.T("Arrowheads remain solid. Changes apply to the chart and printout.","Върховете остават плътни. Промените важат за диаграмата и печата."));
+        apply=()=>{
+            var next=s with{Links=show.IsChecked==true,Arrow=colour.Text.Trim(),LinkWeight=weight.SelectedIndex,LinkPattern=keys[style.SelectedIndex]};
+            next.Validate();if(next!=s)Configure(next);
+        };
+        return f;
+    }
     internal Form DateLines(out Action apply)
     {
         var s=Plan.Settings;

@@ -57,6 +57,8 @@ public record Prefs
     public string Bar {get;init;}="#427BC3";
     public string Done {get;init;}="#057962";
     public string Arrow {get;init;}="#536B87";
+    public string LinkPattern {get;init;}="Solid";
+    public int LinkWeight {get;init;}=1;
     public string Summary {get;init;}="#203957";
     public string CriticalColor {get;init;}="#C93849";
     public string Diamond {get;init;}="#D57912";
@@ -75,6 +77,8 @@ public record Prefs
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
+        if(LinkPattern is not ("Solid" or "Dashed" or "Dotted")||LinkWeight is <0 or >3)
+            throw new FormatException(L.T("Invalid link style.","Невалиден стил на връзките."));
         if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
             throw new FormatException(L.T("Invalid milestone symbol.","Невалиден символ за етап."));
         if(Alignments==null||Alignments.Any(p=>!Fields.All.Contains(p.Key)||p.Value is not ("Left" or "Center" or "Right")))

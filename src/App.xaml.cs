@@ -987,6 +987,17 @@ public partial class App:Application
             Store.Write(db,w.Plan.Jobs,lineSettings);
             Check(Store.Load(db).Settings.ProgressColour=="#C64016","Progress colour persists");
             w.Reset(demo,null,true,lineSettings);Capture("date-line-styles");
+            Check(Strip.LinkPen(lineSettings).Thickness==1.35&&Strip.LinkPen(lineSettings).DashStyle==DashStyles.Solid,"Legacy arrow style");
+            var dashedSettings=lineSettings with{LinkPattern="Dashed",LinkWeight=2};
+            Check(Strip.LinkPen(dashedSettings).DashStyle==DashStyles.Dash&&Strip.LinkPen(dashedSettings,true).DashStyle==DashStyles.Solid,"Dashed arrows with solid heads");
+            Check(Strip.LinkPen(dashedSettings with{LinkPattern="Dotted"}).DashStyle==DashStyles.Dot,"Dotted arrows");
+            try{(dashedSettings with{LinkWeight=4}).Validate();throw new Exception("Invalid weight");}
+            catch(FormatException){Log("PASS Invalid link weight rejected");}
+            w.Reset(demo,null,true,dashedSettings);Capture("dashed-links");
+            var linkStyle=w.LinkStyles(out var applyLinks);applyLinks();linkStyle.Close();
+            Check(!w.Plan.CanUndo&&w.Plan.Settings.LinkPattern=="Dashed","Link style dialog roundtrip");
+            Store.Write(db,w.Plan.Jobs,dashedSettings);
+            Check(Store.Load(db).Settings.LinkWeight==2,"Arrow weight persists");
             w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
         }
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);

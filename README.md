@@ -356,3 +356,7 @@ Set the colour and intensity of weekends and public holidays in the daily Gantt 
 ## 1.0.52 · Style date lines
 
 Right-click the chart background to set visibility and colours for the current date and progress lines. The progress line requires a status date. Older versions can discard custom colours on save.
+
+## 1.0.53 · Style dependency arrows
+
+Right-click the chart background to choose solid, dashed or dotted dependencies and set their thickness. Arrowheads remain solid. Older versions can discard custom line styles on save.

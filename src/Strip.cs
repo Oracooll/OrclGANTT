@@ -6,6 +6,12 @@ namespace OrclGANTT;
 public partial class Strip:FrameworkElement
 {
     public static DateTime Origin;
+    internal static Pen LinkPen(Prefs s,bool head=false)
+    {
+        double width=s.LinkWeight switch{0=>1,2=>2,3=>3,_=>1.35};
+        return new Pen(ColorOf(s.Arrow),width){DashStyle=head?DashStyles.Solid:s.LinkPattern switch{
+            "Dashed"=>DashStyles.Dash,"Dotted"=>DashStyles.Dot,_=>DashStyles.Solid}};
+    }
     internal static void DrawMilestone(DrawingContext dc,Brush fill,string symbol,double x,double y)
     {
         if(symbol=="Circle")dc.DrawEllipse(fill,null,new Point(x,y),6,6);
@@ -163,17 +169,18 @@ public partial class Strip:FrameworkElement
         double left=Begin(r),right=End(r),mid=ActualHeight/2,h=s.Height;
         if(indices.TryGetValue(r.Id,out int pos))
         {
-            var wire=new Pen(ColorOf(s.Arrow),1.35);
+            var wire=LinkPen(s);
             foreach(var span in spans)if(pos>span.Start&&pos<span.Finish)dc.DrawLine(wire,new(span.X,0),new(span.X,ActualHeight));
         }
         if(routes.TryGetValue(r.Id,out var lines))
         {
-            var pen=new Pen(ColorOf(s.Arrow),1.35);
+            var pen=LinkPen(s);
+            var tip=LinkPen(s,true);
             foreach(var (a,b,head,_,_) in lines)
             {
                 Point first=new(a.X,a.Y+mid),last=new(b.X,b.Y+mid);
                 dc.DrawLine(pen,first,last);
-                if(head)foreach(int t in new[]{-1,1})dc.DrawLine(pen,last,new(last.X+5*Math.Sign(first.X-last.X),mid+4*t));
+                if(head)foreach(int t in new[]{-1,1})dc.DrawLine(tip,last,new(last.X+5*Math.Sign(first.X-last.X),mid+4*t));
             }
         }
         if(s.Baseline&&r.Job.BaseStart is DateTime bs&&r.Job.BaseFinish is DateTime bf)
