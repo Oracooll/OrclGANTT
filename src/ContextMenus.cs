@@ -148,6 +148,10 @@ public partial class MainWindow
             var clear=Sub(L.T("Clear filters or sorting","Изчистване на филтри или сортиране"));
             Add(L.T("Clear filters only","Само филтрите"),()=>ApplyView(query.WithoutFilters()),clear,query.WithoutFilters()!=query);
             Add(L.T("Clear sorting only","Само сортирането"),()=>ApplyView(query.WithoutSort()),clear,query.WithoutSort()!=query);
+            clear.Items.Add(new Separator());
+            Add(L.T("Clear value filter","Изчисти филтъра по стойност"),()=>ApplyView(query with{Field="Name",Term="",Exact=false,Exclude=false}),clear,query.Exact||query.Term!="");
+            Add(L.T("Clear date filter","Изчисти филтъра по дата"),()=>ApplyView(query with{From=null,Through=null,DateField="Overlap"}),clear,query.From!=null||query.Through!=null);
+            Add(L.T("Clear status filter","Изчисти филтъра по статус"),()=>ApplyView(query with{Status="All"}),clear,query.Status!="All");
             clear.IsEnabled=query!=new Query();
             var freeze=Sub(L.T("Freeze columns","Фиксиране на колони"));
             if(column!=null&&column!=Table.Columns[0])

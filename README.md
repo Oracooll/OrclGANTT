@@ -420,3 +420,7 @@ Rename, update or remove named tables while keeping the active columns intact. T
 ## 1.0.68 · Search column values
 
 Search distinct values from a column header and include or exclude one exact value. Dates, status and sorting stay in effect.
+
+## 1.0.69 · Clear individual filters
+
+Remove only the date, status or value condition from the column header menu. Both sort keys and all other filters stay active.
