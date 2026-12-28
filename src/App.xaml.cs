@@ -471,6 +471,17 @@ public partial class App:Application
                 Check(exactDays.Show(testRows).Single().Id==1,"Exact days avoids partial matches");
                 Check((exactDays with{Exact=false}).Show(testRows).First().Id==2,"Partial days retains sorting");
                 Check((exactDays with{Field="Notes",Term=""}).Show(testRows).Single().Id==1,"Exact blank notes");
+                var excluding=exactDays with{Exclude=true};
+                Check(excluding.Show(testRows).Single().Id==2,"Exclude exact value");
+                Check((excluding with{Field="Notes",Term=""}).Show(testRows).Single().Id==2,"Exclude blanks");
+                Check((excluding with{Field="Name",Term="aa",Exact=false}).Show(testRows).Length==0,"Exclude partial matches");
+                Check((excluding with{Status="Complete"}).Show(testRows).Length==0,"Exclusion respects status");
+                Check((excluding with{From=friday.AddDays(1)}).Show(testRows).Length==0,"Exclusion respects dates");
+                try{w.ApplyView(excluding with{Exact=false,Term=""});throw new Exception("Excluded blank substring");}
+                catch(FormatException){Log("PASS Empty exclusion needs exact match");}
+                w.ApplyView(excluding);
+                var excludeForm=w.FilterForm(out var applyExclusion);applyExclusion();excludeForm.Close();
+                Check(w.ChartTitle.ToolTip is TextBlock excludeTip&&excludeTip.Text.Contains(" ≠ 2"),"Exclusion dialog roundtrip");
                 Check((exactDays with{Field="Name",Term="aa"}).Show(testRows).Single().Id==1,"Exact ignores case");
                 var nestedRows=new[]{testRows[0] with{Job=testRows[0].Job with{Fold=true},Summary=true},testRows[1] with{Job=testRows[1].Job with{Level=1}}};
                 Check((exactDays with{Term="12"}).Show(nestedRows).Length==2,"Exact filter retains folded parent");

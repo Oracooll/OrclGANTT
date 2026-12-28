@@ -15,9 +15,11 @@ public static class Rules
 public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false,DateTime? From=null,DateTime? Through=null)
 {
     public bool Exact {get;init;}
-    bool Matches(string value)=>Exact?value.Equals(Term,StringComparison.CurrentCultureIgnoreCase):value.Contains(Term,StringComparison.CurrentCultureIgnoreCase);
+    public bool Exclude {get;init;}
+    bool Matches(string value)=>Exclude!=(Exact?value.Equals(Term,StringComparison.CurrentCultureIgnoreCase):value.Contains(Term,StringComparison.CurrentCultureIgnoreCase));
     public void ValidatePeriod()
     {
+        if(Exclude&&!Exact&&Term=="")throw new FormatException(L.T("Enter text to exclude or select exact match for empty cells.","Въведете текст за изключване или изберете точно съвпадение за празни клетки."));
         if(From?.Date>Through?.Date)throw new FormatException(L.T("The end must be on or after the start.","Крайната дата трябва да е на или след началната."));
     }
     internal string PeriodLabel()=>From==null&&Through==null?"":(From?.ToString("dd.MM.yyyy")??"…")+" – "+(Through?.ToString("dd.MM.yyyy")??"…");
@@ -178,6 +180,7 @@ public partial class MainWindow
         var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline"]);
         var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text(L.T("Value","Стойност"),query.Term);
         var exact=f.Check(L.T("Exact match","Точно съвпадение"),query.Exact);
+        var exclude=f.Check(L.T("Exclude matches","Изключи съвпаденията"),query.Exclude);
         f.Hint(L.T("By default, matches part of the text. For empty cells, select exact match and leave the value blank.",
             "По подразбиране се търси част от текста. За празни клетки изберете точно съвпадение и оставете стойността празна."));
         var from=f.Field(L.T("From","От"),new DatePicker{SelectedDate=query.From});
@@ -199,7 +202,7 @@ public partial class MainWindow
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
         apply=()=>{
             var next=new Query((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true,from.SelectedDate,until.SelectedDate);
-            ApplyView(next with{Exact=exact.IsChecked==true});
+            ApplyView(next with{Exact=exact.IsChecked==true,Exclude=exclude.IsChecked==true});
         };
         return f;
     }
@@ -217,7 +220,10 @@ public partial class MainWindow
         string period=query.PeriodLabel();
         ChartTitle.Text+=$"  ·  {count}/{total}   "+(period==""?L.Tr("Filter & sort"):period);
         var details=new List<string>{L.Tr("Status")+" · "+L.Tr(query.Status)};
-        if(query.Term!=""||query.Exact)details.Add(ColumnTitle(query.Field)+(query.Exact?" = ":" · ")+(query.Term==""?L.T("(empty)","(празно)"):query.Term));
+        if(query.Term!=""||query.Exact){
+            var op=query.Exact?(query.Exclude?" ≠ ":" = "):query.Exclude?L.T(" does not contain "," не съдържа "):" · ";
+            details.Add(ColumnTitle(query.Field)+op+(query.Term==""?L.T("(empty)","(празно)"):query.Term));
+        }
         if(period!="")details.Add(period);
         details.Add(L.Tr("Sort by")+" · "+Header(query.Sort)+(query.Desc?" ↓":" ↑"));
         ChartTitle.ToolTip=new TextBlock{MaxWidth=390,TextWrapping=TextWrapping.Wrap,Text=string.Join(Environment.NewLine,details)};

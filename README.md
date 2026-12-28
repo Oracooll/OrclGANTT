@@ -300,3 +300,7 @@ Choose left, center or right alignment for each task column in the grid and prin
 ## 1.0.38 · Filter by exact value
 
 Match a whole cell value from the context menu or the filter dialog, including empty cells. Partial matching remains the default. Exact matches ignore case.
+
+## 1.0.39 · Exclude matching values
+
+Exclude a value from the cell menu or invert a text match while keeping date and status filters. For nonempty cells, use exact match and exclude matches with the value left blank.

@@ -141,9 +141,12 @@ public partial class MainWindow
             if(Writable(row,key))Add(L.T("Paste into cell","Поставяне в клетката"),()=>{
                 if(Clipboard.ContainsText())Commit(row.Id-1,key,Clipboard.GetText().TrimEnd('\r','\n'));
             });
-            if(column!=Table.Columns[0])Add(L.T("Filter by exact value","Филтър по точна стойност"),()=>ApplyView(query with{Field=key,Term=row.Text(key),Exact=true}));
+            if(column!=Table.Columns[0]){
+                Add(L.T("Filter by exact value","Филтър по точна стойност"),()=>ApplyView(query with{Field=key,Term=row.Text(key),Exact=true,Exclude=false}));
+                Add(L.T("Exclude this value","Изключи тази стойност"),()=>ApplyView(query with{Field=key,Term=row.Text(key),Exact=true,Exclude=true}));
+            }
             if(row.Text(key)!="")Add(L.T("Filter by text containing this value","Филтър по съдържание"),()=>{
-                query=query with{Field=key,Term=row.Text(key),Exact=false};Refresh(Index);
+                query=query with{Field=key,Term=row.Text(key),Exact=false,Exclude=false};Refresh(Index);
             });
             Line();
         }
