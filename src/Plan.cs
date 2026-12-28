@@ -91,6 +91,7 @@ public record Prefs
     public string Shape {get;init;}="Rounded";
     public string MilestoneShape {get;init;}="Diamond";
     public string ProgressStyle {get;init;}="Full";
+    public string CenterInk {get;init;}="Auto";
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
@@ -106,6 +107,8 @@ public record Prefs
             throw new FormatException(L.T("Invalid link style.","Невалиден стил на връзките."));
         if(ProgressStyle is not ("Full" or "Middle" or "Bottom" or "Hidden"))
             throw new FormatException(L.T("Invalid progress style.","Невалиден стил на напредъка."));
+        if(CenterInk is not ("Auto" or "White" or "Black"))
+            throw new FormatException(L.T("Invalid centre text colour.","Невалиден цвят на централния надпис."));
         if(WeekLabels is not ("Dates" or "Number" or "Both"))
             throw new FormatException(L.T("Invalid week label.","Невалиден надпис за седмица."));
         if(DayLabels is not ("Date" or "Day" or "Both"))

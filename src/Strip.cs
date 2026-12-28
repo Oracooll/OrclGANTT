@@ -15,6 +15,13 @@ public partial class Strip:FrameworkElement
         return new Pen(ColorOf(highlight?s.CriticalColor:s.Arrow),width){DashStyle=head?DashStyles.Solid:s.LinkPattern switch{
             "Dashed"=>DashStyles.Dash,"Dotted"=>DashStyles.Dot,_=>DashStyles.Solid}};
     }
+    internal static Brush CentreText(string mode,Brush background)
+    {
+        if(mode=="Black")return Brushes.Black;
+        if(mode=="White"||background is not SolidColorBrush solid)return Brushes.White;
+        var c=solid.Color;
+        return .2126*c.ScR+.7152*c.ScG+.0722*c.ScB>.179?Brushes.Black:Brushes.White;
+    }
     internal static Rect ProgressBounds(string style,double left,double mid,double filled,double height)
     {
         double line=Math.Clamp(height/4,2,5);
@@ -282,6 +289,7 @@ public partial class Strip:FrameworkElement
         else
         {
             double radius=s.Shape=="Rounded"?4:0;
+            Rect progressArea=Rect.Empty;
             dc.DrawRoundedRectangle(fill,null,new Rect(left,mid-h/2,width,h),radius,radius);
             if(r.Job.Progress>0&&s.ProgressStyle!="Hidden")
             {
@@ -297,6 +305,7 @@ public partial class Strip:FrameworkElement
                     filled=Math.Clamp(X(date)-left+Zoom*(1+fraction-Math.Ceiling(fraction)),0,width);
                 }
                 var bounds=ProgressBounds(s.ProgressStyle,left,mid,filled,h);
+                progressArea=bounds;
                 if(s.ProgressStyle!="Full")dc.PushClip(new RectangleGeometry(new Rect(left,mid-h/2,width,h),radius,radius));
                 dc.DrawRoundedRectangle(ColorOf(s.Done),null,bounds,radius,radius);
                 if(s.ProgressStyle!="Full")dc.Pop();
@@ -311,7 +320,19 @@ public partial class Strip:FrameworkElement
             if(r.Breaks.Length>0){width=X(r.Breaks[0].From)-left;center=left+width/2;}
             var inside=r.Text(labels.Center);
             outside=width<Math.Max(34,inside.Length*6+5);
-            if(!outside)Label(inside,center,mid,1,Brushes.White,width-1);
+            if(!outside&&inside!=""){
+                var baseInk=CentreText(s.CenterInk,fill);
+                var doneInk=CentreText(s.CenterInk,ColorOf(s.Done));
+                if(progressArea.IsEmpty||baseInk==doneInk)Label(inside,center,mid,1,baseInk,width-1);
+                else{
+                    var area=new RectangleGeometry(progressArea,radius,radius);
+                    var baseArea=new RectangleGeometry(new Rect(left,mid-10,width,20));
+                    dc.PushClip(new CombinedGeometry(GeometryCombineMode.Exclude,baseArea,area));
+                    Label(inside,center,mid,1,baseInk,width-1);dc.Pop();
+                    dc.PushClip(area);
+                    Label(inside,center,mid,1,doneInk,width-1);dc.Pop();
+                }
+            }
         }
         if(r.Job.Deadline is DateTime due&&s.ShowDeadline(r))
         {

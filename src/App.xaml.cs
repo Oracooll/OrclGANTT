@@ -1258,6 +1258,18 @@ public partial class App:Application
             Capture("progress-stripe");
             w.Pages(new(Across:1)).WritePdf("schedule-progress-stripe.pdf");
             Check(new FileInfo("schedule-progress-stripe.pdf").Length>5000,"Progress stripe PDF");
+            Check(Strip.CentreText("Auto",Brushes.Yellow)==Brushes.Black&&Strip.CentreText("Auto",Brushes.Navy)==Brushes.White,"Automatic contrast for light and dark fills");
+            Check(Strip.CentreText("White",Brushes.Yellow)==Brushes.White&&Strip.CentreText("Black",Brushes.Navy)==Brushes.Black,"Forced centre label colours");
+            try{(new Prefs{CenterInk="bad"}).Validate();throw new Exception("Invalid ink");}catch(FormatException){Log("PASS Invalid centre ink rejected");}
+            w.Reset([J("Light bar",4) with{Color="#FFFFBE",Progress=50},J("Dark bar",4) with{Color="#172B45"},J("Light bar only",4) with{Color="#FAEF82"}],null,true,new Prefs{Zoom=28,Done="#124077"});
+            Capture("label-contrast");
+            w.Pages(new(Across:1)).WritePdf("schedule-centre-contrast.pdf");
+            Check(new FileInfo("schedule-centre-contrast.pdf").Length>5000,"Contrast PDF");
+            var inkForm=w.StylesForm(out var applyInk);
+            Walk([inkForm]).OfType<ComboBox>().Single(c=>Equals(c.SelectedValue,"Auto")).SelectedIndex=2;
+            applyInk();inkForm.Close();
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.CenterInk=="Black","Centre colour persists");
             try{(new Prefs{MilestoneShape="Unknown"}).Validate();throw new Exception("Bad symbol accepted");}
             catch(FormatException){Log("PASS Invalid milestone symbol rejected");}
             foreach(var symbol in new[]{"Diamond","Circle","Square"}){

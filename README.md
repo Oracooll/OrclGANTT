@@ -472,3 +472,7 @@ Show dates, ISO numbers or both on the middle week tier for Monday-based weeks. 
 ## 1.0.81 · Weekday labels
 
 Display day numbers, two-letter weekday names or both on the daily timescale. Combined labels need at least 36 pixels per day.
+
+## 1.0.82 · Centre label contrast
+
+Adjust the centre label automatically for light and dark bar fills or force black or white text. Automatic contrast accounts for the completed portion of each task.
