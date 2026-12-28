@@ -452,3 +452,7 @@ Fill text, progress, deadline or cost down or up in visible order. Ctrl+D fills 
 ## 1.0.76 · Progress fill styles
 
 Choose a full bar, a middle or bottom line, or hide progress fill without hiding labels. Screen and print legends follow the setting.
+
+## 1.0.77 · Baseline bar formatting
+
+Choose the colour and thickness of baseline bars from the chart menu. The legend omits the baseline when no comparison bars are shown.

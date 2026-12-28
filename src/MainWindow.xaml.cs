@@ -314,7 +314,7 @@ public partial class MainWindow:Window
         if(s.ProgressStyle!="Hidden")Mark(s.ProgressStyle=="Full"?"▰":"━","Progress",s.Done);
         Mark(s.MilestoneShape switch{"Circle"=>"●","Square"=>"■",_=>"◆"},"Milestone",s.Diamond);
         if(s.Critical)Mark("▰","Critical path",s.CriticalColor);
-        if(s.Baseline&&rows.Any(x=>x.Job.BaseStart!=null))Mark("━","Baseline","#708090");
+        if(s.HasBaseline(shown))Mark("━","Baseline",s.BaselineColour);
         if(rows.Any(r=>r.Job.Deadline!=null))Mark("▼","Deadline","#008765");
         if(s.StatusDate!=null)CalendarTag.Text=L.Tr("As of")+"  "+s.StatusDate.Value.ToString("dd.MM.yyyy");
         else if(s.AllDays)CalendarTag.Text=L.Tr("Calendar days");

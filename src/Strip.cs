@@ -263,7 +263,7 @@ public partial class Strip:FrameworkElement
         {
             double baselineStart=X(r.Reference?.ClockStart??bs);
             double baselineEnd=r.Reference?.ClockFinish is DateTime timestamp?X(timestamp):X(bf)+Zoom;
-            dc.DrawRectangle(Brushes.SlateGray,null,new Rect(baselineStart,mid+h/2+2,Math.Max(3,baselineEnd-baselineStart),3));
+            dc.DrawRectangle(ColorOf(s.BaselineColour),null,new Rect(baselineStart,mid+h/2+2,Math.Max(3,baselineEnd-baselineStart),s.BaselineHeight));
         }
 
         double width=Math.Max(3,right-left),center=left+width/2;

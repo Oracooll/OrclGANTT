@@ -203,6 +203,7 @@ public partial class MainWindow
                 Add(L.Tr("Weekends"),()=>Configure(Plan.Settings with{Shade=!Plan.Settings.Shade})).IsChecked=Plan.Settings.Shade;
                 Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
                 Add(L.T("Date line styles…","Стил на линиите за дати…"),()=>{var form=DateLines(out var save);form.ShowForm(save);});
+                Add(L.T("Baseline bars…","Ленти на базовия план…"),()=>{var form=BaselineBars(out var save);form.ShowForm(save);});
                 Add(L.T("Dependency arrows…","Стрелки на връзките…"),()=>{var form=LinkStyles(out var save);form.ShowForm(save);});
                 Commands(menu,"Show links","Show baseline","Critical path");
                 Line();Commands(menu,"Project start","Go to date","Go to task","Add task","Milestone");
@@ -414,6 +415,21 @@ public partial class MainWindow
         apply=()=>{
             DateTime? value=clear.IsChecked==true?null:date.SelectedDate??throw new FormatException(L.T("Choose a deadline or select Remove deadline.","Изберете дата или отбележете премахване на крайния срок."));
             UpdateSelectedJobs(ids,j=>j with{Deadline=value});
+        };
+        return f;
+    }
+    internal Form BaselineBars(out Action apply)
+    {
+        var s=Plan.Settings;
+        var f=new Form(this,L.T("Baseline bars","Ленти на базовия план"));
+        var show=f.Check("Show baseline",s.Baseline);
+        var colour=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),s.BaselineColour);
+        var thickness=f.Pick(L.T("Thickness","Дебелина"),s.BaselineHeight+" px",["1 px","2 px","3 px","4 px","5 px"]);
+        f.Hint(L.T("Applies to the current baseline on screen and in print. Tasks without baseline dates have no comparison bar.",
+            "Важи за активния базов план на екрана и при печат. Задачи без базови дати нямат сравнителна лента."));
+        apply=()=>{
+            var next=s with{Baseline=show.IsChecked==true,BaselineColour=colour.Text.Trim(),BaselineHeight=thickness.SelectedIndex+1};
+            next.Validate();if(next!=s)Configure(next);
         };
         return f;
     }

@@ -68,6 +68,9 @@ public record Prefs
     public bool Critical {get;init;}
     public bool Links {get;init;}=true;
     public bool Baseline {get;init;}=true;
+    public string BaselineColour {get;init;}="#708090";
+    public int BaselineHeight {get;init;}=3;
+    internal bool HasBaseline(IEnumerable<Row> rows)=>Baseline&&rows.Any(r=>r.Job.BaseStart!=null&&r.Job.BaseFinish!=null);
     public bool Shade {get;init;}=true;
     public string WeekendColour {get;init;}="#5D8FB7";
     public int ShadeAlpha {get;init;}=48;
@@ -106,7 +109,8 @@ public record Prefs
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
         if(ShadeAlpha is <0 or >128)throw new FormatException(L.T("Use shading intensity 0–128.","Задайте наситеност от 0 до 128."));
-        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour})
+        if(BaselineHeight is <1 or >5)throw new FormatException(L.T("Baseline thickness must be 1–5 px.","Дебелината на базовия план трябва да е 1–5 px."));
+        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
         if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))
             throw new InvalidDataException(L.T("Invalid view template.","Невалиден шаблон."));

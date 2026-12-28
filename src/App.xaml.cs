@@ -1203,8 +1203,8 @@ public partial class App:Application
             Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
             Check(Store.Load(db).Settings.ProgressStyle=="Bottom"&&w.Legend.Text.Contains("━"),"Progress style dialog and file round trip");
             Capture("progress-stripe");
-            w.Pages(new(Across:1)).WritePdf("progress-stripe.pdf");
-            Check(new FileInfo("progress-stripe.pdf").Length>5000,"Progress stripe PDF");
+            w.Pages(new(Across:1)).WritePdf("schedule-progress-stripe.pdf");
+            Check(new FileInfo("schedule-progress-stripe.pdf").Length>5000,"Progress stripe PDF");
             try{(new Prefs{MilestoneShape="Unknown"}).Validate();throw new Exception("Bad symbol accepted");}
             catch(FormatException){Log("PASS Invalid milestone symbol rejected");}
             foreach(var symbol in new[]{"Diamond","Circle","Square"}){
@@ -1381,6 +1381,21 @@ public partial class App:Application
         tracked[5]=tracked[5] with{Cost=3800,Deadline=demo[5].Earliest.AddDays(20)};
         var comparison=new Plan();comparison.Set(demo,true);comparison.Baseline(false);
         tracked=tracked.Select((j,i)=>j with{BaseStart=comparison.Jobs[i].BaseStart,BaseFinish=comparison.Jobs[i].BaseFinish,Plans=comparison.Jobs[i].Plans}).ToArray();
+        {
+            var customBaseline=new Prefs{BaselineHeight=5,BaselineColour="#A33585",Zoom=22};
+            foreach(var bad in new[]{customBaseline with{BaselineHeight=0},customBaseline with{BaselineHeight=6},customBaseline with{BaselineColour="a"}})
+                try{bad.Validate();throw new Exception("Invalid baseline accepted");}catch(FormatException){Log("PASS Invalid baseline style rejected");}
+            Check(!customBaseline.HasBaseline(Calendar.Calculate(demo)),"No baseline key without dates");
+            w.Reset(tracked,null,true,customBaseline);
+            var barsForm=w.BaselineBars(out var applyBars);applyBars();barsForm.Close();
+            Check(!w.Plan.CanUndo&&w.Legend.Text.Contains(L.Tr("Baseline")),"Baseline dialog no-op and legend");
+            Check(!(customBaseline with{Baseline=false}).HasBaseline(w.Plan.Rows),"No legend for hidden baseline");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings is {BaselineHeight:5,BaselineColour:"#A33585"},"Baseline style persists");
+            Capture("baseline-bars");
+            w.Pages(new(Across:1)).WritePdf("schedule-baseline-bars.pdf");
+            Check(new FileInfo("schedule-baseline-bars.pdf").Length>5000,"Custom baseline PDF");
+        }
         w.Reset([Shifts.Assign(new Job("Survey",friday,1,100,[]),2,480,8,false),Shifts.Assign(new Job("Design",friday,1,60,[1]),3,480,8,false),Shifts.Assign(new Job("Review",friday,1,0,[]).Link("2FS+1h"),2,480,8,false)],null,true,new Prefs{Hourly=true,ScaleMode="Hourly",Zoom=576,Columns="Name:145,Hours:65,Start time:94,Finish time:94,Links:88"});
         w.Tools.SelectedIndex=5;Capture("hourly");
         Check(w.Plan.Rows[2].ClockStart==friday.AddHours(14),"Hourly Gantt positions");

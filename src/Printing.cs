@@ -206,7 +206,11 @@ internal sealed class Sheets:DocumentPaginator
             }
             Strip.DrawMilestone(dc,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Diamond)),prefsForPrint.MilestoneShape,832,60);
             Text(L.Tr("Milestone"),850,52,135);
-            Key(990,Brushes.SlateGray,L.Tr("Baseline"));
+            if(prefsForPrint.HasBaseline(rows)){
+                dc.DrawRectangle(new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.BaselineColour)),null,
+                    new Rect(990,60,24,prefsForPrint.BaselineHeight));
+                Text(L.Tr("Baseline"),1020,52,135);
+            }
         }
         double boundary=32+gridWidth*scale,available=W-32-boundary;
         void Line(Row? row,double y,double h)
