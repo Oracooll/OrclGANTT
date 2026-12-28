@@ -58,6 +58,7 @@ public partial class MainWindow
         Group(Tracking,"Schedule",("Project options",0xE713,OptionsDialog),("Details",0xE70F,Track),("Recurring",0xE895,Repeat));
         Group(Tracking,"Status",("Update tasks",0xE73E,()=>UpdateProgress(false)),("Reschedule",0xE72A,()=>UpdateProgress(true)));
         Group(Tracking,"Baseline",("Baseline slot",0xE8DA,Slots),("Set snapshot",0xE74E,()=>Baseline(false)),("Compare",0xE8EF,Compare));
+        Group(Tracking,"Baseline",("Compare baselines",0xE8EF,()=>{var f=ComparePlansForm(out var go);f.ShowForm(go);}));
         Group(Formats,"Grid",("Formula",0xE943,EditFormula));
         Group(Reports,"Budget",("Earned value",0xE9D2,Finance));
         Group(Reports,"My report",("Design report",0xE70F,DesignTable),("My report",0xE8A1,ShowTable));

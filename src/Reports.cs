@@ -111,6 +111,32 @@ public partial class MainWindow
     }
     void Stats()=>SummaryReport("Statistics","Status");
     void Compare()=>SummaryReport("Compare","Variance");
+    internal Form ComparePlansForm(out Action apply)
+    {
+        var f=new Form(this,"Compare baselines"){Width=Math.Min(700,SystemParameters.WorkArea.Width*.94)};
+        var rows=VisibleJobs().ToArray();
+        var names=Enumerable.Range(0,11).Select(i=>L.Tr("Baseline")+" "+i).ToArray();
+        int active=Plan.Settings.Slot;
+        var a=f.Pick(L.T("Reference","Референтен план"),names[active],names);
+        var b=f.Pick(L.T("Compare with","Сравни с"),names[active==0?1:0],names);
+        f.Hint(L.T("Visible tasks · Changes in calendar days. Select a row and apply to go to the task.",
+            "Видими задачи · Разлики в календарни дни. Изберете ред и натиснете Приложи за преход към задачата."));
+        var list=new ListBox{Height=290};f.Add(list);
+        Snapshot? Get(Job j,int i)=>i==active?Plan.Stored(j):j.Plans[i];
+        string Dates(Snapshot? s)=>s==null?L.T("Missing","Липсва"):$"{s.Start:dd.MM.yyyy} – {s.Finish:dd.MM.yyyy}";
+        void Fill(){
+            list.Items.Clear();
+            if(a.SelectedIndex==b.SelectedIndex){list.Items.Add(L.T("Choose different baselines.","Изберете различни планове."));return;}
+            foreach(var r in rows){
+                var x=Get(r.Job,a.SelectedIndex);var y=Get(r.Job,b.SelectedIndex);
+                string delta=x==null||y==null?"":$"    {L.Tr("Start")} {(y.Start.Date-x.Start.Date).Days:+0;-0;0}    {L.Tr("Finish")} {(y.Finish.Date-x.Finish.Date).Days:+0;-0;0}";
+                list.Items.Add($"{r.Id}   {r.Job.Name}\n{Dates(x)}   →   {Dates(y)}{delta}");
+            }
+        }
+        a.SelectionChanged+=(_,_)=>Fill();b.SelectionChanged+=(_,_)=>Fill();Fill();
+        apply=()=>{if(a.SelectedIndex!=b.SelectedIndex&&list.SelectedIndex>=0)RevealMatch(rows[list.SelectedIndex].Id);};
+        return f;
+    }
     void Grouped()
     {
         var f=new Form(this,"Group by");var field=f.Pick("Field","Status",["Status","Progress","Start","Finish","Constraint","Deadline",..Rules.Extra]);

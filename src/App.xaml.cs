@@ -1306,6 +1306,18 @@ public partial class App:Application
             w.Plan.CopyBaseline(1,true);
             Check(w.Plan.Jobs[2].Plans[1]!=null&&w.Plan.Jobs[1].Plans[1]==w.Plan.Jobs[1].Plans[0],"Copy skips absent source rows");
             w.Plan.Back(false);Check(ReferenceEquals(beforeCopy,w.Plan.Current),"Undo baseline copy");
+            w.ApplyView(new Query(Term:"Sub"));
+            var pair=w.ComparePlansForm(out var jumpPair);
+            var linesPair=Walk([pair]).OfType<ListBox>().Single();
+            Check(linesPair.Items.Count==2&&linesPair.Items[1].ToString()!.Contains("-"),"Compare filtered baseline rows with parent");
+            var picksPair=Walk([pair]).OfType<ComboBox>().ToArray();
+            picksPair[0].SelectedIndex=1;linesPair.SelectedIndex=0;jumpPair();
+            Check(ReferenceEquals(beforeCopy,w.Plan.Current),"Identical slots ignore navigation");
+            picksPair[1].SelectedIndex=0;
+            Check(linesPair.Items[1].ToString()!.Contains("+"),"Reverse baseline changes");
+            picksPair[1].SelectedIndex=10;
+            Check(linesPair.Items[0].ToString()!.Contains(L.T("Missing","Липсва"))&&w.Plan.Settings.Slot==0,"Missing baseline without switching");
+            pair.Close();
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

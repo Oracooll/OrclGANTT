@@ -202,6 +202,7 @@ public static class L
         ["Project finish"]="Край на проекта",
         ["Critical threshold"]="Критичен резерв",
         ["Compare"]="Сравни",
+        ["Compare baselines"]="Сравни планове",
         ["Baseline slot"]="Базов план №",
         ["Statistics"]="Статистика",
         ["Reports"]="Отчети",

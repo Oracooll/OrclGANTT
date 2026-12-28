@@ -528,3 +528,7 @@ Set or clear the active baseline for selected, visible or all rows. Fill missing
 ## 1.0.95 · Copy baseline
 
 Copy stored dates, duration and cost to another baseline without switching the active one. Rows without source data are skipped. Confirm overwrites.
+
+## 1.0.96 · Compare baselines
+
+Compare two baseline date ranges for visible tasks under Tracking. Differences use calendar days. Apply jumps to the selected task.
