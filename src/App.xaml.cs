@@ -45,6 +45,18 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var splitSettings=new Prefs{Holidays=[friday]};
+            var unsplit=Calendar.Calculate([new Job("Split",friday.AddDays(-4),6,0,[])],splitSettings)[0];
+            var paused=BarSplit.Preview(unsplit,splitSettings,friday.AddDays(-1),friday.AddDays(3),out var splitHint)!;
+            Check(splitHint.Length>0&&paused.Days==6&&paused.Pauses.Single()==new Pause(3,1),"Split respects holiday and weekend");
+            var splitRow=Calendar.Calculate([paused],splitSettings)[0];
+            var movedGap=BarSplit.Preview(splitRow,splitSettings,friday.AddDays(-1),friday.AddDays(3),out _)!;
+            Check(movedGap.Pauses.Single()==new Pause(4,1),"Move gap without changing duration");
+            var joined=BarSplit.Preview(splitRow,splitSettings,friday.AddDays(-1),unsplit.Start,out _)!;
+            Check(joined.Pauses.Length==0&&Calendar.Calculate([joined],splitSettings)[0].Finish==unsplit.Finish,"Join split restores finish");
+            Check(BarSplit.Preview(unsplit,splitSettings,friday,friday.AddDays(4),out _)==null,"Reject split on holiday");
+        }
+        {
             var copyPlan=new Plan();
             var seed=J("Task",2) with{Progress=100,Spent=200,ActualStart=friday,ActualFinish=friday.AddDays(4),Notes="Line 1\nРед 2",Level=1};
             copyPlan.Set([J("Group",1),seed,J("Next",1).Link("2")],true);

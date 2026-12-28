@@ -180,3 +180,7 @@ Select adjacent tasks at the same outline level and drag a selected task name or
 ## 1.0.8 · Individual bar labels and colours
 
 Right-click a task and choose Format bar. Choose each of the five labels independently or restore the project style. Choose Default to follow the project setting or None to hide a label. Short bars move the centre label beside the bar. Projects with task-specific labels require 1.0.8 or later. Keep a backup for older versions.
+
+## 1.0.9 · Split and join bars with Alt-drag
+
+Alt-drag from the first paused day to the resume date. Drag an existing gap with Alt to move it or drop it at the start to join the parts. Esc cancels. Use one whole-day task. Milestones, summaries, continuous and clock-based tasks are excluded.

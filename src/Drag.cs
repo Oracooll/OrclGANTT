@@ -5,23 +5,27 @@ using System.Windows.Media;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    enum Motion { None,Order,Level,Time,Resize,Link }
-    sealed record Gesture(Row Task,Point Start,bool Bar,bool Resize,bool Link,int[] Selected);
+    enum Motion { None,Order,Level,Time,Resize,Link,Split }
+    sealed record Gesture(Row Task,Point Start,bool Bar,bool Resize,bool Link,int[] Selected,double? SplitX);
+    Job? splitPreview;
     Gesture? gesture;
     Motion motion;
     int amount,dropIndex;
     bool below;
-    internal bool PickTask(Point at,bool link)
+    internal bool PickTask(Point at,bool link,bool split=false)
     {
         var cell=Ancestor<DataGridCell>(Sheet.InputHitTest(at) as DependencyObject);
         if(cell?.DataContext is not Row row||row.Id<=0)return false;
         bool bar=cell.Column==Timeline,resize=false;
+        double? splitX=null;
         if(bar){
             var strip=Find<Strip>(cell);
             if(strip==null||!strip.HitBar(Sheet.TranslatePoint(at,strip),out resize)||row.Summary&&link)return false;
+            if(split)splitX=Sheet.TranslatePoint(at,strip).X;
         }else if(link||cell.Column!=Table.Columns[0]&&cell.Column.SortMemberPath!="Name")return false;
         var selected=!link&&Table.SelectedItems.Contains(row)?SelectedIndices():[row.Id-1];
-        gesture=new(row,at,bar,resize,link,selected);return true;
+        if(split&&(!bar||selected.Length>1))return false;
+        gesture=new(row,at,bar,resize,link,selected,splitX);return true;
     }
     internal bool MovePointer(Point pt,bool capture)
     {
@@ -30,7 +34,7 @@ public partial class MainWindow
         if(motion==Motion.None)
         {
             if(Math.Abs(dx)<6&&Math.Abs(dy)<6)return false;
-            motion=g.Link?Motion.Link:Math.Abs(dy)>Math.Abs(dx)?Motion.Order:
+            motion=g.SplitX!=null?Motion.Split:g.Link?Motion.Link:Math.Abs(dy)>Math.Abs(dx)?Motion.Order:
                 !g.Bar?Motion.Level:g.Resize?Motion.Resize:Motion.Time;
             if(capture&&!Sheet.CaptureMouse()){StopDrag();return false;}
             gesture=g;
@@ -42,9 +46,14 @@ public partial class MainWindow
     {
         if(gesture is not Gesture g||motion==Motion.None){StopDrag();return;}
         var action=motion;ShowDragTarget(g,pt);
-        int n=amount,to=dropIndex;bool after=below;
+        int n=amount,to=dropIndex;bool after=below;var candidate=splitPreview;
         StopDrag();
         if(pt.X<0||pt.Y<Table.ColumnHeaderHeight||pt.X>Sheet.ActualWidth||pt.Y>Sheet.ActualHeight-16)return;
+        if(action==Motion.Split){
+            int k=g.Task.Id-1;
+            if(candidate!=null&&ReferenceEquals(Plan.Rows.ElementAtOrDefault(k),g.Task)){Plan.Change(k,candidate);Refresh(k);}
+            return;
+        }
         if(g.Selected.Length>1){
             if(action==Motion.Order&&query==new Query()&&ReferenceEquals(Plan.Rows.ElementAtOrDefault(g.Task.Id-1),g.Task))
                 MoveBlock(g.Selected,to,after);
@@ -59,6 +68,10 @@ public partial class MainWindow
             StopDrag();
             if(e.ClickCount!=1||busy||editing!=null||Keyboard.Modifiers.HasFlag(ModifierKeys.Control))return;
             bool link=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            if(Keyboard.Modifiers==ModifierKeys.Alt){
+                if(PickTask(e.GetPosition(Sheet),false,true)){Table.SelectedItem=gesture!.Task;e.Handled=true;}
+                return;
+            }
             if(link&&e.GetPosition(Sheet).X<Table.ActualWidth)return;
             if(PickTask(e.GetPosition(Sheet),link)&&link){Table.SelectedItem=gesture!.Task;e.Handled=true;}
         };
@@ -91,7 +104,7 @@ public partial class MainWindow
     }
     void StopDrag()
     {
-        gesture=null;motion=Motion.None;Guide.Visibility=DragBadge.Visibility=Visibility.Collapsed;
+        gesture=null;splitPreview=null;motion=Motion.None;Guide.Visibility=DragBadge.Visibility=Visibility.Collapsed;
         Sheet.ClearValue(CursorProperty);
         if(Sheet.IsMouseCaptured)Sheet.ReleaseMouseCapture();
     }
@@ -100,7 +113,14 @@ public partial class MainWindow
         double dx=pt.X-g.Start.X;dropIndex=-1;amount=0;below=false;
         Guide.Visibility=Visibility.Collapsed;
         string label="";
-        if(motion is Motion.Order or Motion.Link)
+        if(motion==Motion.Split&&g.SplitX is double startX){
+            splitPreview=null;
+            if(pt.X>Table.ActualWidth&&Math.Abs(pt.Y-g.Start.Y)<Table.RowHeight){
+                DateTime Day(double x)=>Strip.Origin.AddDays(Math.Floor(x/Strip.Zoom));
+                splitPreview=BarSplit.Preview(g.Task,Plan.Settings,Day(startX),Day(startX+dx),out label);
+            }
+        }
+        else if(motion is Motion.Order or Motion.Link)
         {
             var hit=Table.InputHitTest(new Point(18,pt.Y)) as DependencyObject;
             var dest=Ancestor<DataGridRow>(hit);

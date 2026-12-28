@@ -204,6 +204,7 @@ public partial class MainWindow
     void SplitTask(Row row)
     {
         var form=new Form(this,"Split");
+        form.Hint(L.T("For whole-day tasks, Alt-drag from the first paused day to the resume date. Alt-drag a gap to move it or drag it to the start to join. Esc cancels.","При задачи в цели дни задръжте Alt и влачете от първия ден на паузата до подновяването. С Alt преместете паузата или я изтеглете до началото за съединяване. Esc отменя."));
         form.Hint(row.Job.Name);
         var breaks=form.Text("Split",string.Join(", ",row.Job.Pauses.Select(p=>$"{p.After}+{p.Gap}")));
         form.Hint(L.T("2+3 pauses work for three days after day two. Separate breaks with commas. Clear to remove breaks.","2+3 прекъсва работата за три дни след втория ден. Разделете прекъсванията със запетая. Изчистете полето за премахване."));
