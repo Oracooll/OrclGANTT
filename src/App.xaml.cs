@@ -345,6 +345,8 @@ public partial class App:Application
             }
         }
         Capture("empty");
+        var binaryVersion=typeof(App).Assembly.GetName().Version!.ToString(3);
+        Check(binaryVersion==OrclGANTT.MainWindow.VersionText,"Binary and UI version "+binaryVersion);
         var beforeEmptyFit=w.Plan.Current;w.FitSchedule();
         Check(beforeEmptyFit==w.Plan.Current,"Fit empty schedule");
         w.FitSelection();Check(beforeEmptyFit==w.Plan.Current,"Fit ignores blank selection");
@@ -461,6 +463,16 @@ public partial class App:Application
         Store.Write(db,w.Plan.Jobs,w.Plan.Settings);Check(Store.Read(db).Length==2,"Ignore blank rows in file");
         w.Table.SelectAll();w.ApplySelection(j=>j with{Progress=20});Check(w.Plan.Jobs.Length==2&&w.Plan.Jobs.All(x=>x.Progress==20),"Ignore blank rows in select all");
         w.Reset(jobs,null,true);Capture("preview");w.Width=960;w.Zoom(10);w.Tools.SelectedIndex=2;Capture("compact");
+        {
+            var unfiltered=w.Plan.Current;
+            w.ApplyView(new Query(Term:"Няма резултат",From:friday,Desc:true));w.UpdateLayout();
+            Check(w.Table.Items.Count==0&&w.ChartTitle.Text.Contains("0/")&&w.ChartTitle.Text.EndsWith("…"),"No results and open end label");
+            Check(w.ChartTitle.ToolTip is TextBlock viewTip&&viewTip.Text.Contains("Няма резултат")&&viewTip.Text.Contains("↓"),"Text and sort tooltip");
+            Capture("filter-en");
+            w.ClearFilter.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));w.UpdateLayout();
+            Check(w.ClearFilter.Visibility==Visibility.Collapsed&&w.ChartTitle.ToolTip==null&&w.Plan.Current==unfiltered&&w.Table.Items.Cast<Row>().Count(r=>r.Id>0)==jobs.Length,"Clear from header without changing tasks");
+            w.SelectCell(0,"Name");
+        }
         DpiAudit(w,"en-grid");
         w.JumpBoundary(true);Check(w.Table.SelectedItem is Row lastRow&&lastRow.Id==jobs.Length,"Skip blank rows at end");
         w.JumpBoundary(false);Check(w.Table.SelectedItem is Row firstRow&&firstRow.Id==1,"First visible task");
@@ -794,6 +806,8 @@ public partial class App:Application
         bg.Tools.SelectedIndex=6;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         DpiAudit(bg,"bg-grid");
+        bg.ApplyView(new Query(From:demo[1].Earliest,Through:demo[1].Earliest.AddDays(7)));
+        DpiAudit(bg,"filter-bg");bg.ApplyView(new Query());bg.Table.SelectedIndex=2;
         bg.Tools.SelectedIndex=5;bg.FitSchedule();DpiAudit(bg,"fit-bg");
         Check(!bg.Title.Contains("Незапазен"),"Fit keeps clean project clean");
         bg.Table.UnselectAll();bg.Table.SelectedItems.Add(bg.Plan.Rows[0]);bg.Table.SelectedItems.Add(bg.Plan.Rows[2]);

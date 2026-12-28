@@ -269,7 +269,8 @@ public partial class MainWindow:Window
     {
         var rows=Plan.Rows;var s=Plan.Settings;
         var shown=query.Show(rows);
-        ChartTitle.Text=L.Tr("Gantt Chart")+(s.Hourly||rows.Any(r=>r.ClockStart!=null)?"  ·  "+L.Tr("Hourly"):"")+(query!=new Query()?$"  ·  {shown.Length}/{rows.Length}   "+L.Tr("Filter & sort"):"");
+        ChartTitle.Text=L.Tr("Gantt Chart")+(s.Hourly||rows.Any(r=>r.ClockStart!=null)?"  ·  "+L.Tr("Hourly"):"");
+        ShowViewInfo(shown.Length,rows.Length);
 
         var start=rows.Length==0?Plan.Settings.ProjectStart??DateTime.Today:rows.Min(Schedule.First);
         int pad=shown.Any(r=>r.Job.Labels is {Left:not ("Default" or "None")})?250:s.Left switch{"None"=>18,"ID"=>70,_=>180};

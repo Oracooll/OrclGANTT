@@ -18,6 +18,7 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
     {
         if(From?.Date>Through?.Date)throw new FormatException(L.T("The end must be on or after the start.","Крайната дата трябва да е на или след началната."));
     }
+    internal string PeriodLabel()=>From==null&&Through==null?"":(From?.ToString("dd.MM.yyyy")??"…")+" – "+(Through?.ToString("dd.MM.yyyy")??"…");
     public Row[] Show(Row[] rows)
     {
         ValidatePeriod();
@@ -193,11 +194,29 @@ public partial class MainWindow
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
         apply=()=>{
             var next=new Query((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true,from.SelectedDate,until.SelectedDate);
-            next.ValidatePeriod();query=next;Refresh(Index);
+            ApplyView(next);
         };
         return f;
     }
-    void ClearView(){query=new();Refresh(Index);}
+    internal void ApplyView(Query next){next.ValidatePeriod();query=next;Refresh(Index);}
+    void ClearFilterClick(object sender,RoutedEventArgs args)=>Run(ClearView);
+    void ClearView()=>ApplyView(new());
+    void ShowViewInfo(int count,int total)
+    {
+        var active=query!=new Query();
+        ClearFilter.Visibility=active?Visibility.Visible:Visibility.Collapsed;
+        ClearFilter.Content="×  "+L.Tr("Clear view");
+        ClearFilter.ToolTip=L.T("Clear filters and sorting","Изчисти филтрите и сортирането");
+        ChartTitle.ToolTip=null;
+        if(!active)return;
+        string period=query.PeriodLabel();
+        ChartTitle.Text+=$"  ·  {count}/{total}   "+(period==""?L.Tr("Filter & sort"):period);
+        var details=new List<string>{L.Tr("Status")+" · "+L.Tr(query.Status)};
+        if(query.Term!="")details.Add(Header(query.Field)+" · "+query.Term);
+        if(period!="")details.Add(period);
+        details.Add(L.Tr("Sort by")+" · "+Header(query.Sort)+(query.Desc?" ↓":" ↑"));
+        ChartTitle.ToolTip=new TextBlock{MaxWidth=390,TextWrapping=TextWrapping.Wrap,Text=string.Join(Environment.NewLine,details)};
+    }
     void FieldsDialog()
     {
         var f=new Form(this,"Custom fields");

@@ -264,3 +264,7 @@ Select Data → Filter & sort to show tasks overlapping a date range. Start and 
 ## 1.0.29 · Quick date filters
 
 In the filter dialog choose today, this week, next week or this month relative to the project current date. Weeks run from Monday to Sunday. Apply saves the chosen dates for the current view.
+
+## 1.0.30 · View active filters
+
+The chart heading shows the active period and row count. Hover for filter details or clear the view in one click. The row count includes visible summaries.

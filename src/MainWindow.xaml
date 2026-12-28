@@ -22,8 +22,9 @@ Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" Windo
 <TextBlock x:Name="Status" Foreground="White"/>
 </DockPanel></Border>
 <DockPanel DockPanel.Dock="Top" Margin="16,12">
-<TextBlock x:Name="ChartTitle" FontSize="17" FontWeight="SemiBold"/>
-<TextBlock x:Name="Legend" TextAlignment="Right" VerticalAlignment="Center"/>
+<TextBlock x:Name="ChartTitle" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+<Button x:Name="ClearFilter" Visibility="Collapsed" Click="ClearFilterClick" Margin="9,0,9,0" Padding="6,1" MinWidth="0" Foreground="#006E60"/>
+<TextBlock x:Name="Legend" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
 </DockPanel>
 <Grid x:Name="Sheet" ClipToBounds="True"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LeftPane" Width="46*" MinWidth="250"/><ColumnDefinition Width="6"/><ColumnDefinition x:Name="RightPane" Width="54*" MinWidth="220"/></Grid.ColumnDefinitions>
 <Grid.Resources>
