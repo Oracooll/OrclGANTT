@@ -15,11 +15,19 @@ public static class Rules
 public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false,DateTime? From=null,DateTime? Through=null)
 {
     public bool Exact {get;init;}
+    public string RelativePeriod {get;init;}="";
+    internal static readonly string[] Periods=["","Today","This week","Next week","This month"];
+    internal Query ResolvePeriod(DateTime date)
+    {
+        if(RelativePeriod=="")return this;
+        var (start,end)=MainWindow.QuickPeriod(date,RelativePeriod);
+        return this with{RelativePeriod="",From=start,Through=end};
+    }
     internal static readonly string[] States=["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline","No predecessors","No successors","No dependencies"];
     internal void ValidateSaved()
     {
         bool Known(string key)=>key=="ID"||Fields.All.Contains(key);
-        if(!States.Contains(Status)||Term==null||!Known(Field)||!Known(Sort)||Then!="None"&&!Known(Then)||DateField is not ("Overlap" or "Start" or "Finish" or "Deadline"))
+        if(!Periods.Contains(RelativePeriod)||!States.Contains(Status)||Term==null||!Known(Field)||!Known(Sort)||Then!="None"&&!Known(Then)||DateField is not ("Overlap" or "Start" or "Finish" or "Deadline"))
             throw new FormatException(L.T("Invalid saved filter.","Невалиден запазен филтър."));
         ValidatePeriod();
     }
@@ -224,20 +232,29 @@ public partial class MainWindow
     {
         var f=new Form(this,L.T("Save filter","Запази филтър"));
         var name=f.Text(L.T("Filter name","Име на филтър"),"");
-        if(ChartTitle.ToolTip is TextBlock summary)f.Hint(summary.Text);
-        f.Hint(L.T("Saves the filter and sorting in this project. Dates remain fixed.",
-            "Запазва филтъра и сортирането в проекта. Датите остават фиксирани."));
+        string[] labels=[L.T("Keep existing dates","Запази текущите дати"),L.Tr("Today"),L.T("This week","Тази седмица"),L.T("Next week","Следваща седмица"),L.T("This month","Този месец")];
+        var period=f.Pick(L.T("Period when applied","Период при прилагане"),labels[0],labels);
+        var preview=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,4)};
+        f.Add(preview);
+        void Describe(){
+            var value=(query with{RelativePeriod=Query.Periods[period.SelectedIndex]}).ResolvePeriod(Plan.Settings.CurrentDate??DateTime.Today);
+            preview.Text=ViewDescription(value);
+        }
+        Describe();period.SelectionChanged+=(_,_)=>Describe();
+        f.Hint(L.T("Relative periods replace the dates each time you apply this filter, using the current project date.",
+            "Относителният период заменя датите при всяко прилагане на филтъра според текущата дата на проекта."));
         f.Loaded+=(_,_)=>name.Focus();
-        apply=()=>SaveFilter(name.Text);
+        apply=()=>SaveFilter(name.Text,Query.Periods[period.SelectedIndex]);
         return f;
     }
-    internal void SaveFilter(string name)
+    internal void SaveFilter(string name,string period="")
     {
         name=name.Trim();
         var s=Plan.Settings;
         if(s.NamedFilters.Keys.Contains(name,StringComparer.OrdinalIgnoreCase))
             throw new FormatException(L.T("Filter name already exists.","Името на филтъра вече съществува."));
-        var next=s with{NamedFilters=new(s.NamedFilters){[name]=query}};
+        var savedFilter=period==""?query:query with{RelativePeriod=period,From=null,Through=null};
+        var next=s with{NamedFilters=new(s.NamedFilters){[name]=savedFilter}};
         next.Validate();Configure(next);
     }
     internal void RemoveFilter(string name)
@@ -327,7 +344,7 @@ public partial class MainWindow
         };
         return f;
     }
-    internal void ApplyView(Query next){next.ValidatePeriod();query=next;Refresh(Index);}
+    internal void ApplyView(Query next){next.ValidatePeriod();query=next.ResolvePeriod(Plan.Settings.CurrentDate??DateTime.Today);Refresh(Index);}
     void ClearFilterClick(object sender,RoutedEventArgs args)=>Run(ClearView);
     void ClearView()=>ApplyView(new());
     void ShowViewInfo(int count,int total)
@@ -340,6 +357,11 @@ public partial class MainWindow
         if(!active)return;
         string period=query.PeriodLabel();
         ChartTitle.Text+=$"  ·  {count}/{total}   "+(period==""?L.Tr("Filter & sort"):period);
+        ChartTitle.ToolTip=new TextBlock{MaxWidth=390,TextWrapping=TextWrapping.Wrap,Text=ViewDescription(query)};
+    }
+    string ViewDescription(Query query)
+    {
+        string period=query.PeriodLabel();
         var details=new List<string>{L.Tr("Status")+" · "+L.Tr(query.Status)};
         if(query.Term!=""||query.Exact){
             var op=query.Exact?(query.Exclude?" ≠ ":" = "):query.Exclude?L.T(" does not contain "," не съдържа "):" · ";
@@ -348,7 +370,7 @@ public partial class MainWindow
         if(period!="")details.Add(query.DateLabel()+" · "+period);
         details.Add(L.Tr("Sort by")+" · "+Header(query.Sort)+(query.Desc?" ↓":" ↑"));
         if(query.Then!="None")details.Add(L.T("Then by","След това по")+" · "+Header(query.Then)+(query.ThenDesc?" ↓":" ↑"));
-        ChartTitle.ToolTip=new TextBlock{MaxWidth=390,TextWrapping=TextWrapping.Wrap,Text=string.Join(Environment.NewLine,details)};
+        return string.Join(Environment.NewLine,details);
     }
     void FieldsDialog()
     {

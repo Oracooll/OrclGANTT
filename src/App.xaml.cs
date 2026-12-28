@@ -944,6 +944,17 @@ public partial class App:Application
             w.RemoveFilter("Review_1");
             Check(w.Plan.Settings.NamedFilters.Count==0&&w.ClearFilter.Visibility==Visibility.Visible,"Removal leaves current query");
             w.Plan.Back(false);Check(w.Plan.Settings.NamedFilters.Count==1,"Undo saved filter removal");
+            w.SaveFilter("Weekly","Next week");
+            var weeklyQuery=w.Plan.Settings.NamedFilters["Weekly"];
+            Check(weeklyQuery.From==null&&weeklyQuery.Through==null,"Relative query omits old dates");
+            var nextYear=weeklyQuery.ResolvePeriod(new DateTime(2023,12,31));
+            Check(nextYear.From==new DateTime(2024,1,1)&&nextYear.Through==new DateTime(2024,1,7)&&nextYear.Then=="Days","Next Monday across year with sort");
+            Check((weeklyQuery with{RelativePeriod="This month"}).ResolvePeriod(new DateTime(2024,2,12)).Through==new DateTime(2024,2,29),"Relative leap month");
+            Check(savedQuery.ResolvePeriod(DateTime.Today)==savedQuery,"Keep fixed period");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            using(var relativeStore=new Store(db,false))Check(relativeStore.Schedule.Single().Id==19&&Store.Load(db).Settings.NamedFilters["Weekly"]==weeklyQuery,"Relative filter version and reload");
+            w.ApplyView(weeklyQuery);
+            Check(w.ChartTitle.ToolTip is TextBlock weeklyTip&&weeklyTip.Text.Contains(weeklyQuery.ResolvePeriod(w.Plan.Settings.CurrentDate??DateTime.Today).PeriodLabel()),"Resolve saved period on apply");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

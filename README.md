@@ -432,3 +432,7 @@ Copy a single column layout from an .ogview file under a new name. Loading a vie
 ## 1.0.71 · Saved project filters
 
 Save a filter and its sorting under a name and restore it from the grid menu. Dates remain fixed. Projects with saved filters require version 1.0.71 or later.
+
+## 1.0.72 · Relative dates in saved filters
+
+Recalculate today, this week, next week or this month when applying a saved filter. Projects with relative filters require version 1.0.72 or later.

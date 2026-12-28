@@ -117,7 +117,10 @@ public partial class MainWindow
                 filters.Items.Add(remove);filters.Items.Add(new Separator());
                 foreach(var (name,filter) in Plan.Settings.NamedFilters.OrderBy(p=>p.Key)){
                     string title=name.Replace("_","__");
-                    Add(title,()=>ApplyView(filter),filters).IsChecked=query==filter;
+                    var resolved=filter.ResolvePeriod(Plan.Settings.CurrentDate??DateTime.Today);
+                    var item=Add(title,()=>ApplyView(filter),filters);
+                    item.IsChecked=query==resolved;
+                    item.ToolTip=new TextBlock{Text=ViewDescription(resolved),TextWrapping=TextWrapping.Wrap,MaxWidth=390};
                     Add(title,()=>RemoveFilter(name),remove);
                 }
             }
