@@ -1176,6 +1176,18 @@ public partial class App:Application
             levelOptions.SelectedIndex=0;
             Check(((string)levelOptions.SelectedValue).EndsWith("1 row"),"Singular outline row label");
             oneRoot.Close();
+            w.Reset([J("Root",1) with{Fold=true},J("Sub",1) with{Level=1,Fold=true},J("Leaf",1) with{Level=2},
+                J("Another",1) with{Fold=true},J("Sibling",1) with{Level=1}],null,true);
+            w.ApplyView(new Query(Term:"Sibling",Sort:"Name"));
+            var beforeReveal=w.Plan.Current;
+            try{w.RevealMatch(0);throw new Exception("Invalid target");}catch(FormatException){Check(w.Plan.Current==beforeReveal&&w.Table.Items.Count==2,"Bad target preserves filter");}
+            w.RevealMatch(w.SearchId("Leaf",true,false));
+            Check(w.Table.SelectedItem is Row{Id:3}&&w.Table.Items.Count==4,"Reveal deep search target");
+            Check(!w.Plan.Jobs[0].Fold&&!w.Plan.Jobs[1].Fold&&w.Plan.Jobs[3].Fold,"Expand only ancestors");
+            Check(w.Table.Items[0] is Row{Id:4},"Reveal keeps sort");
+            var revealed=w.Plan.Current;w.RevealMatch(3);
+            Check(ReferenceEquals(revealed,w.Plan.Current),"Repeated report target preserves history");
+            w.Plan.Back(false);Check(ReferenceEquals(beforeReveal,w.Plan.Current),"Undo all ancestor expansions together");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

@@ -104,9 +104,21 @@ public partial class MainWindow
         MatchId(all?Plan.Rows:VisibleJobs().ToArray(),Index+1,term,reverse);
     internal void RevealMatch(int id)
     {
+        if(id<=0||id>Plan.Rows.Length)throw new FormatException(L.T("Task not found.","Задачата не е намерена."));
         if(!Table.Items.Contains(Plan.Rows[id-1])){
-            ClearView();
-            if(!Table.Items.Contains(Plan.Rows[id-1]))FoldAll(false);
+            int level=Plan.Jobs[id-1].Level;
+            Job[]? jobs=null;
+            for(int i=id-2;i>=0&&level>0;i--){
+                var job=Plan.Jobs[i];
+                if(job.Level>=level)continue;
+                level=job.Level;
+                if(!job.Fold)continue;
+                jobs??=(Job[])Plan.Jobs.Clone();
+                jobs[i]=job with{Fold=false};
+            }
+            if(jobs!=null)Plan.Set(jobs);
+            query=query.WithoutFilters();
+            Refresh(id-1);
         }
         JumpToPosition(PositionById(id.ToString(),Table.Items.Cast<Row>()));
     }
@@ -119,8 +131,8 @@ public partial class MainWindow
     {
         var f=new Form(this,"Find");var term=f.Text("Name",lastSearch);
         var all=f.Check(L.T("Entire project","Целият проект"),searchAll);
-        f.Hint(L.T("F3 finds the next match. Shift+F3 goes back. Finding a hidden task in the entire project clears filters and may expand groups.",
-            "F3 търси следващото съвпадение, Shift+F3 връща назад. При намиране на скрита задача в целия проект филтрите се изчистват и групите може да се разгънат."));
+        f.Hint(L.T("F3 finds the next match. Shift+F3 goes back. Finding a hidden task clears filters and expands only its parents. Sorting stays in effect.",
+            "F3 търси напред, Shift+F3 връща назад. При намиране на скрита задача се изчистват филтрите и се разгъват само родителските групи. Сортирането се запазва."));
         f.Loaded+=(_,_)=>{term.Focus();term.SelectAll();};
         int id=0;
         apply=()=>{

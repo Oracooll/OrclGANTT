@@ -30,9 +30,8 @@ public partial class MainWindow
     }
     void Jump(Row r,DependencyObject from)
     {
-        Window.GetWindow(from)?.Close();query=new();
-        if(!Table.Items.Contains(r))FoldAll(false);
-        Refresh(r.Id-1);GoToTask();
+        Window.GetWindow(from)?.Close();
+        Run(()=>RevealMatch(r.Id));
     }
     Border TaskCard(Row r,bool compact=false)
     {

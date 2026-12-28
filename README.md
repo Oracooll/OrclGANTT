@@ -488,3 +488,7 @@ Highlight critical, overdue, delayed or completed tasks or missed deadlines in t
 ## 1.0.85 · Show outline level
 
 Choose the visible outline depth from View or the task menu and preview the row count. Sorting is preserved. Clear active filters to change the outline depth.
+
+## 1.0.86 · Reveal only the matching branch
+
+Finding a hidden task or jumping from a report expands only its parents and keeps sorting. A single undo restores all affected groups.
