@@ -14,10 +14,11 @@ public partial class MainWindow
         var title=f.Text(L.T("Custom title","Заглавие"),settings.ColumnTitles.GetValueOrDefault(key,""));
         var size=f.Text(L.T("Width (36–600 px)","Ширина (36–600 px)"),width.ToString());
         f.Hint(L.T("Leave the title blank to use the field name in the grid and printout.","Оставете заглавието празно за името на полето в таблицата и при печат."));
-        apply=()=>SetColumn(key,title.Text,size.Text);
+        var align=f.Pick(L.T("Align data","Подравняване на данните"),settings.Alignment(key),["Left","Center","Right"]);
+        apply=()=>SetColumn(key,title.Text,size.Text,(string)align.SelectedValue);
         return f;
     }
-    internal void SetColumn(string key,string title,string size)
+    internal void SetColumn(string key,string title,string size,string? alignment=null)
     {
         if(!int.TryParse(size,out int width)||width is <36 or >600)
             throw new FormatException(L.T("Widths must be between 36 and 600.","Ширината трябва да е от 36 до 600."));
@@ -25,11 +26,14 @@ public partial class MainWindow
         var columns=Fields.Parse(settings.Columns);
         int i=columns.FindIndex(c=>c.Key==key);
         title=title.Trim();
-        if(i<0||columns[i].Width==width&&settings.ColumnTitles.GetValueOrDefault(key,"")==title)return;
+        alignment??=settings.Alignment(key);
+        if(i<0||columns[i].Width==width&&settings.ColumnTitles.GetValueOrDefault(key,"")==title&&alignment==settings.Alignment(key))return;
+        var alignments=new Dictionary<string,string>(settings.Alignments);
+        if(alignment=="Left")alignments.Remove(key);else alignments[key]=alignment;
         var titles=new Dictionary<string,string>(settings.ColumnTitles);
         if(title=="")titles.Remove(key);else titles[key]=title;
         columns[i]=(key,width);
-        var next=settings with{ColumnTitles=titles,Columns=string.Join(",",columns.Select(c=>c.Key+":"+c.Width))};
+        var next=settings with{Alignments=alignments,ColumnTitles=titles,Columns=string.Join(",",columns.Select(c=>c.Key+":"+c.Width))};
         next.Validate();Configure(next);
     }
     internal void MoveColumn(string key,int offset)

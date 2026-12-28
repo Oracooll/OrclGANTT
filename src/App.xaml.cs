@@ -672,6 +672,20 @@ public partial class App:Application
             w.SetColumn("Days","Duration","600");
             w.SetColumn("Days","","600");
             Check(Equals(w.Table.Columns[2].Header,w.Header("Days"))&&w.Table.Columns[2].Width.Value==600,"Clear column title");
+            w.SetColumn("Days","","115","Right");
+            w.SetColumn("Start","","110","Center");
+            Check(w.Plan.Settings.Alignment("Name")=="Left"&&w.Plan.Settings.Alignment("Days")=="Right","Independent column alignment");
+            w.Table.UpdateLayout();
+            Check(w.Table.Columns[2].GetCellContent(w.Table.Items[0]) is TextBlock{TextAlignment:TextAlignment.Right},"Right aligned cell");
+            Check(w.Table.Columns[3].GetCellContent(w.Table.Items[0]) is TextBlock{TextAlignment:TextAlignment.Center},"Centered cell");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.Alignment("Start")=="Center","Alignment persists");
+            w.Plan.Back(false);
+            Check(w.Plan.Settings.Alignment("Start")=="Left"&&w.Plan.Settings.Alignment("Days")=="Right","Undo alignment independently");
+            try{w.SetColumn("Days","","115","Invalid");throw new Exception("Invalid alignment accepted");}
+            catch(FormatException){Log("PASS Invalid alignment rejected");}
+            w.SetColumn("Days","","115","Left");
+            Check(w.Plan.Settings.Alignments.Count==0,"Reset alignment");
             w.Reset(w.Plan.Jobs,null,true);
         }
         w.MoveColumn("Name",-1);

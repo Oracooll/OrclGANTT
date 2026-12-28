@@ -292,3 +292,7 @@ Right-click a task column header to freeze through that field or keep only row n
 ## 1.0.36 · Edit column properties
 
 Right-click a task column header to set an exact width and a custom title for the grid and printout. Clear the title to restore the default. Older versions can discard custom titles on save.
+
+## 1.0.37 · Align column values
+
+Choose left, center or right alignment for each task column in the grid and printout. Alignment is saved in the project. Older versions can discard it on save.
