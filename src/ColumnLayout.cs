@@ -4,6 +4,30 @@ using System.Windows.Media;
 namespace OrclGANTT;
 public partial class MainWindow
 {
+    internal Form SaveTableForm(out Action apply)
+    {
+        var f=new Form(this,L.T("Save table","Запази таблица"));
+        var name=f.Text(L.T("Table name","Име на таблица"),"");
+        f.Hint(L.T("Save the current columns, order and widths in this project. Titles and alignment are shared across tables.",
+            "Запазва колоните, реда и ширините в проекта. Заглавията и подравняването са общи за всички таблици."));
+        f.Loaded+=(_,_)=>name.Focus();
+        apply=()=>SaveNamedTable(name.Text);
+        return f;
+    }
+    internal void SaveNamedTable(string name)
+    {
+        name=name.Trim();
+        var s=Plan.Settings;
+        if(s.NamedTables.Keys.Contains(name,StringComparer.OrdinalIgnoreCase))
+            throw new FormatException(L.T("Table name already exists.","Името на таблицата вече съществува."));
+        var next=s with{NamedTables=new Dictionary<string,string>(s.NamedTables){[name]=s.Columns}};
+        next.Validate();Configure(next);
+    }
+    internal void LoadNamedTable(string name)
+    {
+        var s=Plan.Settings;
+        if(s.NamedTables.TryGetValue(name,out var columns)&&columns!=s.Columns)Configure(s with{Columns=columns});
+    }
     string ColumnTitle(string key)=>Plan.Settings.ColumnTitles.GetValueOrDefault(key,Header(key));
     internal Form ColumnProperties(string key,out Action apply)
     {

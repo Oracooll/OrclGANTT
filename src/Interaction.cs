@@ -38,7 +38,7 @@ public partial class MainWindow
         buttons.Clear();BuildRibbon();columnKey="";Refresh(i);
     }
     void Configure(Prefs settings){int i=Index;Plan.Set(Plan.Jobs,false,settings);Refresh(i);}
-    void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles}.KeepProject(Plan.Settings));
+    void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles,NamedTables=Plan.Settings.NamedTables}.KeepProject(Plan.Settings));
     void Baseline(bool clear)
     {
         if(Plan.Jobs.Any(j=>j.BaseStart!=null)&&MessageBox.Show(this,L.T("Replace or remove the current baseline?","Да се замени или изтрие базовият план?"),L.Tr("Baseline")+" "+Plan.Settings.Slot,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;

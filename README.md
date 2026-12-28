@@ -408,3 +408,7 @@ Choose the deadline table in Reports or the column menu to compare deadlines, va
 ## 1.0.65 · Switch between entry and variance tables
 
 Use the column header menu to restore entry columns or compare scheduled and baseline dates. A check mark indicates an exact match to a table layout.
+
+## 1.0.66 · Save named task tables
+
+Save the current task columns, widths and order under a name and restore them from the column header menu. Projects with named tables require version 1.0.66 or later. Titles and alignment are shared.

@@ -114,6 +114,10 @@ public partial class MainWindow
             foreach(var (id,title) in new[]{(4,L.T("Entry table","Въвеждане")),(1,L.Tr("Schedule table")),(0,L.Tr("Tracking table")),
                 (5,L.T("Variance table","Отклонения")),(3,L.Tr("Deadline table")),(2,L.Tr("Cost table"))})
                 Add(title,()=>Preset(id),tables).IsChecked=Plan.Settings.Columns==PresetColumns(id);
+            tables.Items.Add(new Separator());
+            Add(L.T("Save current table…","Запази текущата таблица…"),()=>{var form=SaveTableForm(out var save);form.ShowForm(save);},tables);
+            foreach(var pair in Plan.Settings.NamedTables.OrderBy(p=>p.Key))
+                Add(pair.Key.Replace("_","__"),()=>LoadNamedTable(pair.Key),tables).IsChecked=pair.Value==Plan.Settings.Columns;
         }
         var key=column?.SortMemberPath??"";
         if(heading&&!chart)

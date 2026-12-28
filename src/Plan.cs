@@ -11,6 +11,7 @@ public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost,Date
 public record Pause(int After,int Gap);
 public record Prefs
 {
+    public Dictionary<string,string> NamedTables {get;init;}=new();
     public string[] ReportKeys {get;init;}=["WBS","Name","Start","Finish","Progress","Status"];
     public string ReportTitle {get;init;}="";
     public bool ReportVisible {get;init;}
@@ -78,6 +79,10 @@ public record Prefs
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
+        if(NamedTables==null||NamedTables.Keys.Any(k=>string.IsNullOrWhiteSpace(k)||k.Length>60||k.Any(char.IsControl))||
+            NamedTables.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=NamedTables.Count)
+            throw new FormatException(L.T("Use distinct table names of 1–60 characters.","Използвайте различни имена на таблици от 1 до 60 знака."));
+        foreach(var table in NamedTables.Values)Fields.Parse(table);
         if(LinkPattern is not ("Solid" or "Dashed" or "Dotted")||LinkWeight is <0 or >3)
             throw new FormatException(L.T("Invalid link style.","Невалиден стил на връзките."));
         if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
@@ -335,7 +340,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=16=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=17=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -354,7 +359,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

@@ -862,6 +862,20 @@ public partial class App:Application
             Check(w.Plan.Settings.Columns==new Prefs().Columns&&w.Plan.Settings.Right=="Deadline variance"&&w.Plan.Settings.Zoom==variancePrefs.Zoom,"Entry table preserves style and zoom");
             var checkedMenu=w.BuildMenu(false,true,w.Table.Columns[1],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Tables","Таблици")));
             Check(checkedMenu.Items.OfType<MenuItem>().Single(m=>m.IsChecked).Header.Equals(entryItem.Header),"Mark only active table");
+            var namedColumns=w.Plan.Settings.Columns;
+            w.SaveNamedTable("  Моя_таблица  ");
+            foreach(string rejected in new[]{"","моя_таблица",new string('x',61)}){
+                try{w.SaveNamedTable(rejected);throw new Exception("Invalid table name");}
+                catch(FormatException){Log("PASS Invalid or duplicate table name rejected");}
+            }
+            varianceItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            w.LoadNamedTable("Моя_таблица");
+            Check(w.Plan.Settings.Columns==namedColumns&&w.Table.Items.Count==1,"Named columns restored with filter");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.NamedTables["Моя_таблица"]==namedColumns,"Named table persists");
+            using(var namedStore=new Store(db,false))Check(namedStore.Schedule.Single().Id==17,"Named table version guard");
+            w.Plan.Back(false);
+            Check(w.Plan.Settings.Columns!=namedColumns&&w.Plan.Settings.NamedTables.Count==1,"Undo named table switch");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {
