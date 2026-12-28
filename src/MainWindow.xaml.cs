@@ -294,8 +294,13 @@ public partial class MainWindow:Window
         Strip.Layout(s,shown);
         int days=rows.Length==0?0:(rows.Max(Schedule.Last)-Strip.Origin).Days;
         double width=Math.Max(2000,(days+40)*Strip.Zoom+250);
-        Table.RowHeight=Strip.Size;Table.GridLinesVisibility=s.Grid?DataGridGridLinesVisibility.All:DataGridGridLinesVisibility.None;
-        Chart.RowHeight=Table.RowHeight;Chart.GridLinesVisibility=Table.GridLinesVisibility;
+        Table.RowHeight=Strip.Size;Chart.RowHeight=Table.RowHeight;
+        DataGridGridLinesVisibility Lines(bool vertical)=>!s.Grid?DataGridGridLinesVisibility.None:
+            s.RowLines?(vertical?DataGridGridLinesVisibility.All:DataGridGridLinesVisibility.Horizontal):
+            vertical?DataGridGridLinesVisibility.Vertical:DataGridGridLinesVisibility.None;
+        Table.GridLinesVisibility=Lines(s.ColumnLines);Chart.GridLinesVisibility=Lines(s.CalendarLines);
+        var lineBrush=(Brush)new BrushConverter().ConvertFromString(s.GridColour)!;
+        Table.HorizontalGridLinesBrush=Table.VerticalGridLinesBrush=Chart.HorizontalGridLinesBrush=Chart.VerticalGridLinesBrush=lineBrush;
         Timeline.Width=width;Scale.Width=width;Scale.InvalidateVisual();
         SetupColumns();
         int blanks=query==new Query()?Math.Min(60,10000-rows.Length):0;

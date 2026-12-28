@@ -38,7 +38,8 @@ public partial class Strip
         double to=ViewWidth>0?Math.Min(ActualWidth,from+ViewWidth):ActualWidth;
         if(to<=from)return;
         double lower=head?h*2:0;
-        var grid=ColorOf("#CDD9E5");
+        var grid=ColorOf(head?"#CDD9E5":s.GridColour);
+        bool separators=head||s.Grid&&s.CalendarLines;
         void Label(string value,double a,double b,int band)
         {
             a=Math.Max(from,a);b=Math.Min(to,b);
@@ -97,10 +98,10 @@ public partial class Strip
                 for(int k=0;k<24;k++){
                     double a=x+Zoom*k/24d;
                     if(head&&k%stride==0)Label(k.ToString("00"),a,a+Zoom*stride/24d,2);
-                    if(k>0&&(head||s.Grid))dc.DrawRectangle(ColorOf(k%6==0?"#BBCFDF":"#DFE8F1"),null,new Rect(a,lower,1,ActualHeight-lower));
+                    if(k>0&&separators)dc.DrawRectangle(head?ColorOf(k%6==0?"#BBCFDF":"#DFE8F1"):grid,null,new Rect(a,lower,1,ActualHeight-lower));
                 }
             }
-            if(s.Grid||head)dc.DrawRectangle(grid,null,new Rect(x,lower,1,ActualHeight-lower));
+            if(separators)dc.DrawRectangle(grid,null,new Rect(x,lower,1,ActualHeight-lower));
             i+=days;
         }
     }

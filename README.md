@@ -460,3 +460,7 @@ Choose the colour and thickness of baseline bars from the chart menu. The legend
 ## 1.0.78 · Deadline marker options
 
 Show all deadline markers, only missed deadlines or none. Choose separate colours for on-time and late tasks. Finishing on the deadline day counts as on time.
+
+## 1.0.79 · Grid settings
+
+Control row lines, table column dividers and calendar intervals separately. Choose a grid colour. Open grid settings from a column header or chart background.

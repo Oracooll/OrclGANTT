@@ -79,6 +79,10 @@ public record Prefs
     public string WeekendColour {get;init;}="#5D8FB7";
     public int ShadeAlpha {get;init;}=48;
     public bool Grid {get;init;}=true;
+    public bool RowLines {get;init;}=true;
+    public bool ColumnLines {get;init;}=true;
+    public bool CalendarLines {get;init;}=true;
+    public string GridColour {get;init;}="#CBD6E1";
     public int Height {get;init;}=18;
     public int RowSize {get;init;}=38;
     public int Zoom {get;init;}=28;
@@ -115,7 +119,8 @@ public record Prefs
         if(ShadeAlpha is <0 or >128)throw new FormatException(L.T("Use shading intensity 0–128.","Задайте наситеност от 0 до 128."));
         if(BaselineHeight is <1 or >5)throw new FormatException(L.T("Baseline thickness must be 1–5 px.","Дебелината на базовия план трябва да е 1–5 px."));
         if(DeadlineMarkers is not ("All" or "Missed" or "Hidden"))throw new FormatException(L.T("Invalid deadline markers.","Невалидни маркери за срокове."));
-        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour,DeadlineColour,MissedColour})
+        if(!RowLines&&!ColumnLines&&!CalendarLines)throw new FormatException(L.T("Select a line type or turn off grid lines.","Изберете вид линия или изключете мрежата."));
+        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour,DeadlineColour,MissedColour,GridColour})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
         if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))
             throw new InvalidDataException(L.T("Invalid view template.","Невалиден шаблон."));

@@ -182,6 +182,7 @@ internal sealed class Sheets:DocumentPaginator
         var ink=new SolidColorBrush(Color.FromRgb(22,48,74));
         var blue=new SolidColorBrush(Color.FromRgb(230,239,249));
         var pen=new Pen(Brushes.LightSteelBlue,.6);
+        var cellPen=new Pen(new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.GridColour)),.6);
         double fit=Math.Min(PageSize.Width/W,PageSize.Height/H);
         dc.PushTransform(new ScaleTransform(fit,fit));
         dc.DrawRectangle(Brushes.White,null,new Rect(0,0,W,H));
@@ -222,6 +223,7 @@ internal sealed class Sheets:DocumentPaginator
             double x=44;
             foreach(var c in columns)
             {
+                if(prefsForPrint.Grid&&prefsForPrint.ColumnLines)dc.DrawLine(cellPen,new Point(x,0),new Point(x,h));
                 Text(row==null?c.Header:row[c.Key],x+4,h/2-9,c.Width-6,12,row==null||row.Summary,
                     row==null?TextAlignment.Left:Enum.Parse<TextAlignment>(prefsForPrint.Alignment(c.Key)));
                 x+=c.Width;
@@ -234,7 +236,7 @@ internal sealed class Sheets:DocumentPaginator
             var strip=new Strip{Item=row,PrintOffset=offset};
             strip.Measure(new Size(offset+tileWidth,h));strip.Arrange(new Rect(0,0,offset+tileWidth,h));
             strip.Paint(dc);dc.Pop();dc.Pop();dc.Pop();dc.Pop();
-            dc.DrawLine(pen,new Point(32,y+h),new Point(W-32,y+h));
+            if(row==null||prefsForPrint.Grid&&prefsForPrint.RowLines)dc.DrawLine(row==null?pen:cellPen,new Point(32,y+h),new Point(W-32,y+h));
             dc.DrawLine(pen,new Point(boundary,y),new Point(boundary,y+h));
         }
         Line(null,80,69);

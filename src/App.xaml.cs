@@ -1204,6 +1204,21 @@ public partial class App:Application
         w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});w.Width=1320;w.Height=790;Capture("overview");
         {
             Check(w.Plan.Settings.MilestoneShape=="Diamond","Default milestone diamond");
+            {
+                var gridPrefs=new Prefs{CalendarLines=false,GridColour="#93A7BD"};
+                w.Reset(demo,null,true,gridPrefs);
+                var gridForm=w.GridForm(out var applyGrid);applyGrid();gridForm.Close();
+                Check(!w.Plan.CanUndo&&w.Chart.GridLinesVisibility==DataGridGridLinesVisibility.Horizontal&&w.Table.GridLinesVisibility==DataGridGridLinesVisibility.All,"Separate calendar and grid lines");
+                Check(w.Table.RowHeight==w.Chart.RowHeight&&Equals(w.Chart.HorizontalGridLinesBrush,w.Table.VerticalGridLinesBrush),"Synchronized rows and grid colour");
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                Check(Store.Load(db).Settings is {CalendarLines:false,GridColour:"#93A7BD"},"Grid settings persist");
+                Capture("grid-horizontal");
+                w.Reset(demo,null,true,new Prefs{RowLines=false,ColumnLines=false});
+                Check(w.Table.GridLinesVisibility==DataGridGridLinesVisibility.None&&w.Chart.GridLinesVisibility==DataGridGridLinesVisibility.Vertical,"Calendar intervals alone");
+                try{(gridPrefs with{RowLines=false,ColumnLines=false}).Validate();throw new Exception("Empty grid");}catch(FormatException){Log("PASS Empty grid selection rejected");}
+                w.Pages(new(Across:1)).WritePdf("schedule-grid-lines.pdf");
+                Check(new FileInfo("schedule-grid-lines.pdf").Length>5000,"Calendar-only lines PDF");
+            }
             Check(Strip.ProgressBounds("Full",4,15,30,20)==new Rect(4,5,30,20),"Full progress height");
             Check(Strip.ProgressBounds("Middle",4,15,30,20)==new Rect(4,12.5,30,5),"Middle progress stripe");
             Check(Strip.ProgressBounds("Bottom",4,15,30,20)==new Rect(4,19,30,5),"Bottom progress stripe");

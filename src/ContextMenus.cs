@@ -173,6 +173,7 @@ public partial class MainWindow
                 Line();
             }
             Add(L.T("AutoFit all columns","Автоматична ширина на всички колони"),()=>FitColumns(null));
+            Add(L.T("Grid settings…","Настройки на мрежата…"),EditGrid);
             var clear=Sub(L.T("Clear filters or sorting","Изчистване на филтри или сортиране"));
             Add(L.T("Clear filters only","Само филтрите"),()=>ApplyView(query.WithoutFilters()),clear,query.WithoutFilters()!=query);
             Add(L.T("Clear sorting only","Само сортирането"),()=>ApplyView(query.WithoutSort()),clear,query.WithoutSort()!=query);
@@ -200,6 +201,7 @@ public partial class MainWindow
                 ZoomMenu(Sub(L.T("Zoom","Мащаб")));
                 Line();
                 Add(L.Tr("Grid lines"),()=>Configure(Plan.Settings with{Grid=!Plan.Settings.Grid})).IsChecked=Plan.Settings.Grid;
+                Add(L.T("Grid settings…","Настройки на мрежата…"),EditGrid);
                 Add(L.Tr("Weekends"),()=>Configure(Plan.Settings with{Shade=!Plan.Settings.Shade})).IsChecked=Plan.Settings.Shade;
                 Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
                 Add(L.T("Date line styles…","Стил на линиите за дати…"),()=>{var form=DateLines(out var save);form.ShowForm(save);});
@@ -416,6 +418,25 @@ public partial class MainWindow
         apply=()=>{
             DateTime? value=clear.IsChecked==true?null:date.SelectedDate??throw new FormatException(L.T("Choose a deadline or select Remove deadline.","Изберете дата или отбележете премахване на крайния срок."));
             UpdateSelectedJobs(ids,j=>j with{Deadline=value});
+        };
+        return f;
+    }
+    void EditGrid(){var f=GridForm(out var apply);f.ShowForm(apply);}
+    internal Form GridForm(out Action apply)
+    {
+        var s=Plan.Settings;
+        var f=new Form(this,L.T("Grid settings","Настройки на мрежата"));
+        var grid=f.Check("Grid lines",s.Grid);
+        var rows=f.Check(L.T("Rows in both panes","Редове в двата панела"),s.RowLines);
+        var table=f.Check(L.T("Table columns","Колони на таблицата"),s.ColumnLines);
+        var calendar=f.Check(L.T("Calendar intervals","Интервали на календара"),s.CalendarLines);
+        var colour=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),s.GridColour);
+        f.Hint(L.T("Turn off grid lines to hide all three types without losing your settings.",
+            "Изключете мрежата, за да скриете трите вида линии и да запазите настройките им."));
+        apply=()=>{
+            var next=s with{Grid=grid.IsChecked==true,RowLines=rows.IsChecked==true,ColumnLines=table.IsChecked==true,CalendarLines=calendar.IsChecked==true,GridColour=colour.Text.Trim()};
+            if(!next.Grid&&!next.RowLines&&!next.ColumnLines&&!next.CalendarLines)next=next with{RowLines=s.RowLines,ColumnLines=s.ColumnLines,CalendarLines=s.CalendarLines};
+            next.Validate();if(next!=s)Configure(next);
         };
         return f;
     }
