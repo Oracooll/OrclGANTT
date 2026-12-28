@@ -16,6 +16,8 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
 {
     public bool Exact {get;init;}
     public bool Exclude {get;init;}
+    public string DateField {get;init;}="Overlap";
+    internal string DateLabel()=>DateField=="Overlap"?L.T("Overlapping tasks","Застъпващи се задачи"):L.Tr(DateField);
     bool Matches(string value)=>Exclude!=(Exact?value.Equals(Term,StringComparison.CurrentCultureIgnoreCase):value.Contains(Term,StringComparison.CurrentCultureIgnoreCase));
     public void ValidatePeriod()
     {
@@ -27,7 +29,11 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
     {
         ValidatePeriod();
         bool dated=From!=null||Through!=null;
-        bool match(Row r)=>(!dated||!r.Summary&&(From==null||r.Finish.Date>=From.Value.Date)&&(Through==null||r.Start.Date<=Through.Value.Date))&&
+        bool InRange(DateTime? date)=>date.HasValue&&(From==null||date.Value.Date>=From.Value.Date)&&(Through==null||date.Value.Date<=Through.Value.Date);
+        bool Period(Row r)=>!dated||!r.Summary&&(DateField switch{
+            "Start"=>InRange(r.Start),"Finish"=>InRange(r.Finish),"Deadline"=>InRange(r.Job.Deadline),
+            _=>(From==null||r.Finish.Date>=From.Value.Date)&&(Through==null||r.Start.Date<=Through.Value.Date)});
+        bool match(Row r)=>Period(r)&&
             Matches(r.Text(Field))&&(Status switch{
             "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
@@ -183,10 +189,12 @@ public partial class MainWindow
         var exclude=f.Check(L.T("Exclude matches","Изключи съвпаденията"),query.Exclude);
         f.Hint(L.T("By default, matches part of the text. For empty cells, select exact match and leave the value blank.",
             "По подразбиране се търси част от текста. За празни клетки изберете точно съвпадение и оставете стойността празна."));
+        string overlap=L.T("Overlapping tasks","Застъпващи се задачи");
+        var datesBy=f.Pick(L.T("Filter dates by","Период според"),query.DateField=="Overlap"?overlap:query.DateField,[overlap,"Start","Finish","Deadline"]);
         var from=f.Field(L.T("From","От"),new DatePicker{SelectedDate=query.From});
         var until=f.Field(L.T("Through","До включително"),new DatePicker{SelectedDate=query.Through});
-        f.Hint(L.T("Show tasks overlapping these dates. Leave either limit blank for an open range.",
-            "Показват се задачите, застъпващи периода. Оставете празна дата за период без съответната граница."));
+        f.Hint(L.T("Dates are inclusive. Leave both blank to ignore the date filter.",
+            "Двете дати се включват. Оставете ги празни за изглед без филтър по дата."));
         var reference=Plan.Settings.CurrentDate??DateTime.Today;
         f.Hint(L.T("Current date","Текуща дата")+"   "+reference.ToString("dd.MM.yyyy"));
         void SetPeriod(string period){
@@ -202,7 +210,9 @@ public partial class MainWindow
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
         apply=()=>{
             var next=new Query((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true,from.SelectedDate,until.SelectedDate);
-            ApplyView(next with{Exact=exact.IsChecked==true,Exclude=exclude.IsChecked==true});
+            string by=(string)datesBy.SelectedValue;
+            ApplyView(next with{Exact=exact.IsChecked==true,Exclude=exclude.IsChecked==true,
+                DateField=by==overlap||next.From==null&&next.Through==null?"Overlap":by});
         };
         return f;
     }
@@ -224,7 +234,7 @@ public partial class MainWindow
             var op=query.Exact?(query.Exclude?" ≠ ":" = "):query.Exclude?L.T(" does not contain "," не съдържа "):" · ";
             details.Add(ColumnTitle(query.Field)+op+(query.Term==""?L.T("(empty)","(празно)"):query.Term));
         }
-        if(period!="")details.Add(period);
+        if(period!="")details.Add(query.DateLabel()+" · "+period);
         details.Add(L.Tr("Sort by")+" · "+Header(query.Sort)+(query.Desc?" ↓":" ↑"));
         ChartTitle.ToolTip=new TextBlock{MaxWidth=390,TextWrapping=TextWrapping.Wrap,Text=string.Join(Environment.NewLine,details)};
     }

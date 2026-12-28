@@ -304,3 +304,7 @@ Match a whole cell value from the context menu or the filter dialog, including e
 ## 1.0.39 · Exclude matching values
 
 Exclude a value from the cell menu or invert a text match while keeping date and status filters. For nonempty cells, use exact match and exclude matches with the value left blank.
+
+## 1.0.40 · Filter by start, finish or deadline
+
+Choose which date to compare with the selected period, or show all overlapping tasks. Both boundaries are inclusive. Tasks without a deadline are omitted from deadline ranges.

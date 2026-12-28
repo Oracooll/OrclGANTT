@@ -468,6 +468,18 @@ public partial class App:Application
             {
                 var testRows=new[]{new Row(1,J("AA",2),friday,friday),new Row(2,J("AAA",12) with{Notes="X"},friday,friday)};
                 var exactDays=new Query(Field:"Days",Term:"2",From:friday,Sort:"Name",Desc:true){Exact=true};
+                var spanRows=new[]{testRows[0] with{Finish=friday.AddDays(3)},testRows[1] with{Start=friday.AddDays(-2),Job=testRows[1].Job with{Deadline=friday}}};
+                var pointFilter=new Query(From:friday,Through:friday);
+                Check(pointFilter.Show(spanRows).Length==2,"Overlap remains default");
+                Check((pointFilter with{DateField="Start"}).Show(spanRows).Single().Id==1,"Starts on boundary");
+                Check((pointFilter with{DateField="Finish"}).Show(spanRows).Single().Id==2,"Finishes on boundary");
+                var dueFilter=pointFilter with{DateField="Deadline"};
+                Check((dueFilter with{From=null}).Show(spanRows).Single().Id==2,"Deadline ignores missing values");
+                Check((dueFilter with{Through=null,Term="AAA"}).Show(spanRows).Single().Id==2,"Deadline with open end and name");
+                Check((dueFilter with{Through=null,From=null}).Show(spanRows).Length==2,"No dates disables deadline filter");
+                w.ApplyView(dueFilter);
+                var dateFieldForm=w.FilterForm(out var applyDates);applyDates();dateFieldForm.Close();
+                Check(w.ChartTitle.ToolTip is TextBlock dateTip&&dateTip.Text.Contains(dueFilter.DateLabel()),"Date field dialog roundtrip");
                 Check(exactDays.Show(testRows).Single().Id==1,"Exact days avoids partial matches");
                 Check((exactDays with{Exact=false}).Show(testRows).First().Id==2,"Partial days retains sorting");
                 Check((exactDays with{Field="Notes",Term=""}).Show(testRows).Single().Id==1,"Exact blank notes");
