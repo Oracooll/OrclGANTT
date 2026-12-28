@@ -331,6 +331,14 @@ public partial class App:Application
         Check(OrclGANTT.MainWindow.FitScale(10000,500)==(2,false),"Fit warns at minimum zoom");
         Check(OrclGANTT.MainWindow.FitScale(20,608)==(28,true),"Fit exact threshold");
         {
+            var marker=Calendar.Calculate([J("Окончателно приемане",0)]).Single();
+            var margin=Strip.LabelMargins([marker],new Prefs{Left="Name"},marker.Start,1,10,1);
+            Check(margin.Left>80&&margin.Right>80,"Measure Cyrillic milestone labels");
+            Check(Strip.LabelMargins([marker],new Prefs{Left="None",Right="None"},marker.Start,1,10,1)==(24d,24d),"No labels keep minimum padding");
+            var shortBar=Calendar.Calculate([J("A",1)]).Single();
+            Check(Strip.LabelMargins([shortBar],new Prefs{Right="None"},shortBar.Start,1,4,1).Right>24,"Allow room for outside progress");
+        }
+        {
             var recent=new Recent(Path.Combine(dir,"history"));
             for(int i=1;i<=12;i++)recent.Remember(Path.Combine(dir,i+".ogantt"));
             Check(recent.Read().Length==10&&recent.Read()[0].EndsWith("12.ogantt"),"Recent ten projects");
@@ -480,6 +488,9 @@ public partial class App:Application
             double fitBegin=(w.Plan.Rows.Min(Schedule.First)-Strip.Origin).Days*Strip.Zoom;
             double fitEnd=((w.Plan.Rows.Max(Schedule.Last)-Strip.Origin).Days+1)*Strip.Zoom;
             Check(fitBegin>=viewer.HorizontalOffset-1&&fitEnd<=viewer.HorizontalOffset+viewer.ViewportWidth+1,"Fit shows both schedule edges");
+            var margins=Strip.LabelMargins(w.Plan.Rows,w.Plan.Settings,w.Plan.Rows.Min(Schedule.First),
+                (w.Plan.Rows.Max(Schedule.Last)-w.Plan.Rows.Min(Schedule.First)).Days+1,Strip.Zoom,VisualTreeHelper.GetDpi(w.Chart).PixelsPerDip);
+            Check(fitEnd+margins.Right<=viewer.HorizontalOffset+viewer.ViewportWidth+1,"Fit includes last milestone text");
             Check(oldChoice==w.Table.SelectedItem&&w.Title==titleBefore&&leftPane.HorizontalOffset==taskOffset,"Fit preserves table and caption");
             w.Tools.SelectedIndex=5;Capture("fit-en");w.Tools.SelectedIndex=0;
             w.Zoom(4);w.UpdateLayout();leftPane.ScrollToHorizontalOffset(taskOffset);w.UpdateLayout();

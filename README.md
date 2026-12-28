@@ -240,3 +240,7 @@ Reopen one of the ten most recent project files from File → Recent projects. O
 ## 1.0.23 · Fit schedule
 
 Use View → Fit schedule to fit visible tasks, baseline dates and deadlines into the timeline. Long labels can extend beyond the edges. At minimum zoom a very long project still needs scrolling.
+
+## 1.0.24 · Fit bar labels
+
+Fit schedule now reserves space for side labels and progress outside short bars. In narrow panes the dates take priority.

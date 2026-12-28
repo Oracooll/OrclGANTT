@@ -26,6 +26,38 @@ public partial class Strip:FrameworkElement
     static double Begin(Row r)=>DisplayStart(r) is DateTime start?X(start)+(r.Job.Days==0?-7:0):X(r.Start)+(r.Job.Days==0?Zoom*.5-7:1);
     static double End(Row r)=>r.Job.Days==0?Begin(r)+14:DisplayEnd(r) is DateTime finish?Math.Max(Begin(r)+3,X(finish)):X(r.Finish)+Zoom-1;
     public static double Size {get;private set;}=38;
+    internal static string RightText(Row r,BarLabels labels,bool outside)
+    {
+        string suffix=r.Text(labels.Right),middle=r.Text(labels.Center);
+        if(outside&&middle!=""&&middle!=suffix&&(!r.Summary&&r.Job.Days>0||r.Job.Labels?.Center is not (null or "Default")))
+            suffix=suffix==""?middle:middle+"  ·  "+suffix;
+        return suffix;
+    }
+    internal static (double Left,double Right) LabelMargins(Row[] rows,Prefs settings,DateTime first,int days,int zoom,double dpi)
+    {
+        double left=24,right=24;
+        var face=new Typeface("Segoe UI Semibold");
+        var cache=new Dictionary<string,double>();
+        double Measure(string text){
+            if(string.IsNullOrWhiteSpace(text))return 0;
+            if(cache.TryGetValue(text,out double width))return width;
+            var ft=new FormattedText(text.Replace('\n',' ').Replace('\r',' '),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,face,11,Brushes.Black,dpi);
+            return cache[text]=Math.Min(230,ft.WidthIncludingTrailingWhitespace+2)+22;
+        }
+        foreach(var row in rows){
+            double before=(row.Start-first).Days*zoom,after=(days-1-(row.Finish-first).Days)*zoom;
+            if(before>=252&&after>=252)continue;
+            var labels=row.Job.LabelsFor(settings);
+            if(before<252)left=Math.Max(left,Measure(row.Text(labels.Left))-before);
+            if(after<252){
+                var middle=row.Text(labels.Center);
+                bool outside=row.Summary||row.Job.Days==0||row.ClockStart!=null||row.Breaks.Length>0||zoom>=360||
+                    ((row.Finish-row.Start).Days+1)*zoom-2<Math.Max(34,middle.Length*6+5);
+                right=Math.Max(right,Measure(RightText(row,labels,outside))-after);
+            }
+        }
+        return (Math.Ceiling(left),Math.Ceiling(right));
+    }
     public static void Layout(Prefs s,Row[] rows)
     {
         Settings=s;week=new(s);routes.Clear();spans.Clear();indices.Clear();brushes.Clear();
@@ -189,10 +221,7 @@ public partial class Strip:FrameworkElement
             dc.DrawLine(new Pen(marker,1.5),new(x,1),new(x,mid-h/2));
             dc.DrawLine(new Pen(marker,2),new(x-4,2),new(x,7));dc.DrawLine(new Pen(marker,2),new(x+4,2),new(x,7));
         }
-        string suffix=r.Text(labels.Right),middle=r.Text(labels.Center);
-        if(outside&&middle!=""&&middle!=suffix&&(!r.Summary&&r.Job.Days>0||r.Job.Labels?.Center is not (null or "Default")))
-            suffix=suffix==""?middle:middle+"  ·  "+suffix;
-        Label(r.Text(labels.Left),left-12,mid,2,mask:true);Label(suffix,right+12,mid,mask:true);
+        Label(r.Text(labels.Left),left-12,mid,2,mask:true);Label(RightText(r,labels,outside),right+12,mid,mask:true);
         Label(r.Text(labels.Above),center,mid-h/2-9,1,mask:true);Label(r.Text(labels.Below),center,mid+h/2+12,1,mask:true);
     }
 }

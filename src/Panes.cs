@@ -132,8 +132,23 @@ public partial class MainWindow
         var view=Find<ScrollViewer>(Chart)!;
         var (zoom,fits)=FitScale(days,view.ViewportWidth);
         double pad=fits?(view.ViewportWidth-days*zoom)/2:0;
+        bool clipped=fits;
+        if(fits){
+            double dpi=System.Windows.Media.VisualTreeHelper.GetDpi(Chart).PixelsPerDip;
+            foreach(var candidate in Levels.Reverse()){
+                if(candidate>zoom)continue;
+                var (left,right)=Strip.LabelMargins(rows,Plan.Settings,first,days,candidate,dpi);
+                double spare=view.ViewportWidth-days*candidate-left-right;
+                if(spare<0)continue;
+                zoom=candidate;pad=left+spare/2;clipped=false;
+                double missing=left-(first-Strip.Origin).Days*zoom;
+                if(missing>0)Strip.Origin=Strip.Origin.AddDays(-7*Math.Ceiling(missing/(7*zoom)));
+                break;
+            }
+        }
         ApplyZoom(zoom,Math.Max(0,(first-Strip.Origin).Days*zoom-pad));
         UpdateCaption();
+        if(clipped)Status.Text=L.T("Dates fit. Widen the chart to see long labels.","Датите се побират. Разширете графика за дългите надписи.");
         if(!fits)Status.Text=L.T("Minimum zoom reached. Scroll or filter to see the rest.",
             "Достигнат е минималният мащаб. Превъртете или филтрирайте, за да видите останалото.");
     }
