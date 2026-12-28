@@ -64,6 +64,7 @@ public static class L
         ["Project"]="Проект",
         ["Format"]="Формат",
         ["Help"]="Помощ",
+        ["Shortcuts"]="Бързи клавиши",
         ["New"]="Нов",
         ["Open"]="Отвори",
         ["Restore backup"]="Възстанови копие",

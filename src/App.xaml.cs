@@ -1511,6 +1511,18 @@ public partial class App:Application
             var styleForm=w.StylesForm(out var applyStyle);applyStyle();styleForm.Close();
             Check(w.Plan.Settings.MilestoneShape=="Circle","Symbol style dialog");
             Check(w.Plan.Settings.SummaryShape=="Rounded"&&Store.Load(db).Settings.SummaryShape=="Rounded","Summary shape persists");
+            var stateBeforeHelp=w.Plan.Current;
+            var guide=w.ShortcutsForm();
+            var guideSearch=Walk([guide]).OfType<TextBox>().Single();
+            var guideEntries=Walk([guide]).OfType<ListBox>().Single();
+            int totalEntries=guideEntries.Items.Count;
+            guideSearch.Text=" ctrl+shift+v ";
+            Check(guideEntries.Items.Count==1&&guideEntries.Items[0].ToString()!.Contains("Ctrl+Shift+V"),"Shortcut lookup ignores case and spaces");
+            guideSearch.Text="xyz098";
+            Check(guideEntries.Items[0].ToString()==L.T("No matches","Няма съвпадения"),"Shortcut empty result");
+            guideSearch.Text="";
+            Check(totalEntries>20&&guideEntries.Items.Count==totalEntries,"Restore full shortcut guide");
+            guide.Close();Check(ReferenceEquals(stateBeforeHelp,w.Plan.Current),"Help leaves project untouched");
             Capture("circle-milestones");
             Check(w.Legend.Text.Contains("●")&&!w.Legend.Text.Contains("◆"),"Screen legend matches milestone symbol");
             w.Pages(new(Across:1)).WritePdf("schedule-circle-milestones.pdf");

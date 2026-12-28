@@ -544,3 +544,7 @@ Use Dependency arrows to show one link type or links between critical tasks only
 ## 1.0.99 · Summary bar shapes
 
 Choose a bracket, a thin line or a rounded bar for summaries in Bar styles. The screen legend follows the shape. Older versions can discard this setting.
+
+## 1.0.100 · Searchable shortcut guide
+
+Press F1 or open Help and Shortcuts to search for keyboard commands and mouse gestures. Finish editing a cell before using task shortcuts.

@@ -54,6 +54,7 @@ public partial class MainWindow:Window
         Group(Formats,"Grid",("Columns",0xE8A1,Columns),("Default",0xE777,ResetFormat));
         Group(Views,"Outline",("Expand all",0xE70D,()=>FoldAll(false)),("Collapse all",0xE70E,()=>FoldAll(true)),("Show level",0xE8FD,()=>{var f=LevelForm(out var apply);f.ShowForm(apply);}),("Find",0xE721,FindTask));
         Group(HelpBar,"Language",("Български",0xE774,()=>LanguageSwitch(true)),("English",0xE774,()=>LanguageSwitch(false)));
+        Group(HelpBar,"Help",("Shortcuts",0xE897,ShowShortcuts));
         Group(HelpBar,"Updates",("Check for updates",0xE895,UpdateCheck),("Previous versions",0xE7A7,Previous),("About",0xE946,About));
         Group(DataPanel,"Copy and paste",("Copy",0xE8C8,CopyRows),("Paste",0xE77F,PasteRows),
             ("Paste cells",0xE8B1,()=>PasteCells(Table.CurrentItem as Row,Table.CurrentColumn?.SortMemberPath)));
@@ -144,8 +145,51 @@ public partial class MainWindow:Window
         }
         return false;
     }
+    void ShowShortcuts()=>ShortcutsForm().ShowDialog();
+    internal Form ShortcutsForm()
+    {
+        var f=new Form(this,"Shortcuts"){Width=Math.Min(660,SystemParameters.WorkArea.Width*.94)};
+        var search=f.Text(L.T("Key or action","Клавиш или действие"),"");
+        var list=new ListBox{Height=Math.Min(440,SystemParameters.WorkArea.Height*.54)};
+        f.Add(list);
+        string[] lines=[
+            "F1    "+L.Tr("Shortcuts"),
+            "F5    "+L.T("Show the selected task on the chart","Покажи избраната задача на диаграмата"),
+            "Ctrl+G    "+L.Tr("Go to ID"),
+            "Ctrl+Home / Ctrl+End    "+L.T("First / last visible task","Първа / последна видима задача"),
+            "Ctrl+F    "+L.Tr("Find"),"Ctrl+H    "+L.T("Replace","Замяна"),
+            "F3 / Shift+F3    "+L.T("Next / previous match","Следващо / предишно съвпадение"),
+            "Insert / Delete    "+L.Tr("Add task")+" / "+L.Tr("Delete"),
+            "F2 / Enter    "+L.T("Edit a cell in the table","Редактиране на клетка в таблицата"),
+            "Alt+Shift+← / →    "+L.Tr("Outdent")+" / "+L.Tr("Indent"),
+            "Alt+Shift+↑ / ↓    "+L.Tr("Move up")+" / "+L.Tr("Move down"),
+            "Ctrl+D    "+L.T("Fill down in the selected column","Попълване надолу в избраната колона"),
+            "Ctrl+C / Ctrl+V    "+L.Tr("Copy")+" / "+L.Tr("Paste"),
+            "Ctrl+Shift+V    "+L.Tr("Paste cells"),
+            "Ctrl+Z / Ctrl+Y    "+L.Tr("Undo")+" / "+L.Tr("Redo"),
+            "Ctrl+N / Ctrl+O / Ctrl+S    "+L.Tr("New")+" / "+L.Tr("Open")+" / "+L.Tr("Save"),
+            "Ctrl+P    "+L.Tr("Print"),
+            "Ctrl +/−    "+L.T("Zoom the chart","Мащаб на диаграмата"),
+            L.T("Ctrl + mouse wheel    Zoom over the chart","Ctrl + колелце    Мащабиране върху диаграмата"),
+            L.T("Hold middle button and drag    Pan the view","Задръж средния бутон и влачи    Преместване на изгледа"),
+            L.T("Right-click a column heading    Column settings","Десен клик върху заглавие на колона    Настройки на колоната"),
+            L.T("Double-click the pane divider    Reset widths","Двоен клик върху разделителя    Възстановяване на ширините")];
+        void Filter(){
+            var matches=lines.Where(x=>x.Contains(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)).ToArray();
+            list.ItemsSource=matches.Length>0?matches:new[]{L.T("No matches","Няма съвпадения")};
+            list.ScrollIntoView(list.Items[0]);
+        }
+        search.TextChanged+=(_,_)=>Filter();Filter();
+        f.Hint(L.T("Finish editing a cell before using task shortcuts.","Завършете редактирането на клетката преди командите за задачи."));
+        f.Add(new Button{Content=L.Tr("Close"),IsCancel=true,HorizontalAlignment=HorizontalAlignment.Right});
+        f.Loaded+=(_,_)=>search.Focus();
+        return f;
+    }
     void KeyDownHandler(object sender,KeyEventArgs e)
     {
+        if(e.Key==Key.F1&&Keyboard.Modifiers==ModifierKeys.None&&!busy&&editing==null){
+            e.Handled=true;Run(ShowShortcuts);return;
+        }
         if(e.OriginalSource is TextBox)return;
         if((Table.IsKeyboardFocusWithin||Chart.IsKeyboardFocusWithin)&&OutlineShortcut(e.Key==Key.System?e.SystemKey:e.Key,Keyboard.Modifiers)){
             e.Handled=true;return;
