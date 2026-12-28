@@ -500,3 +500,7 @@ Search notes, custom fields and other task values with exact or case-sensitive m
 ## 1.0.88 · Replace text with preview
 
 Use Ctrl+H to preview replacements in task names, notes or custom text fields before applying them. Limit changes to selected or visible tasks or choose the entire project. One undo restores every replacement.
+
+## 1.0.89 · Choose replacements
+
+Check individual preview rows to control which replacements are applied. The counter shows the number selected and the total. Empty selections leave the project unchanged.

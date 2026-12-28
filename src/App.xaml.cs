@@ -1219,9 +1219,27 @@ public partial class App:Application
             Check(!w.Plan.CanUndo&&Walk([replaceForm]).OfType<ListBox>().Single().Items.Count==2,"Preview only selected rows without changes");
             edits[1].Text="X";
             try{replaceApply();throw new Exception("Outdated replacement");}catch(FormatException){Check(!w.Plan.CanUndo,"Replacement edits invalidate preview");}
-            PreviewReplace();replaceApply();replaceForm.Close();
+            PreviewReplace();
+            var proposed=Walk([replaceForm]).OfType<ListBox>().Single().Items.Cast<OrclGANTT.MainWindow.Replacement>().ToArray();
+            var includeAll=Walk([replaceForm]).OfType<CheckBox>().Last();
+            Check(proposed.All(x=>x.Include)&&includeAll.IsChecked==true,"Preview initially includes all changes");
+            proposed[1].Include=false;
+            Check(includeAll.IsChecked==null,"Mixed preview check state");
+            proposed[0].Include=false;
+            try{replaceApply();throw new Exception("Empty replacement selection");}catch(FormatException){Check(!w.Plan.CanUndo&&includeAll.IsChecked==false,"Reject empty replacement selection");}
+            includeAll.IsChecked=true;includeAll.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            Check(proposed.All(x=>x.Include),"Reselect all changes");
+            replaceApply();replaceForm.Close();
             Check(w.Plan.Jobs.Select(j=>j.Name).SequenceEqual(["X","AB","XC"])&&w.Plan.Jobs[2].Notes=="A","Replace selection preserves other fields");
             w.Plan.Back(false);Check(w.Plan.Jobs[0].Name=="A"&&w.Plan.Jobs[2].Name=="AC","Undo replacements in one step");
+            w.Refresh(0);
+            var subsetForm=w.ReplaceForm(out var applySubset);
+            var inputsSubset=Walk([subsetForm]).OfType<TextBox>().ToArray();
+            inputsSubset[0].Text="A";inputsSubset[1].Text="B";
+            Walk([subsetForm]).OfType<Button>().Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ((OrclGANTT.MainWindow.Replacement)Walk([subsetForm]).OfType<ListBox>().Single().Items[1]).Include=false;
+            applySubset();subsetForm.Close();
+            Check(w.Plan.Jobs.Select(j=>j.Name).SequenceEqual(["B","AB","BC"]),"Skip unchecked preview row");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);
