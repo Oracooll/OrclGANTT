@@ -132,6 +132,28 @@ public partial class MainWindow
         }
         Paint(Chart);Enable();
     }
+    DateTime LastChartDate=>Strip.Origin.AddDays(Math.Max(0,Math.Floor(Timeline.Width.Value/Strip.Zoom)-1));
+    internal void CenterDate(DateTime? date)
+    {
+        if(date==null||date.Value.Date<Strip.Origin||date.Value.Date>LastChartDate)
+            throw new FormatException(L.T("Choose a date in the timeline.","Изберете дата в обхвата на графика."));
+        var view=Find<ScrollViewer>(Chart)!;
+        double center=((date.Value.Date-Strip.Origin).Days+.5)*Strip.Zoom;
+        Scroll(Math.Clamp(center-view.ViewportWidth/2,0,view.ScrollableWidth));
+    }
+    internal Form DateForm(out Action apply)
+    {
+        var f=new Form(this,"Go to date");
+        var view=Find<ScrollViewer>(Chart)!;
+        var current=Strip.Origin.AddDays(Math.Floor((view.HorizontalOffset+view.ViewportWidth/2)/Strip.Zoom));
+        var day=f.Field(L.T("Date","Дата"),new DatePicker{DisplayDateStart=Strip.Origin,DisplayDateEnd=LastChartDate,
+            SelectedDate=current>LastChartDate?LastChartDate:current});
+        f.Hint(L.T("Timeline","График")+$"   {Strip.Origin:dd.MM.yyyy} – {LastChartDate:dd.MM.yyyy}");
+        f.Loaded+=(_,_)=>day.Focus();
+        apply=()=>CenterDate(day.SelectedDate);
+        return f;
+    }
+    void GoToDate(){var f=DateForm(out var apply);f.ShowForm(apply);}
     void Scroll(double x)
     {
         initialPosition=Math.Max(0,x);

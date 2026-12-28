@@ -224,3 +224,7 @@ Use Ctrl+G or View → Go to ID to select a visible task and show its bar. Sorti
 ## 1.0.19 · Find next and previous
 
 Use Ctrl+F to search visible tasks or the entire project. F3 repeats the search and Shift+F3 goes back. Cancel preserves filters. Revealing a hidden match may clear filters and expand groups.
+
+## 1.0.20 · Go to date
+
+Choose View → Go to date or right-click the timescale to center a day in the chart. Only dates in the chart range can be selected.

@@ -103,7 +103,7 @@ public partial class MainWindow
         {
             if(heading){
                 ZoomMenu(menu);Line();
-                Commands(menu,"Calendar","BG holidays","Project information");
+                Commands(menu,"Go to date","Calendar","BG holidays","Project information");
             }else{
                 Commands(menu,"Bar styles","Timescale");
                 ZoomMenu(Sub(L.T("Zoom","Мащаб")));
@@ -112,7 +112,7 @@ public partial class MainWindow
                 Add(L.Tr("Weekends"),()=>Configure(Plan.Settings with{Shade=!Plan.Settings.Shade})).IsChecked=Plan.Settings.Shade;
                 Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
                 Commands(menu,"Show links","Show baseline","Critical path");
-                Line();Commands(menu,"Project start","Go to task","Add task","Milestone");
+                Line();Commands(menu,"Project start","Go to date","Go to task","Add task","Milestone");
             }
             return menu;
         }

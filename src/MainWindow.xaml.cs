@@ -43,7 +43,7 @@ public partial class MainWindow:Window
         Group(Tasks,"Progress",("Complete",0xE73E,Complete));
         Group(Tasks,"History",("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
         Group(Views,"Timescale",("Hourly",0xE823,()=>{Configure(Plan.Settings with{ScaleMode="Hourly",Zoom=576,GroupDays=0,MiddleTier="Auto"});GoToTask();}),("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)));
-        Group(Views,"Navigate",("Go to ID",0xE71B,GoToId),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
+        Group(Views,"Navigate",("Go to ID",0xE71B,GoToId),("Go to date",0xE787,GoToDate),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
         Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
         Group(Projects,"Schedule",("Project information",0xE946,OptionsDialog),("BG holidays",0xE787,HolidayDialog),("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
         Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Clear baseline",0xE75C,()=>Baseline(true)));

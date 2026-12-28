@@ -428,10 +428,34 @@ public partial class App:Application
         leftPane.ScrollToVerticalOffset(0);w.UpdateLayout();w.UpdateLayout();
         leftPane.ScrollToHorizontalOffset(80);w.UpdateLayout();double taskOffset=leftPane.HorizontalOffset;
         Check(taskOffset>0,"Task pane horizontal scroll");
+        {
+            var beforeDate=w.Plan.Current;var dateSelection=w.Table.SelectedItem;
+            w.CenterDate(Strip.Origin.AddDays(200));w.UpdateLayout();w.UpdateLayout();
+            Check(Math.Abs(viewer.HorizontalOffset+viewer.ViewportWidth/2-200.5*Strip.Zoom)<1.1,"Date at timeline center");
+            Check(leftPane.HorizontalOffset==taskOffset&&w.Table.SelectedItem==dateSelection&&w.Plan.Current==beforeDate,"Date jump preserves table and selection");
+            w.CenterDate(Strip.Origin);w.UpdateLayout();
+            Check(viewer.HorizontalOffset==0,"First date clamps to left edge");
+            foreach(var outside in new DateTime?[]{null,Strip.Origin.AddDays(-1),DateTime.MaxValue}){
+                try{w.CenterDate(outside);throw new Exception("Invalid date accepted");}
+                catch(FormatException){Check(viewer.HorizontalOffset==0,"Invalid date keeps position");}
+            }
+        }
         viewer.ScrollToHorizontalOffset(100);w.UpdateLayout();
         Check(viewer.HorizontalOffset>0&&leftPane.HorizontalOffset==taskOffset,"Timeline horizontal navigation");
-        void Middle(DataGrid pane,RoutedEvent action)=>pane.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
-            System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Middle){RoutedEvent=action});
+        void Middle(DataGrid pane,RoutedEvent action)
+        {
+            if(action==System.Windows.Input.Mouse.PreviewMouseDownEvent){
+                // WPF's simulated event also sees the physical buttons. Do not start a pan during a real drag.
+                var until=Environment.TickCount64+5000;
+                while(System.Windows.Input.Mouse.LeftButton==System.Windows.Input.MouseButtonState.Pressed||
+                      System.Windows.Input.Mouse.RightButton==System.Windows.Input.MouseButtonState.Pressed){
+                    if(Environment.TickCount64>until)throw new InvalidOperationException("Mouse in use during simulated pan");
+                    System.Threading.Thread.Sleep(20);
+                }
+            }
+            pane.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Middle){RoutedEvent=action});
+        }
 
         var beforePan=w.Plan.Current;
         Middle(w.Chart,System.Windows.Input.Mouse.PreviewMouseDownEvent);
@@ -441,9 +465,12 @@ public partial class App:Application
         Middle(w.Chart,System.Windows.Input.Mouse.PreviewMouseUpEvent);
         Check(!w.Chart.IsMouseCaptured,"Middle release stops pan");
         Middle(w.Table,System.Windows.Input.Mouse.PreviewMouseDownEvent);
+        Check(w.Table.IsMouseCaptured,"Middle press captures table");
         w.PanBy(new Vector(200,150));w.UpdateLayout();w.UpdateLayout();
+        for(int tick=0;tick<5&&(leftPane.HorizontalOffset!=0||viewer.VerticalOffset!=0||leftPane.VerticalOffset!=0);tick++)
+            w.UpdateLayout();
         Check(leftPane.HorizontalOffset==0&&viewer.HorizontalOffset==160&&viewer.VerticalOffset==0&&
-            leftPane.VerticalOffset==0,"Middle drag on table clamps at top left");
+            leftPane.VerticalOffset==0,$"Middle drag on table clamps at top left {leftPane.HorizontalOffset} {viewer.HorizontalOffset} {viewer.VerticalOffset} {leftPane.VerticalOffset}");
         w.Table.ReleaseMouseCapture();
         w.PanBy(new Vector(80,90));w.UpdateLayout();w.UpdateLayout();
         Check(w.Table.ReadLocalValue(FrameworkElement.CursorProperty)==DependencyProperty.UnsetValue&&leftPane.VerticalOffset==0&&beforePan==w.Plan.Current,"Lost capture ends pan without edits");
