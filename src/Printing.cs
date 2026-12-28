@@ -60,9 +60,12 @@ public partial class MainWindow
         int count=Selection().Length;
         var selected=setup.Check(L.T("Selected tasks only","Само избраните задачи")+$" ({count})",false);
         selected.IsEnabled=count>0;
+        var right=L.T("Across, then down","Надясно, после надолу");
+        var down=L.T("Down, then across","Надолу, после надясно");
+        var order=setup.Pick(L.T("Page order","Ред на страниците"),right,[right,down]);
         setup.Hint(L.T("Leave dates blank for the whole chart. Task columns repeat on each page. The range clips the timeline only.",
             "Оставете датите празни за целия график. Колоните се повтарят на всяка страница. Периодът ограничава само диаграмата."));
-        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true,selected.IsChecked==true));
+        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true,selected.IsChecked==true,(string)order.SelectedValue==down));
         setup.Buttons((L.T("Preview","Преглед"),()=>Run(()=>PreviewPages(Create()))));
         create=Create;
         return setup;
@@ -95,7 +98,7 @@ public partial class MainWindow
         }
     }
 }
-internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true,bool SelectionOnly=false);
+internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true,bool SelectionOnly=false,bool DownFirst=false);
 internal sealed class Sheets:DocumentPaginator
 {
     const int W=1200,H=848;
@@ -151,10 +154,16 @@ internal sealed class Sheets:DocumentPaginator
         try{Strip.Layout(prefsForPrint,rows);return RenderPage(page);}
         finally{Strip.Layout(prefsForPrint,screen);}
     }
+    internal (int Column,int Band) Tile(int page)
+    {
+        int bands=PageCount/across;
+        return Settings.DownFirst?(page/bands,page%bands):(page%across,page/across);
+    }
     DocumentPage RenderPage(int page)
     {
-        int top=page/across*perPage;
-        double offset=start+(page%across)*tileWidth;
+        var (column,band)=Tile(page);
+        int top=band*perPage;
+        double offset=start+column*tileWidth;
         var visual=new DrawingVisual();
         using var dc=visual.RenderOpen();
         var ink=new SolidColorBrush(Color.FromRgb(22,48,74));

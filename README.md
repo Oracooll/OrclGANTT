@@ -276,3 +276,7 @@ Use filter dates in Page setup to copy the visible date range into print preview
 ## 1.0.32 · Print selected tasks
 
 Print or export just the selected rows in their current order with original task IDs. Page setup shows the selection count and disables this option when nothing is selected.
+
+## 1.0.33 · Choose print page order
+
+Print all task rows for each time period before moving to the next period, or keep the original horizontal order. Preview and PDF use the same page order as printing.

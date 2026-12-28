@@ -796,6 +796,23 @@ public partial class App:Application
             Check(ReferenceEquals(originalPlan,w.Plan.Current),"Printing does not change plan");
             var a3Pages=w.Pages(new PrintSettings(true,pdfStart,pdfStart.AddDays(28),2));
             Check(a3Pages.PageCount>=2&&a3Pages.PageCount%2==0,"A3 two pages wide");
+            {
+                var blocks=Enumerable.Range(1,43).Select(i=>new Job("Task "+i,pdfStart,4,0,[])).ToArray();
+                w.Reset(blocks,null,true,new Prefs{Zoom=10,RowSize=40});
+                var horizontal=w.Pages(new(Across:3));
+                var vertical=w.Pages(new(Across:3,DownFirst:true));
+                Check(horizontal.PageCount==vertical.PageCount&&vertical.PageCount>=9,"Print order preserves page count");
+                Check(horizontal.Tile(1)==(1,0)&&vertical.Tile(1)==(0,1),"Page order direction");
+                int bands=vertical.PageCount/3;
+                Check(vertical.Tile(bands)==(1,0)&&vertical.Tile(vertical.PageCount-1)==(2,bands-1),"Print order wraps and reaches last band");
+                var tiles=Enumerable.Range(0,vertical.PageCount).Select(vertical.Tile).ToHashSet();
+                Check(tiles.Count==vertical.PageCount&&tiles.SetEquals(Enumerable.Range(0,horizontal.PageCount).Select(horizontal.Tile)),"Every tile printed once");
+                var oneColumn=w.Pages(new(Across:1,DownFirst:true));
+                Check(oneColumn.PageCount==bands&&oneColumn.Tile(bands-1)==(0,bands-1),"Single-column page order");
+                vertical.WritePdf("schedule-down.pdf");
+                Check(new FileInfo("schedule-down.pdf").Length>5000,"Down first multi-page PDF");
+                w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
+            }
             a3Pages.WritePdf("schedule-a3.pdf");
             Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes("schedule-a3.pdf")).Contains("/MediaBox [0 0 1191 842]"),"Landscape A3 media box");
             using var pagePreview=a3Pages.GetPage(0);
