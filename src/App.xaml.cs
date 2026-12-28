@@ -705,6 +705,20 @@ public partial class App:Application
         w.Reset([J("First",3),J("Second",2),J("Third",2).Link("1,2")],null,true);
         var linkMenu=w.LinkMenu([(1,3)]);
         {
+            var beforeJump=w.Plan.Current;
+            MenuItem[] Targets(Row source,bool bar)=>w.BuildMenu(bar,false,bar?w.Timeline:nameCol,source,bar,0).Items.OfType<MenuItem>()
+                .Single(m=>Equals(m.Header,L.T("Go to linked task","Към свързана задача"))).Items.OfType<MenuItem>().ToArray();
+            var previous=Targets(w.Plan.Rows[2],true);
+            Check(previous.Length==2&&previous[0].Header.ToString()!.Contains("FS"),"Multiple predecessors on bar");
+            previous[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(ReferenceEquals(w.Table.SelectedItem,w.Plan.Rows[0]),"Jump to predecessor");
+            Targets(w.Plan.Rows[0],false).Single().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(ReferenceEquals(w.Table.SelectedItem,w.Plan.Rows[2])&&ReferenceEquals(beforeJump,w.Plan.Current),"Jump to successor without edits");
+            w.ApplyView(new(Term:"Third"));
+            Check(Targets(w.Plan.Rows[2],true).All(m=>!m.IsEnabled),"Hidden targets disabled");
+            w.ApplyView(new());
+        }
+        {
             var linkEditor=w.LinkEditor(2,out var saveLinks);
             linkEditor.WindowStartupLocation=WindowStartupLocation.Manual;linkEditor.Left=-10000;linkEditor.Top=-10000;linkEditor.ShowInTaskbar=false;
             linkEditor.Show();linkEditor.UpdateLayout();

@@ -158,6 +158,25 @@ public partial class MainWindow
         {
             Add(L.T("Task information…","Данни за задачата…"),()=>OpenDetails(row));
             Add(L.T("Task notes…","Бележки по задачата…"),()=>EditJob(-1,notesOnly:true));
+            if(row.Job.Edges.Length+row.Successors.Length>0){
+                var related=Sub(L.T("Go to linked task","Към свързана задача"));
+                var visible=VisibleJobs().Select(r=>r.Id).ToHashSet();
+                void Target(int id,Edge edge,bool before){
+                    var task=Plan.Rows[id-1];
+                    string name=task.Job.Name.Replace('\r',' ').Replace('\n',' ');
+                    string type=edge.Lag==0?edge.Type:edge.ToString()[edge.Id.ToString().Length..];
+                    string direction=before?L.T("Predecessor","Предшественик"):L.T("Successor","Следваща задача");
+                    string hidden=visible.Contains(id)?"":L.T(" (hidden)"," (скрита)");
+                    var item=Add($"{direction}  #{id}  ·  {type}{hidden}   "+(name.Length>38?name[..37]+"…":name).Replace("_","__"),
+                        ()=>JumpToPosition(PositionById(id.ToString(),Table.Items.Cast<Row>())),related,visible.Contains(id));
+                    item.ToolTip=visible.Contains(id)?name:L.T("Clear filters or expand groups first.","Първо изчистете филтрите или разгънете групите.");
+                    ToolTipService.SetShowOnDisabled(item,true);
+                }
+                foreach(var edge in row.Job.Edges)Target(edge.Id,edge,true);
+                if(row.Job.Edges.Length>0&&row.Successors.Length>0)related.Items.Add(new Separator());
+                foreach(int id in row.Successors.Distinct())
+                    foreach(var edge in Plan.Rows[id-1].Job.Edges.Where(e=>e.Id==row.Id))Target(id,edge,false);
+            }
             if(!row.Summary)
             {
                 Commands(menu,"Details","Working time");

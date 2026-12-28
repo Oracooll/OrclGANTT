@@ -324,3 +324,7 @@ Remaining days, late dates, costs, hours and variances now sort by their values 
 ## 1.0.44 · Find tasks with missing links
 
 Filter tasks without predecessors, without successors or without any dependencies. Links to tasks hidden by other filters still count.
+
+## 1.0.45 · Navigate linked tasks
+
+Right-click a task or its bar to jump to a predecessor or successor by name and link type. Hidden targets are marked and disabled to preserve filters and collapsed groups.
