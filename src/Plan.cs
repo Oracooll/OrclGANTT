@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace OrclGANTT;
 
 
-public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost);
+public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost,DateTime? ClockStart=null,DateTime? ClockFinish=null);
 public record Pause(int After,int Gap);
 public record Prefs
 {
@@ -146,6 +146,10 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
     public string Indicator {get;set;}="";
     public string Wbs {get;set;}="";
     public decimal? ReferenceCost {get;init;}
+    public Snapshot? Reference {get;init;}
+    public double? StartDelta=>(ClockStart-Reference?.ClockStart)?.TotalHours;
+    public double? FinishDelta=>(ClockFinish-Reference?.ClockFinish)?.TotalHours;
+    public bool Delayed=>!Summary&&Job.Progress<100&&(Job.Progress<Expected||FinishDelta>0||Finish>Job.BaseFinish);
     public DateTime AsOf {get;init;}=DateTime.Today;
     public int Threshold {get;init;}
     public DateTime LateStart {get;init;}
@@ -173,6 +177,8 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Constraint"=>L.Tr(Job.Rule),"Constraint date"=>Job.Limit?.ToString("dd.MM.yyyy")??"",
         "Hours"=>Summary?"":Shifts.Hours(Job).ToString("0.####"),
         "Slack hours"=>Summary?"":((SlackMinutes??Slack*Job.ShiftMinutes)/60m).ToString("0.##"),
+        "Start variance (h)"=>StartDelta?.ToString("+0.##;-0.##;0")??"",
+        "Finish variance (h)"=>FinishDelta?.ToString("+0.##;-0.##;0")??"",
         "Free hours"=>Summary?"":((FreeMinutes??FreeSlack*Job.ShiftMinutes)/60m).ToString("0.##"),
         "Start time"=>ClockStart?.ToString("HH:mm")??(Summary?"":Shifts.Time(Job.ShiftStart)),
         "Finish time"=>ClockFinish is DateTime clock?(clock.Date>Finish?"24:00":clock.ToString("HH:mm")):Summary?"":Shifts.Time(Job.ShiftStart+(Job.Days==0?0:Job.TailMinutes==0?Job.ShiftMinutes:Job.TailMinutes)),
@@ -279,7 +285,7 @@ public class Plan:ObservableObject
     }
     public void Baseline(bool clear)=>Set(Jobs.Select((j,i)=>{
         var slots=(Snapshot?[])j.Plans.Clone();var r=Rows[i];
-        slots[Settings.Slot]=clear?null:new Snapshot(r.Start,r.Finish,r.Job.Days,r.Job.Cost);
+        slots[Settings.Slot]=clear?null:new Snapshot(r.Start,r.Finish,r.Job.Days,r.Job.Cost,r.ClockStart,r.ClockFinish);
         return j with{Plans=slots,BaseStart=clear?null:r.Start,BaseFinish=clear?null:r.Finish};
     }).ToArray());
     public void SelectSlot(int slot)
@@ -307,7 +313,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=14=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=15=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -321,7 +327,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

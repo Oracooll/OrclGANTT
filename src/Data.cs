@@ -19,9 +19,10 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
         bool match(Row r)=>r.Text(Field).Contains(Term,StringComparison.CurrentCultureIgnoreCase)&&(Status switch{
             "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
-            "Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
+            "Delayed"=>r.Delayed,"Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
         object? key(Row r)=>Sort switch{"ID" or "WBS"=>r.Id,"Days"=>r.Job.Days,"Start"=>r.Start,"Finish"=>r.Finish,
             "Deadline"=>r.Job.Deadline,"Fixed cost"=>r.Job.Cost,"Expected"=>r.Expected,"Free slack"=>r.FreeSlack,"Actual start"=>r.Job.ActualStart,"Actual finish"=>r.Job.ActualFinish,"Progress"=>r.Job.Progress,"Number"=>r.Job.Number,"Slack"=>r.Slack,"Baseline start"=>r.Job.BaseStart,
+            "Start variance (h)"=>r.StartDelta,"Finish variance (h)"=>r.FinishDelta,
             "Baseline finish"=>r.Job.BaseFinish,"Variance"=>(r.Finish-r.Job.BaseFinish)?.Days,"Constraint date"=>r.Job.Limit,_=>r.Text(Sort)};
         var parent=new int[32];var children=new Dictionary<int,List<Row>>();
         foreach(var r in rows)
@@ -151,7 +152,7 @@ public partial class MainWindow
     void FilterDialog()
     {
         var f=new Form(this,"Filter & sort");
-        var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Missed deadline"]);
+        var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline"]);
         var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text("Contains",query.Term);
         var sort=f.Pick("Sort by",query.Sort,["ID",..Fields.All]);var desc=f.Check("Descending",query.Desc);
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));

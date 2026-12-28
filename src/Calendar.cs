@@ -178,7 +178,7 @@ public static class Calendar
             int p=(int)Math.Round(weight==0?leaves.Average(r=>r.Job.Progress):leaves.Sum(r=>(double)r.Job.Days*r.Job.Progress)/weight);
             rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f),Spent=leaves.All(x=>x.Job.Spent.HasValue)?leaves.Sum(x=>x.Job.Spent):null,Cost=leaves.Sum(x=>x.Job.Cost)},s,f,0,true){ClockStart=leaves.Min(x=>x.ClockStart),ClockFinish=leaves.Max(x=>x.ClockFinish)};
         }
-        foreach(var i in Enumerable.Range(0,n))rows[i]=rows[i] with{ReferenceCost=jobs[i].Plans[prefs.Slot]?.Cost};
+        foreach(var i in Enumerable.Range(0,n))rows[i]=rows[i] with{ReferenceCost=jobs[i].Plans[prefs.Slot]?.Cost,Reference=jobs[i].Plans[prefs.Slot]};
         int[] levels=new int[32];
         foreach(var r in rows){int l=r.Job.Level;levels[l]++;Array.Clear(levels,l+1,31-l);r.Wbs=string.Join(".",levels.Take(l+1));}
         var expression=Calculation.Parse(prefs);

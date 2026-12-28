@@ -102,7 +102,18 @@ public partial class Strip:FrameworkElement
         double today=X(s.CurrentDate??DateTime.Today);
         if(s.Today&&today>=0&&today<ActualWidth)dc.DrawRectangle(Brushes.Coral,null,new Rect(today,0,2,ActualHeight));
         if(s.ProgressLine&&s.StatusDate is DateTime asOf&&X(asOf)>=0&&X(asOf)<ActualWidth)
-            dc.DrawLine(new Pen(Brushes.Purple,1.5){DashStyle=DashStyles.Dash},new(X(asOf)+Zoom,0),new(X(asOf)+Zoom,ActualHeight));
+        {
+            double statusX=X(asOf)+Zoom;
+            var pen=new Pen(Brushes.Purple,1.5);
+            if(Item is Row {Id:>0,Summary:false} point&&point.Job.Progress<100&&point.Job.Progress!=point.Expected)
+            {
+                double actual=point.ProgressAt is DateTime clock?X(clock):Begin(point)+(End(point)-Begin(point))*point.Job.Progress/100;
+                var vertex=new Point(actual,ActualHeight/2);
+                dc.DrawLine(pen,new Point(statusX,0),vertex);
+                dc.DrawLine(pen,vertex,new Point(statusX,ActualHeight));
+            }
+            else dc.DrawLine(pen,new(statusX,0),new(statusX,ActualHeight));
+        }
         if(Item is not Row r||r.Id==0)return;
         double left=Begin(r),right=End(r),mid=ActualHeight/2,h=s.Height;
         if(indices.TryGetValue(r.Id,out int pos))
@@ -121,7 +132,11 @@ public partial class Strip:FrameworkElement
             }
         }
         if(s.Baseline&&r.Job.BaseStart is DateTime bs&&r.Job.BaseFinish is DateTime bf)
-            dc.DrawRectangle(Brushes.SlateGray,null,new Rect(X(bs),mid+h/2+2,Math.Max(3,X(bf)+Zoom-X(bs)),3));
+        {
+            double baselineStart=X(r.Reference?.ClockStart??bs);
+            double baselineEnd=r.Reference?.ClockFinish is DateTime timestamp?X(timestamp):X(bf)+Zoom;
+            dc.DrawRectangle(Brushes.SlateGray,null,new Rect(baselineStart,mid+h/2+2,Math.Max(3,baselineEnd-baselineStart),3));
+        }
 
         double width=Math.Max(3,right-left),center=left+width/2;
         var labels=r.Job.LabelsFor(s);

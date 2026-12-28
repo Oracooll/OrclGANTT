@@ -45,6 +45,20 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var hourBaseline=new Plan();
+            var initial=Shifts.Assign(J("Baseline",1),2,480,8,false);
+            hourBaseline.Set([initial],true,new Prefs{Hourly=true,StatusDate=friday.AddDays(-1)});
+            Check(hourBaseline.Rows[0].FinishDelta==null,"Missing hourly baseline stays blank");
+            hourBaseline.Baseline(false);
+            hourBaseline.Change(0,hourBaseline.Jobs[0] with{StartOffset=90});
+            Check(hourBaseline.Rows[0].StartDelta==1.5&&hourBaseline.Rows[0].FinishDelta==1.5,"Hourly baseline records elapsed variance");
+            Check(new Query(Status:"Delayed").Show(hourBaseline.Rows).Length==1,"Delayed filter includes late baseline");
+            hourBaseline.SelectSlot(1);
+            Check(hourBaseline.Rows[0].FinishDelta==null&&!hourBaseline.Rows[0].Delayed,"Switch to empty baseline");
+            hourBaseline.SelectSlot(0);
+            Check(hourBaseline.Rows[0].FinishDelta==1.5,"Restore hourly baseline slot");
+        }
+        {
             var intervalsJob=Shifts.Assign(J("Morning",1),3,480,8,false) with{
                 Intervals="*=08:00-12:00,13:00-17:00\n5=08:00-12:00,13:00-16:00\n2026-12-28=09:00-11:00",StartOffset=180};
             var testPeriods=Calendar.Calculate([intervalsJob,intervalsJob.Link("1") with{StartOffset=0}]);
