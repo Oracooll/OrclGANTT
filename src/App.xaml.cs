@@ -759,6 +759,24 @@ public partial class App:Application
         Check(File.ReadAllBytes("schedule-test.pdf").Length>5000,"PDF export");
         {
             var pdfStart=w.Plan.Rows.Min(r=>r.Start);
+            var originalPlan=w.Plan.Current;
+            var printPeriod=new Query(From:pdfStart,Through:pdfStart.AddDays(6));
+            w.ApplyView(printPeriod);
+            var setupWindow=w.PageSetup(out var createPrint,out var copyPeriod,out var clearPeriod);
+            Check(createPrint().Settings.From==null&&createPrint().Settings.To==null,"Page setup does not apply filters implicitly");
+            copyPeriod();var weeklyPages=createPrint();
+            Check(weeklyPages.Settings.From==pdfStart&&weeklyPages.Settings.To==printPeriod.Through,"Copy filter dates to print");
+            weeklyPages.WritePdf("schedule-period.pdf");
+            Check(File.ReadAllBytes("schedule-period.pdf").Length>5000,"PDF with filter dates");
+            clearPeriod();
+            Check(createPrint().Settings.From==null&&createPrint().Settings.To==null&&w.ChartTitle.Text.Contains(printPeriod.PeriodLabel()),"Clear print range preserves filter");
+            setupWindow.Close();
+            w.ApplyView(printPeriod with{Through=null});
+            var openSetup=w.PageSetup(out var openPrint,out var copyOpen,out _);copyOpen();
+            Check(openPrint().Settings.From==pdfStart&&openPrint().Settings.To==null,"Open print period");
+            openSetup.Close();
+            w.ApplyView(new());
+            Check(ReferenceEquals(originalPlan,w.Plan.Current),"Printing does not change plan");
             var a3Pages=w.Pages(new PrintSettings(true,pdfStart,pdfStart.AddDays(28),2));
             Check(a3Pages.PageCount>=2&&a3Pages.PageCount%2==0,"A3 two pages wide");
             a3Pages.WritePdf("schedule-a3.pdf");

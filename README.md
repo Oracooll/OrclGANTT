@@ -268,3 +268,7 @@ In the filter dialog choose today, this week, next week or this month relative t
 ## 1.0.30 · View active filters
 
 The chart heading shows the active period and row count. Hover for filter details or clear the view in one click. The row count includes visible summaries.
+
+## 1.0.31 · Print the filtered period
+
+Use filter dates in Page setup to copy the visible date range into print preview or PDF. Clearing the print dates leaves the current filter intact.

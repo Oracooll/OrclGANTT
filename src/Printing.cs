@@ -31,20 +31,33 @@ public partial class MainWindow
         f.Buttons(("◀",()=>Draw(index-1)),("▶",()=>Draw(index+1)),(L.T("Close","Затвори"),f.Close));
         Draw(0);f.ShowDialog();
     }
-    void Output(bool pdf)
+    internal Form PageSetup(out Func<Sheets> create,out Action copyDates,out Action clearDates)
     {
-        if(!VisibleJobs().Any())return;
         var setup=new Form(this,L.T("Page setup","Настройка на страницата"));
         var paper=setup.Pick(L.T("Paper","Хартия"),"A4",["A4","A3"]);
         var from=setup.Field(L.T("From","От"),new DatePicker());
         var to=setup.Field(L.T("Through","До включително"),new DatePicker());
+        copyDates=()=>{from.SelectedDate=query.From;to.SelectedDate=query.Through;};
+        clearDates=()=>{from.SelectedDate=null;to.SelectedDate=null;};
+        if(query.From!=null||query.Through!=null){
+            setup.Hint(L.T("Current filter","Активен филтър")+"   "+query.PeriodLabel());
+            setup.Buttons((L.T("Use filter dates","Вземи периода от филтъра"),copyDates),
+                (L.T("Clear dates","Изчисти датите"),clearDates));
+        }else setup.Buttons((L.T("Clear dates","Изчисти датите"),clearDates));
         var width=setup.Text(L.T("Pages wide (0 = auto)","Страници по ширина (0 = авто)"),"0");
         var legend=setup.Check(L.T("Legend","Легенда"),true);
         setup.Hint(L.T("Leave dates blank for the whole chart. Task columns repeat on each page. The range clips the timeline only.",
             "Оставете датите празни за целия график. Колоните се повтарят на всяка страница. Периодът ограничава само диаграмата."));
         Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true));
         setup.Buttons((L.T("Preview","Преглед"),()=>Run(()=>PreviewPages(Create()))));
-        Sheets? pages=null;setup.ShowForm(()=>pages=Create());
+        create=Create;
+        return setup;
+    }
+    void Output(bool pdf)
+    {
+        if(!VisibleJobs().Any())return;
+        var setup=PageSetup(out var create,out _,out _);
+        Sheets? pages=null;setup.ShowForm(()=>pages=create());
         if(setup.DialogResult!=true||pages==null)return;
         if(pages.PageCount>20&&MessageBox.Show(this,pages.PageCount+L.T(" pages at current scale. Continue?"," страници в текущия мащаб. Продължаване?"),L.Tr("Output"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         if(pdf)
