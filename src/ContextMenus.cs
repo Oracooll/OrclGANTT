@@ -228,7 +228,16 @@ public partial class MainWindow
                 Commands(menu,"Details","Working time");
                 Add(L.T("Split task…","Разделяне на задача…"),()=>SplitTask(row),null,row.Job.Days>1);
             }else Commands(menu,"Fold");
-        }else Commands(menu,"Bulk edit","Link chain");
+        }else{
+            Commands(menu,"Bulk edit","Link chain");
+            var group=Selection().Where(r=>!r.Summary).ToArray();
+            if(group.Length>=2){
+                var parallel=Sub(L.T("Link parallel tasks","Свързване на паралелни задачи"));
+                Add($"#{group[0].Id} → "+L.T("all others","всички останали"),()=>LinkGroup(1),parallel);
+                Add(L.T("All others","Всички останали")+$" → #{group[^1].Id}",()=>LinkGroup(-1),parallel);
+                parallel.ToolTip=L.T("By task ID. Adds finish-to-start links and keeps existing links.","По номер на задача. Добавя връзки край към начало и запазва съществуващите.");
+            }
+        }
         if(single)Add(L.T("Format bar…","Формат на лентата…"),()=>BarColour(row));
         else if(Selection().Length>1){
             Add(L.T("Colour selected bars…","Цвят на избраните ленти…"),()=>{var form=BulkColour(out var save);form.ShowForm(save);});

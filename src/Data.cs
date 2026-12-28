@@ -141,16 +141,24 @@ public partial class MainWindow
         int n=0;for(int k=0;k<deleted.Length;k++)if(!deleted[k])map[k+1]=++n;
         Plan.Set(Plan.Jobs.Where((_,k)=>!deleted[k]).Select(j=>j.Link(j.Edges.Where(e=>map[e.Id]!=0).Select(e=>e with{Id=map[e.Id]}).ToArray())).ToArray());
     }
-    void Chain()
+    void Chain()=>LinkGroup(0);
+    internal void LinkGroup(int direction)
     {
         var rows=Selection().Where(x=>!x.Summary).ToArray();
         if(rows.Length<2)return;
         var jobs=(Job[])Plan.Jobs.Clone();
-        for(int k=1;k<rows.Length;k++)
+        bool changed=false;
+        if(direction<0)
         {
-            int i=rows[k].Id-1,p=rows[k-1].Id;
-            if(!jobs[i].After.Contains(p))jobs[i]=jobs[i].Link([..jobs[i].Edges,new Edge(p)]);
+            int last=rows[^1].Id-1;
+            var existing=jobs[last].After.ToHashSet();
+            var added=rows.SkipLast(1).Where(r=>!existing.Contains(r.Id)).Select(r=>new Edge(r.Id)).ToArray();
+            if(added.Length>0){jobs[last]=jobs[last].Link([..jobs[last].Edges,..added]);changed=true;}
+        }else for(int k=1;k<rows.Length;k++){
+            int i=rows[k].Id-1,p=rows[direction>0?0:k-1].Id;
+            if(!jobs[i].After.Contains(p)){jobs[i]=jobs[i].Link([..jobs[i].Edges,new Edge(p)]);changed=true;}
         }
+        if(!changed)return;
         Plan.Set(jobs);Refresh(rows[0].Id-1);
     }
     void Bulk()

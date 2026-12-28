@@ -380,3 +380,7 @@ Right-click an arrow to choose its dependency type, lag and unit while keeping b
 ## 1.0.58 · Jump to arrow endpoints
 
 Right-click a dependency arrow to select its predecessor or successor and reveal the bar. Overlapping links appear in separate groups.
+
+## 1.0.59 · Link parallel tasks
+
+Connect the first selected task to all others or all others to the last task by ID. Existing links keep their types and lags. Summary tasks are skipped.

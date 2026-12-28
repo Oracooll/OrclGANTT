@@ -775,6 +775,25 @@ public partial class App:Application
         }
         ((MenuItem)linkMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Check(w.Plan.Jobs[2].After.SequenceEqual(new[]{2}),"Arrow menu removes only one dependency");
+        {
+            void PickParallel(){
+                w.Table.SelectedItems.Clear();
+                foreach(int i in new[]{3,1,0})w.Table.SelectedItems.Add(w.Plan.Rows[i]);
+            }
+            w.Reset([J("Start",1),J("Task",2,"1SS+1"),J("Skipped",1),J("End",0)],null,true);
+            PickParallel();w.LinkGroup(1);
+            Check(w.Plan.Jobs[1].Edges[0].Type=="SS"&&w.Plan.Jobs[1].Edges[0].Lag==1&&w.Plan.Jobs[3].After.SequenceEqual([1])&&w.Plan.Jobs[2].After.Length==0,"Common start preserves existing lag and skips unselected");
+            var linkedOnce=w.Plan.Current;PickParallel();w.LinkGroup(1);
+            Check(ReferenceEquals(linkedOnce,w.Plan.Current),"Repeated group link skips history");
+            w.LinkGroup(-1);
+            Check(w.Plan.Jobs[3].After.SequenceEqual([1,2]),"Common finish adds missing links once");
+            w.Plan.Back(false);
+            Check(ReferenceEquals(linkedOnce,w.Plan.Current),"Undo parallel links in one step");
+            w.Reset([J("Start",1,"4"),J("Task",2),J("Skipped",1),J("End",0)],null,true);
+            PickParallel();
+            try{w.LinkGroup(1);throw new Exception("Cycle accepted");}
+            catch(InvalidDataException){Check(!w.Plan.CanUndo&&w.Plan.Jobs[1].After.Length==0,"Group cycle rejected atomically");}
+        }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {
             var customLabel=BarLabels.Default with{Right="Days"};
