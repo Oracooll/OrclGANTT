@@ -998,6 +998,18 @@ public partial class App:Application
             Check(!w.Plan.CanUndo&&w.Plan.Settings.LinkPattern=="Dashed","Link style dialog roundtrip");
             Store.Write(db,w.Plan.Jobs,dashedSettings);
             Check(Store.Load(db).Settings.LinkWeight==2,"Arrow weight persists");
+            var criticalArrows=dashedSettings with{Critical=true,HighlightLinks=true};
+            var arrowRows=new[]{new Row(1,J("A",1),friday,friday),new Row(2,J("B",1),friday,friday,5),new Row(3,J("C",1,"1,2"),friday,friday)};
+            Strip.Layout(criticalArrows,arrowRows);
+            Check(Strip.Highlight(1,3)&&!Strip.Highlight(2,3),"Both arrow endpoints required");
+            Check(Strip.LinkPen(criticalArrows,true,true).Brush.ToString()==Strip.LinkPen(criticalArrows,false,true).Brush.ToString(),"Arrow tip matches highlighted stem");
+            Strip.Layout(criticalArrows with{Critical=false},arrowRows);
+            Check(!Strip.Highlight(1,3),"Critical switch disables link highlights");
+            Strip.Layout(criticalArrows with{HighlightLinks=false},arrowRows);
+            Check(!Strip.Highlight(1,3),"Default arrows stay neutral");
+            w.Reset(demo,null,true,criticalArrows);Capture("critical-links");
+            Store.Write(db,w.Plan.Jobs,criticalArrows);
+            Check(Store.Load(db).Settings.HighlightLinks,"Critical arrow preference persists");
             w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
         }
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);

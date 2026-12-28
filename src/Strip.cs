@@ -6,10 +6,12 @@ namespace OrclGANTT;
 public partial class Strip:FrameworkElement
 {
     public static DateTime Origin;
-    internal static Pen LinkPen(Prefs s,bool head=false)
+    static readonly HashSet<int> criticalEnds=new();
+    internal static bool Highlight(int from,int to)=>criticalEnds.Contains(from)&&criticalEnds.Contains(to);
+    internal static Pen LinkPen(Prefs s,bool head=false,bool highlight=false)
     {
         double width=s.LinkWeight switch{0=>1,2=>2,3=>3,_=>1.35};
-        return new Pen(ColorOf(s.Arrow),width){DashStyle=head?DashStyles.Solid:s.LinkPattern switch{
+        return new Pen(ColorOf(highlight?s.CriticalColor:s.Arrow),width){DashStyle=head?DashStyles.Solid:s.LinkPattern switch{
             "Dashed"=>DashStyles.Dash,"Dotted"=>DashStyles.Dot,_=>DashStyles.Solid}};
     }
     internal static void DrawMilestone(DrawingContext dc,Brush fill,string symbol,double x,double y)
@@ -83,7 +85,9 @@ public partial class Strip:FrameworkElement
     {
         Settings=s;week=new(s);routes.Clear();spans.Clear();indices.Clear();brushes.Clear();
         Size=RowHeight(s,rows);
+        criticalEnds.Clear();
         if(!s.Links)return;
+        if(s.Critical&&s.HighlightLinks)foreach(var row in rows)if(row.Critical)criticalEnds.Add(row.Id);
         var index=rows.Select((r,i)=>(r.Id,i)).ToDictionary(t=>t.Id,t=>t.i);
         foreach(var pair in index)indices[pair.Key]=pair.Value;
         for(int i=0;i<rows.Length;i++)foreach(var edge in rows[i].Job.Edges)
@@ -106,6 +110,12 @@ public partial class Strip:FrameworkElement
             if(Math.Abs(i-p)>1)spans.Add((Math.Min(i,p),Math.Max(i,p),lane,edge.Id,rows[i].Id));
             Segment(i,lane,-dir*Size/2,lane,0);
             Segment(i,lane,0,y,0,true);
+        }
+        // Draw shared stems and arrowheads in the highlight colour last.
+        if(criticalEnds.Count>0){
+            foreach(var group in routes.Values)
+                group.Sort((a,b)=>Highlight(a.From,a.To).CompareTo(Highlight(b.From,b.To)));
+            spans.Sort((a,b)=>Highlight(a.From,a.To).CompareTo(Highlight(b.From,b.To)));
         }
     }
     internal IEnumerable<(int From,int To)> HitLinks(Point pt)
@@ -170,17 +180,21 @@ public partial class Strip:FrameworkElement
         if(indices.TryGetValue(r.Id,out int pos))
         {
             var wire=LinkPen(s);
-            foreach(var span in spans)if(pos>span.Start&&pos<span.Finish)dc.DrawLine(wire,new(span.X,0),new(span.X,ActualHeight));
+            Pen? accent=null;
+            foreach(var span in spans)if(pos>span.Start&&pos<span.Finish)
+                dc.DrawLine(Highlight(span.From,span.To)?(accent??=LinkPen(s,false,true)):wire,new(span.X,0),new(span.X,ActualHeight));
         }
         if(routes.TryGetValue(r.Id,out var lines))
         {
             var pen=LinkPen(s);
             var tip=LinkPen(s,true);
-            foreach(var (a,b,head,_,_) in lines)
+            Pen? strong=null,strongTip=null;
+            foreach(var (a,b,head,from,to) in lines)
             {
                 Point first=new(a.X,a.Y+mid),last=new(b.X,b.Y+mid);
-                dc.DrawLine(pen,first,last);
-                if(head)foreach(int t in new[]{-1,1})dc.DrawLine(tip,last,new(last.X+5*Math.Sign(first.X-last.X),mid+4*t));
+                bool highlight=Highlight(from,to);
+                dc.DrawLine(highlight?(strong??=LinkPen(s,false,true)):pen,first,last);
+                if(head)foreach(int t in new[]{-1,1})dc.DrawLine(highlight?(strongTip??=LinkPen(s,true,true)):tip,last,new(last.X+5*Math.Sign(first.X-last.X),mid+4*t));
             }
         }
         if(s.Baseline&&r.Job.BaseStart is DateTime bs&&r.Job.BaseFinish is DateTime bf)

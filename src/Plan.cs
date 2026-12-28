@@ -58,6 +58,7 @@ public record Prefs
     public string Done {get;init;}="#057962";
     public string Arrow {get;init;}="#536B87";
     public string LinkPattern {get;init;}="Solid";
+    public bool HighlightLinks {get;init;}
     public int LinkWeight {get;init;}=1;
     public string Summary {get;init;}="#203957";
     public string CriticalColor {get;init;}="#C93849";

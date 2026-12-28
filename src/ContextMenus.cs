@@ -310,9 +310,12 @@ public partial class MainWindow
         var style=f.Pick(L.T("Line style","Стил на линията"),styles[Array.IndexOf(keys,s.LinkPattern)],styles);
         string[] weights=["1 px",L.T("Standard","Стандартна"),"2 px","3 px"];
         var weight=f.Pick(L.T("Thickness","Дебелина"),weights[s.LinkWeight],weights);
+        var highlight=f.Check(L.T("Use critical colour","Цвят на критичния път"),s.HighlightLinks);
+        f.Hint(L.T("When Critical path is on, highlight links between two critical tasks.",
+            "При включен критичен път се оцветяват връзките между две критични задачи."));
         f.Hint(L.T("Arrowheads remain solid. Changes apply to the chart and printout.","Върховете остават плътни. Промените важат за диаграмата и печата."));
         apply=()=>{
-            var next=s with{Links=show.IsChecked==true,Arrow=colour.Text.Trim(),LinkWeight=weight.SelectedIndex,LinkPattern=keys[style.SelectedIndex]};
+            var next=s with{Links=show.IsChecked==true,Arrow=colour.Text.Trim(),LinkWeight=weight.SelectedIndex,LinkPattern=keys[style.SelectedIndex],HighlightLinks=highlight.IsChecked==true};
             next.Validate();if(next!=s)Configure(next);
         };
         return f;

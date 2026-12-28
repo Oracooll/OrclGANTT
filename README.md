@@ -360,3 +360,7 @@ Right-click the chart background to set visibility and colours for the current d
 ## 1.0.53 · Style dependency arrows
 
 Right-click the chart background to choose solid, dashed or dotted dependencies and set their thickness. Arrowheads remain solid. Older versions can discard custom line styles on save.
+
+## 1.0.54 · Highlight links between critical tasks
+
+Optionally use the critical path colour for arrows between two critical tasks. Both endpoints must be critical. This visual rule does not identify driving dependencies.
