@@ -284,3 +284,7 @@ Print all task rows for each time period before moving to the next period, or ke
 ## 1.0.34 · Print a page range
 
 Enter a page number or an inclusive range in Page setup for preview, printing and PDF. Original page numbers are preserved. Leave the field blank for all pages.
+
+## 1.0.35 · Freeze task columns
+
+Right-click a task column header to freeze through that field or keep only row numbers fixed. The setting lasts until you open another project. Narrow panes keep room for scrolling.

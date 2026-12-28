@@ -130,10 +130,31 @@ public partial class MainWindow
         }
         Pin();
     }
+    string? freezeThrough;
+    internal void FreezeThrough(string? key)
+    {
+        freezeThrough=key;
+        Pin();
+    }
+    internal int FrozenCount(double available)
+    {
+        if(Table.Columns.Count<2)return 0;
+        int count=1;
+        double used=Table.Columns[0].Width.Value;
+        var target=freezeThrough??(Table.Columns[1].SortMemberPath=="Name"?"Name":"");
+        if(target==""||!Table.Columns.Skip(1).Any(c=>c.SortMemberPath==target))return count;
+        foreach(var col in Table.Columns.Skip(1)){
+            used+=col.Width.Value;
+            if(used+148>=available)break;
+            count++;
+            if(col.SortMemberPath==target)break;
+        }
+        return count;
+    }
     void Pin()
     {
         if(Table.Columns.Count<2)return;
-        Table.FrozenColumnCount=Table.Columns[1].SortMemberPath=="Name"&&Table.Columns[1].Width.Value+190<Table.ActualWidth?2:1;
+        Table.FrozenColumnCount=FrozenCount(Table.ActualWidth);
     }
     internal void Commit(int i,string field,string text)
     {

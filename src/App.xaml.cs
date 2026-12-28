@@ -642,6 +642,20 @@ public partial class App:Application
         Check(w.Plan.Jobs[2].After.SequenceEqual(new[]{2}),"Arrow menu removes only one dependency");
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         var originalColumns=w.Plan.Settings.Columns;
+        {
+            var menuFreeze=w.BuildMenu(false,true,w.Table.Columns[2],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Freeze columns","Фиксиране на колони")));
+            var commandsFreeze=menuFreeze.Items.OfType<MenuItem>().ToArray();
+            Check(commandsFreeze.Length==3&&commandsFreeze[2].IsChecked,"Automatic freeze menu");
+            commandsFreeze[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.FrozenCount(1200)==3&&w.FrozenCount(180)==1&&w.FrozenCount(1200)==3,"Freeze through Days adapts to narrow panes");
+            Check(w.Table.FrozenColumnCount==w.FrozenCount(w.Table.ActualWidth),"Applied frozen count");
+            commandsFreeze[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.FrozenCount(1200)==1,"Freeze numbers only");
+            w.FreezeThrough("Missing");
+            Check(w.FrozenCount(1200)==1&&!w.Plan.CanUndo,"Hidden freeze target and clean history");
+            w.Reset(w.Plan.Jobs,null,true);
+            Check(w.FrozenCount(1200)==2,"New project resets frozen columns");
+        }
         w.MoveColumn("Name",-1);
         Check(!w.Plan.CanUndo,"Cannot move before row numbers");
         w.MoveColumn("Name",1);

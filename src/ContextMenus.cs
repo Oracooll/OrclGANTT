@@ -96,6 +96,12 @@ public partial class MainWindow
                 Line();
             }
             Add(L.T("AutoFit all columns","Автоматична ширина на всички колони"),()=>FitColumns(null));
+            var freeze=Sub(L.T("Freeze columns","Фиксиране на колони"));
+            if(column!=null&&column!=Table.Columns[0])
+                Add(L.T("Through this column","До тази колона включително"),()=>FreezeThrough(key),freeze).IsChecked=freezeThrough==key;
+            Add(L.T("Row numbers only","Само номерата на редовете"),()=>FreezeThrough(""),freeze).IsChecked=freezeThrough=="";
+            Add(L.T("Automatic","Автоматично"),()=>FreezeThrough(null),freeze).IsChecked=freezeThrough==null;
+            freeze.ToolTip=L.T("For this project session. Narrow panes freeze fewer columns.","За текущата сесия на проекта. При тесен панел се фиксират по-малко колони.");
             GridMenu();
             return menu;
         }
