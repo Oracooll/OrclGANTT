@@ -111,6 +111,8 @@ public partial class Strip:FrameworkElement
         for(int i=0;i<rows.Length;i++)foreach(var edge in rows[i].Job.Edges)
         {
             if(!index.TryGetValue(edge.Id,out int p))continue;
+            if(s.ArrowType!="All"&&edge.Type!=s.ArrowType)continue;
+            if(s.OnlyCriticalEnds&&(!rows[p].Critical||!rows[i].Critical))continue;
             linkInfo[(edge.Id,rows[i].Id)]=(rows[p],rows[i],edge);
             int a=edge.Type[0]=='F'?1:-1,b=edge.Type[1]=='F'?1:-1;
             double x=a==1?End(rows[p]):Begin(rows[p]),y=b==1?End(rows[i]):Begin(rows[i]);

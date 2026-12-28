@@ -64,6 +64,8 @@ public record Prefs
     public string Arrow {get;init;}="#536B87";
     public string LinkPattern {get;init;}="Solid";
     public bool HighlightLinks {get;init;}
+    public string ArrowType {get;init;}="All";
+    public bool OnlyCriticalEnds {get;init;}
     public int LinkWeight {get;init;}=1;
     public string Summary {get;init;}="#203957";
     public string CriticalColor {get;init;}="#C93849";
@@ -118,7 +120,7 @@ public record Prefs
             NamedFilters.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=NamedFilters.Count)
             throw new FormatException(L.T("Use distinct filter names of 1–60 characters.","Използвайте различни имена на филтри от 1 до 60 знака."));
         foreach(var filter in NamedFilters.Values)filter.ValidateSaved();
-        if(LinkPattern is not ("Solid" or "Dashed" or "Dotted")||LinkWeight is <0 or >3)
+        if(LinkPattern is not ("Solid" or "Dashed" or "Dotted")||LinkWeight is <0 or >3||ArrowType is not ("All" or "FS" or "SS" or "SF" or "FF"))
             throw new FormatException(L.T("Invalid link style.","Невалиден стил на връзките."));
         if(ProgressStyle is not ("Full" or "Middle" or "Bottom" or "Hidden"))
             throw new FormatException(L.T("Invalid progress style.","Невалиден стил на напредъка."));

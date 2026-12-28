@@ -515,6 +515,10 @@ public partial class MainWindow
         var s=Plan.Settings;
         var f=new Form(this,L.T("Dependency arrows","Стрелки на връзките"));
         var show=f.Check("Show links",s.Links);
+        string[] types=["All","FS","SS","FF","SF"];
+        var type=f.Pick(L.T("Link type","Тип връзка"),s.ArrowType,types);
+        var critical=f.Check(L.T("Both tasks critical only","Само между критични задачи"),s.OnlyCriticalEnds);
+        f.Hint(L.T("Filters hide arrows without changing dependencies.","Филтрите скриват стрелки, без да променят зависимостите."));
         var colour=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),s.Arrow);
         string[] styles=[L.T("Solid","Плътна"),L.T("Dashed","Прекъсната"),L.T("Dotted","Точкова")];
         string[] keys=["Solid","Dashed","Dotted"];
@@ -526,7 +530,8 @@ public partial class MainWindow
             "При включен критичен път се оцветяват връзките между две критични задачи."));
         f.Hint(L.T("Arrowheads remain solid. Changes apply to the chart and printout.","Върховете остават плътни. Промените важат за диаграмата и печата."));
         apply=()=>{
-            var next=s with{Links=show.IsChecked==true,Arrow=colour.Text.Trim(),LinkWeight=weight.SelectedIndex,LinkPattern=keys[style.SelectedIndex],HighlightLinks=highlight.IsChecked==true};
+            var next=s with{Links=show.IsChecked==true,Arrow=colour.Text.Trim(),LinkWeight=weight.SelectedIndex,LinkPattern=keys[style.SelectedIndex],HighlightLinks=highlight.IsChecked==true,
+                ArrowType=types[type.SelectedIndex],OnlyCriticalEnds=critical.IsChecked==true};
             next.Validate();if(next!=s)Configure(next);
         };
         return f;

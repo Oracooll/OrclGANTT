@@ -1553,6 +1553,14 @@ public partial class App:Application
             Strip.Layout(criticalArrows,tipRows);
             var manyTips=Strip.LinkTip(Enumerable.Range(1,6).Select(i=>(i,7)),null)!;
             Check(manyTips.Contains("SS -2")&&manyTips.Count(c=>c=='→')==5&&manyTips.Contains("· 1"),"Limit dependency tips and preserve lag sign");
+            var filteredArrows=criticalArrows with{ArrowType="SS"};
+            Strip.Layout(filteredArrows,tipRows);
+            Check(Strip.LinkTip([(1,7)],null)!=null&&Strip.LinkTip([(2,7)],null)==null&&tipRows[6].Job.Edges.Count()==6,"Only SS arrows without deleting links");
+            Strip.Layout(criticalArrows with{OnlyCriticalEnds=true,Critical=false},arrowRows);
+            Check(Strip.LinkTip([(1,3)],null)!=null&&Strip.LinkTip([(2,3)],null)==null,"Critical endpoints independent of colour");
+            Store.Write(db,w.Plan.Jobs,filteredArrows with{OnlyCriticalEnds=true});
+            Check(Store.Load(db).Settings is {ArrowType:"SS",OnlyCriticalEnds:true},"Arrow filters persist");
+            try{(filteredArrows with{ArrowType="?"}).Validate();throw new Exception("Invalid arrow filter");}catch(FormatException){Log("PASS Invalid arrow filter rejected");}
             Strip.Layout(criticalArrows,tipRows[1..]);
             Check(Strip.LinkTip([(1,7)],null)==null,"Hidden predecessor removed from tooltip");
             Strip.Layout(criticalArrows,arrowRows);

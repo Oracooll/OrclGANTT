@@ -536,3 +536,7 @@ Compare two baseline date ranges for visible tasks under Tracking. Differences u
 ## 1.0.97 · Deadline offsets
 
 Set deadlines from the start or finish of each selected task via the context menu. Offsets use calendar days once and produce fixed dates.
+
+## 1.0.98 · Filter dependency arrows
+
+Use Dependency arrows to show one link type or links between critical tasks only. Filters affect display and printing only. Older versions can discard these preferences.
