@@ -388,3 +388,7 @@ Connect the first selected task to all others or all others to the last task by 
 ## 1.0.60 · Unlink selected tasks
 
 Remove dependencies between selected tasks in one step and keep links to all other tasks. The command shows the number of affected links before you use it.
+
+## 1.0.61 · Set progress in one click
+
+Choose 0, 25, 50, 75 or 100 percent for selected tasks from the row or bar context menu. Tasks with an actual finish require 100 percent. Summaries are skipped.

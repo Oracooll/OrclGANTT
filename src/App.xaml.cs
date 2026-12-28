@@ -803,6 +803,19 @@ public partial class App:Application
             Check(w.InternalLinks(true)==0&&ReferenceEquals(unlinkedPlan,w.Plan.Current),"Repeated unlink skips history");
             w.Plan.Back(false);
             Check(!w.Plan.CanUndo&&w.Plan.Jobs[3].Edges.Length==3&&w.Plan.Jobs[1].After.Length==1,"Undo all internal links in one step");
+            w.Reset([J("First",2),J("Skip",2),J("Last",2)],null,true);
+            w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[0]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+            MenuItem[] PercentOptions()=>w.BuildMenu(true,false,w.Timeline,w.Plan.Rows[0],true,0).Items.OfType<MenuItem>()
+                .Single(m=>Equals(m.Header,L.T("Set progress","Задай напредък"))).Items.OfType<MenuItem>().ToArray();
+            var quickPercent=PercentOptions();
+            Check(quickPercent.Length==5&&quickPercent[0].IsChecked,"Five quick progress options");
+            quickPercent[3].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.Plan.Jobs.Select(j=>j.Progress).SequenceEqual(new[]{75,0,75})&&PercentOptions()[3].IsChecked,"Set percentage on nonadjacent tasks");
+            w.QuickProgress(75);w.Plan.Back(false);
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs.All(j=>j.Progress==0),"Quick percentage no-op and undo");
+            w.Reset([J("Done",1) with{ActualStart=friday,ActualFinish=friday,Progress=100}],null,true);
+            w.Table.SelectedIndex=0;
+            Check(PercentOptions().Take(4).All(m=>!m.IsEnabled)&&PercentOptions()[4].IsChecked,"Protect actual finish");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

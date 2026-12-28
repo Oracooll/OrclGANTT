@@ -16,7 +16,7 @@ public partial class MainWindow
     internal void PasteBar()
     {
         if(copiedBar is not {} style)return;
-        UpdateBars(Selection().Select(r=>r.Id).ToHashSet(),j=>j with{Color=style.Colour,Labels=style.Labels});
+        UpdateSelectedJobs(Selection().Select(r=>r.Id).ToHashSet(),j=>j with{Color=style.Colour,Labels=style.Labels});
     }
     internal static HashSet<int> ChainIds(Row[] rows,int id,bool before,bool after)
     {
@@ -253,6 +253,19 @@ public partial class MainWindow
         if(bar)Commands(menu,"Bar styles");
         else Commands(menu,"Go to task");
         Commands(menu,"Fit selection","Complete");
+        var editableRows=Selection().Where(r=>!r.Summary).ToArray();
+        if(editableRows.Length>0){
+            var progress=Sub(L.T("Set progress","Задай напредък"));
+            bool finished=editableRows.Any(r=>r.Job.ActualFinish!=null);
+            foreach(int percent in new[]{0,25,50,75,100}){
+                var choice=Add(percent+"%",()=>QuickProgress(percent),progress,!finished||percent==100);
+                choice.IsChecked=editableRows.All(r=>r.Job.Progress==percent);
+                if(!choice.IsEnabled){
+                    choice.ToolTip=L.T("An actual finish date requires 100% progress.","При фактическа крайна дата напредъкът трябва да е 100%.");
+                    ToolTipService.SetShowOnDisabled(choice,true);
+                }
+            }
+        }
         Line();
         if(single&&!row.Summary)Commands(menu,"Link","Unlink");
         if(single)Commands(Sub(L.Tr("Outline")),"Indent","Outdent","Move up","Move down","Expand all","Collapse all");
@@ -398,7 +411,7 @@ public partial class MainWindow
         colour=colour.Trim();
         if(colour!=""&&!System.Text.RegularExpressions.Regex.IsMatch(colour,"^#[a-fA-F0-9]{6}$"))
             throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
-        UpdateBars(ids,job=>job with{Color=colour});
+        UpdateSelectedJobs(ids,job=>job with{Color=colour});
     }
     internal Form BulkLabels(out Action apply)
     {
@@ -418,13 +431,14 @@ public partial class MainWindow
     internal void SetBarLabels(HashSet<int> ids,string?[] values)
     {
         if(values.All(v=>v==null))return;
-        UpdateBars(ids,job=>{
+        UpdateSelectedJobs(ids,job=>{
             var old=job.Labels??BarLabels.Default;
             var labels=new BarLabels(values[0]??old.Left,values[1]??old.Center,values[2]??old.Right,values[3]??old.Above,values[4]??old.Below);
             return job with{Labels=labels==BarLabels.Default?null:labels};
         });
     }
-    void UpdateBars(HashSet<int> ids,Func<Job,Job> update)
+    internal void QuickProgress(int value)=>UpdateSelectedJobs(Selection().Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet(),j=>j with{Progress=value});
+    void UpdateSelectedJobs(HashSet<int> ids,Func<Job,Job> update)
     {
         var jobs=(Job[])Plan.Jobs.Clone();
         bool changed=false;
