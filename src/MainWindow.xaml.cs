@@ -132,6 +132,9 @@ public partial class MainWindow:Window
     void KeyDownHandler(object sender,KeyEventArgs e)
     {
         if(e.OriginalSource is TextBox)return;
+        if(e.Key==Key.F3&&Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift&&editing==null&&!busy){
+            e.Handled=true;Run(()=>RepeatSearch(Keyboard.Modifiers==ModifierKeys.Shift));return;
+        }
         if(Keyboard.Modifiers==ModifierKeys.Control&&editing==null&&!busy){
             if(e.Key==Key.G){e.Handled=true;Run(GoToId);return;}
             if(e.Key is Key.Home or Key.End){e.Handled=true;Run(()=>JumpBoundary(e.Key==Key.End));return;}
@@ -176,7 +179,7 @@ public partial class MainWindow:Window
     }
     internal void Reset(Job[] jobs,string? file,bool clean,Prefs? prefs=null)
     {
-        Plan.Set(jobs,true,prefs);ClearRecovery();diskStamp=null;
+        Plan.Set(jobs,true,prefs);ClearRecovery();diskStamp=null;lastSearch="";searchAll=false;
         query=new();path=file;saved=clean?Plan.Current:null;Tools.SelectedIndex=1;Refresh(0);if(jobs.Length==0)Scroll((DefaultStart-Strip.Origin).Days*Strip.Zoom-20);else Scroll((Plan.Rows.Min(r=>r.Start)-Strip.Origin).Days*Strip.Zoom-(Plan.Settings.Left switch{"None"=>Strip.Zoom==10?70:Strip.Zoom==28?28:40,"ID"=>70,_=>180}));
     }
     bool Save(bool copy)

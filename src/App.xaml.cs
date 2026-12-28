@@ -390,6 +390,21 @@ public partial class App:Application
         w.JumpBoundary(true);Check(w.Table.SelectedItem is Row lastRow&&lastRow.Id==jobs.Length,"Skip blank rows at end");
         w.JumpBoundary(false);Check(w.Table.SelectedItem is Row firstRow&&firstRow.Id==1,"First visible task");
         {
+            var searchRows=Calendar.Calculate([J("План А",1),J("Мост",1),J("План Б",1)]);
+            int Search(int id,bool back)=>OrclGANTT.MainWindow.MatchId(searchRows,id," план ",back);
+            Check(Search(1,false)==3&&Search(3,false)==1,"Cyrillic forward wrap");
+            Check(Search(1,true)==3&&Search(0,true)==3,"Previous match wraps");
+            Check(OrclGANTT.MainWindow.MatchId(searchRows.Reverse().ToArray(),2,"план",false)==1,"Search respects sorting");
+            var searchPlan=w.Plan.Current;var selected=w.Table.SelectedItem;
+            foreach(var bad in new[]{"  ","does not exist"}){
+                try{w.SearchId(bad,false,false);throw new Exception("Invalid search accepted");}
+                catch(FormatException){Check(w.Plan.Current==searchPlan&&selected==w.Table.SelectedItem,"Search leaves view unchanged "+bad);}
+            }
+            w.RevealMatch(w.SearchId("cost",false,false));
+            Check(w.Table.SelectedItem is Row{Id:3}&&w.Plan.Current==searchPlan,"Find visible task without changing project");
+            w.JumpBoundary(false);
+        }
+        {
             var beforeJump=w.Plan.Current;
             int Locate(string input,IEnumerable<Row> rows)=>OrclGANTT.MainWindow.PositionById(input,rows);
             var reversed=new Query(Desc:true).Show(w.Plan.Rows);

@@ -51,16 +51,55 @@ public partial class MainWindow
         if(!add){Plan.Change(i,Plan.Jobs[i].Link(""));Refresh(i);return;}
         var f=LinkEditor(i,out var apply);f.ShowForm(apply);
     }
+    string lastSearch="";
+    bool searchAll;
+    internal static int MatchId(Row[] rows,int current,string term,bool reverse)
+    {
+        term=term.Trim();
+        if(term.Length==0)throw new FormatException(L.T("Enter part of a task name.","Въведете част от името на задача."));
+        int pos=Array.FindIndex(rows,r=>r.Id==current);
+        if(pos<0&&reverse)pos=0;
+        for(int i=0;i<rows.Length;i++){
+            pos=(pos+(reverse?-1:1)+rows.Length)%rows.Length;
+            if(rows[pos].Id>0&&rows[pos].Job.Name.Contains(term,StringComparison.CurrentCultureIgnoreCase))return rows[pos].Id;
+        }
+        throw new FormatException(L.T("No matching task in this scope.","Няма такава задача в избрания обхват."));
+    }
+    internal int SearchId(string term,bool all,bool reverse)=>
+        MatchId(all?Plan.Rows:VisibleJobs().ToArray(),Index+1,term,reverse);
+    internal void RevealMatch(int id)
+    {
+        if(!Table.Items.Contains(Plan.Rows[id-1])){
+            ClearView();
+            if(!Table.Items.Contains(Plan.Rows[id-1]))FoldAll(false);
+        }
+        JumpToPosition(PositionById(id.ToString(),Table.Items.Cast<Row>()));
+    }
+    void RepeatSearch(bool reverse)
+    {
+        if(lastSearch==""){FindTask();return;}
+        RevealMatch(SearchId(lastSearch,searchAll,reverse));
+    }
+    internal Form SearchForm(out Action apply,out Func<int> result)
+    {
+        var f=new Form(this,"Find");var term=f.Text("Name",lastSearch);
+        var all=f.Check(L.T("Entire project","Целият проект"),searchAll);
+        f.Hint(L.T("F3 finds the next match. Shift+F3 goes back. Finding a hidden task in the entire project clears filters and may expand groups.",
+            "F3 търси следващото съвпадение, Shift+F3 връща назад. При намиране на скрита задача в целия проект филтрите се изчистват и групите може да се разгънат."));
+        f.Loaded+=(_,_)=>{term.Focus();term.SelectAll();};
+        int id=0;
+        apply=()=>{
+            id=SearchId(term.Text,all.IsChecked==true,false);
+            lastSearch=term.Text.Trim();searchAll=all.IsChecked==true;
+        };
+        result=()=>id;
+        return f;
+    }
     void FindTask()
     {
-        ClearView();
-        var f=new Form(this,"Find");var term=f.Text("Name","");f.Loaded+=(_,_)=>term.Focus();
-        f.ShowForm(()=>{
-            var row=Plan.Rows.Skip(Index+1).Concat(Plan.Rows.Take(Index+1)).FirstOrDefault(r=>r.Job.Name.Contains(term.Text,StringComparison.CurrentCultureIgnoreCase));
-            if(row==null)throw new FormatException(L.T("No matching task.","Няма такава задача."));
-            if(!Table.Items.Contains(row))FoldAll(false);
-            Refresh(row.Id-1);GoToTask();
-        });
+        var f=SearchForm(out var apply,out var result);
+        f.ShowForm(apply);
+        if(f.DialogResult==true)RevealMatch(result());
     }
     string columnKey="";
     void SetupColumns()
