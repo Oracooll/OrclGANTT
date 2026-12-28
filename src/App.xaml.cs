@@ -831,6 +831,19 @@ public partial class App:Application
             Check(w.Plan.Jobs.All(j=>j.Deadline==null),"Explicitly remove deadlines");
             w.Plan.Back(false);
             Check(w.Plan.Jobs[0].Deadline==friday&&w.Plan.Jobs[2].Deadline==friday,"Undo common deadline removal");
+            var variancePrefs=new Prefs{Columns="Name:130,Deadline:100,Deadline variance:164,Finish:95",Right="Deadline variance"};
+            w.Reset([J("Late",1) with{Deadline=friday.AddDays(-12)},J("On time",1) with{Deadline=friday},J("Early",1) with{Deadline=friday.AddDays(2)},J("Open",1)],null,true,variancePrefs);
+            Check(w.Plan.Rows.Select(r=>r.Text("Deadline variance")).SequenceEqual(new[]{"+12","0","-2",""}),"Signed deadline differences");
+            var completed=w.Plan.Rows[0] with{Job=w.Plan.Jobs[0] with{ActualFinish=friday.AddDays(-10)}};
+            Check(completed.DeadlineVariance==2,"Deadline variance uses actual finish");
+            Check(new Query(Sort:"Deadline variance").Show([w.Plan.Rows[0],completed with{Id=2}])[0].Id==2,"Numeric deadline sort");
+            Store.Write(db,w.Plan.Jobs,variancePrefs);
+            Check(Store.Load(db).Settings.Columns==variancePrefs.Columns,"Deadline column persistence");
+            using(var testStore=new Store(db,false))Check(testStore.Schedule.Single().Id==16,"Deadline field version guard");
+            Check(!Store.UsesField(w.Plan.Jobs,new Prefs(),"Deadline variance")&&Store.UsesField(w.Plan.Jobs,new Prefs{ReportKeys=["Deadline variance"]},"Deadline variance"),"Only guard projects using deadline field");
+            Capture("deadline-column");
+            w.Pages(new(Across:1)).WritePdf("schedule-deadlines.pdf");
+            Check(new FileInfo("schedule-deadlines.pdf").Length>5000,"Deadline column PDF");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

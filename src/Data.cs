@@ -55,6 +55,7 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
             "Slack hours"=>r.Summary?null:r.SlackMinutes??r.Slack*r.Job.ShiftMinutes,
             "Baseline cost"=>r.ReferenceCost,"Cost variance"=>r.Job.Cost-r.ReferenceCost,
             "Start variance"=>(r.Start-r.Job.BaseStart)?.Days,
+            "Deadline variance"=>r.DeadlineVariance,
             "Start variance (h)"=>r.StartDelta,"Finish variance (h)"=>r.FinishDelta,
             "Baseline finish"=>r.Job.BaseFinish,"Variance"=>(r.Finish-r.Job.BaseFinish)?.Days,"Constraint date"=>r.Job.Limit,_=>r.Text(field)};
         var parent=new int[32];var children=new Dictionary<int,List<Row>>();

@@ -185,6 +185,7 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
     public int[] Successors {get;init;}=[];
     public (DateTime From,DateTime To)[] Breaks {get;init;}=[];
     public bool Missed=>Job.Deadline is DateTime d&&(Job.ActualFinish??Finish)>d;
+    public int? DeadlineVariance=>Job.Deadline is DateTime due?((Job.ActualFinish??Finish).Date-due.Date).Days:null;
     public bool Critical=>!Summary&&(SlackMinutes is int minutes?minutes<=Threshold*Job.ShiftMinutes:Slack<=Threshold);
     public string State=>Job.Progress==100?"Complete":Finish<AsOf?"Overdue":Expected>Job.Progress?"Behind":Job.Progress==0?"Not started":"On track";
     public string DisplayName=>new string(' ',Job.Level*4)+(Summary?(Job.Fold?"▶ ":"▼ "):"")+Job.Name;
@@ -204,6 +205,7 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "Finish time"=>ClockFinish is DateTime clock?(clock.Date>Finish?"24:00":clock.ToString("HH:mm")):Summary?"":Shifts.Time(Job.ShiftStart+(Job.Days==0?0:Job.TailMinutes==0?Job.ShiftMinutes:Job.TailMinutes)),
         "Elapsed"=>!Summary&&Job.Elapsed?"✓":"","Source"=>Job.Source,"Actual cost"=>Job.Spent?.ToString("0.00")??"","Baseline cost"=>ReferenceCost?.ToString("0.00")??"","Cost variance"=>(Job.Cost-ReferenceCost)?.ToString("0.00")??"",
         "Deadline"=>Job.Deadline?.ToString("dd.MM.yy")??"","Fixed cost"=>Job.Cost.ToString("0.00"),
+        "Deadline variance"=>DeadlineVariance?.ToString("+0;-0;0")??"",
         "Actual start"=>Job.ActualStart?.ToString("dd.MM.yy")??"","Actual finish"=>Job.ActualFinish?.ToString("dd.MM.yy")??"",
         "Remaining"=>Summary?"":Math.Ceiling(Job.Days*(100-Job.Progress)/100d).ToString(),
         "Expected"=>Summary?"":Expected+"%","Status"=>Summary?"":L.Tr(State),"Successors"=>string.Join(", ",Successors),
@@ -333,11 +335,15 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=15=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=16=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
     public static void Write(string path,Job[] jobs,Prefs? settings=null)=>WriteChecked(path,jobs,settings,false,null);
+    internal static bool UsesField(Job[] jobs,Prefs s,string key)=>
+        Fields.Parse(s.Columns).Any(c=>c.Key==key)||s.ReportKeys.Contains(key)||s.ColumnTitles.ContainsKey(key)||s.Alignments.ContainsKey(key)||
+        new[]{s.Left,s.Center,s.Right,s.Above,s.Below}.Contains(key)||
+        jobs.Any(j=>j.Labels is {} l&&(l.Left==key||l.Center==key||l.Right==key||l.Above==key||l.Below==key));
     internal static void WriteChecked(string path,Job[] jobs,Prefs? settings,bool protect,string? expected)
     {
         settings??=new(); Calendar.Calculate(jobs,settings);
@@ -348,7 +354,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

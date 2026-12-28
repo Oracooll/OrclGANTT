@@ -173,6 +173,7 @@ public static class L
         ["Set snapshot"]="Запиши план",
         ["Tracking"]="Отчитане",
         ["Deadline"]="Краен срок",
+        ["Deadline variance"]="Отклонение от срока",
         ["Fixed cost"]="Фиксиран разход",
         ["Actual start"]="Реално начало",
         ["Actual finish"]="Реален край",
@@ -298,7 +299,7 @@ public static class L
 }
 public static class Fields
 {
-    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance","Actual cost","Start variance (h)","Finish variance (h)","Slack hours","Free hours","Source","Hours","Start time","Finish time","Elapsed","Formula","Indicator",..Rules.Extra];
+    public static readonly string[] All=["Name","Days","Start","Finish","Progress","Links","WBS","Slack","Baseline start","Baseline finish","Variance","Notes","Constraint","Constraint date","Deadline","Deadline variance","Status","Expected","Fixed cost","Actual start","Actual finish","Remaining","Successors","Free slack","Late start","Late finish","Start variance","Baseline cost","Cost variance","Actual cost","Start variance (h)","Finish variance (h)","Slack hours","Free hours","Source","Hours","Start time","Finish time","Elapsed","Formula","Indicator",..Rules.Extra];
     public static List<(string Key,int Width)> Parse(string text)
     {
         var list=new List<(string Key,int Width)>();

@@ -396,3 +396,7 @@ Choose 0, 25, 50, 75 or 100 percent for selected tasks from the row or bar conte
 ## 1.0.62 · Set deadlines on selected tasks
 
 Set or explicitly remove a deadline on selected tasks without moving scheduled dates. Summaries are skipped and the group change can be undone in one step.
+
+## 1.0.63 · Compare finish dates with deadlines
+
+Show calendar days early or late using the actual finish when available and the scheduled finish otherwise. Projects using Deadline variance require version 1.0.63 or later.
