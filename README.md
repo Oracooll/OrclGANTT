@@ -492,3 +492,7 @@ Choose the visible outline depth from View or the task menu and preview the row 
 ## 1.0.86 · Reveal only the matching branch
 
 Finding a hidden task or jumping from a report expands only its parents and keeps sorting. A single undo restores all affected groups.
+
+## 1.0.87 · Find by field
+
+Search notes, custom fields and other task values with exact or case-sensitive matching. F3 and Shift+F3 reuse the selected options.

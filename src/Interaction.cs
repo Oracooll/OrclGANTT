@@ -87,21 +87,25 @@ public partial class MainWindow
         var f=LinkEditor(i,out var apply);f.ShowForm(apply);
     }
     string lastSearch="";
-    bool searchAll;
-    internal static int MatchId(Row[] rows,int current,string term,bool reverse)
+    bool searchAll,searchExact,searchCase;
+    string searchField="Name";
+    internal static int MatchId(Row[] rows,int current,string term,bool reverse,string field="Name",bool exact=false,bool matchCase=false)
     {
         term=term.Trim();
-        if(term.Length==0)throw new FormatException(L.T("Enter part of a task name.","Въведете част от името на задача."));
+        if(term.Length==0)throw new FormatException(L.T("Enter text to find.","Въведете текст за търсене."));
+        var comparison=matchCase?StringComparison.CurrentCulture:StringComparison.CurrentCultureIgnoreCase;
         int pos=Array.FindIndex(rows,r=>r.Id==current);
         if(pos<0&&reverse)pos=0;
         for(int i=0;i<rows.Length;i++){
             pos=(pos+(reverse?-1:1)+rows.Length)%rows.Length;
-            if(rows[pos].Id>0&&rows[pos].Job.Name.Contains(term,StringComparison.CurrentCultureIgnoreCase))return rows[pos].Id;
+            if(rows[pos].Id<=0)continue;
+            var value=rows[pos].Text(field);
+            if(exact?value.Equals(term,comparison):value.Contains(term,comparison))return rows[pos].Id;
         }
         throw new FormatException(L.T("No matching task in this scope.","Няма такава задача в избрания обхват."));
     }
-    internal int SearchId(string term,bool all,bool reverse)=>
-        MatchId(all?Plan.Rows:VisibleJobs().ToArray(),Index+1,term,reverse);
+    internal int SearchId(string term,bool all,bool reverse,string field="Name",bool exact=false,bool matchCase=false)=>
+        MatchId(all?Plan.Rows:VisibleJobs().ToArray(),Index+1,term,reverse,field,exact,matchCase);
     internal void RevealMatch(int id)
     {
         if(id<=0||id>Plan.Rows.Length)throw new FormatException(L.T("Task not found.","Задачата не е намерена."));
@@ -122,21 +126,25 @@ public partial class MainWindow
         }
         JumpToPosition(PositionById(id.ToString(),Table.Items.Cast<Row>()));
     }
-    void RepeatSearch(bool reverse)
+    internal void RepeatSearch(bool reverse)
     {
         if(lastSearch==""){FindTask();return;}
-        RevealMatch(SearchId(lastSearch,searchAll,reverse));
+        RevealMatch(SearchId(lastSearch,searchAll,reverse,searchField,searchExact,searchCase));
     }
     internal Form SearchForm(out Action apply,out Func<int> result)
     {
-        var f=new Form(this,"Find");var term=f.Text("Name",lastSearch);
+        var f=new Form(this,"Find");var term=f.Text(L.T("Find text","Търсен текст"),lastSearch);
+        var field=f.Pick("Field",searchField,["Name","ID",..Fields.All.Where(k=>k!="Name")]);
+        var exact=f.Check(L.T("Exact match","Точно съвпадение"),searchExact);
+        var casing=f.Check(L.T("Match case","Различавай малки и главни букви"),searchCase);
         var all=f.Check(L.T("Entire project","Целият проект"),searchAll);
         f.Hint(L.T("F3 finds the next match. Shift+F3 goes back. Finding a hidden task clears filters and expands only its parents. Sorting stays in effect.",
             "F3 търси напред, Shift+F3 връща назад. При намиране на скрита задача се изчистват филтрите и се разгъват само родителските групи. Сортирането се запазва."));
         f.Loaded+=(_,_)=>{term.Focus();term.SelectAll();};
         int id=0;
         apply=()=>{
-            id=SearchId(term.Text,all.IsChecked==true,false);
+            id=SearchId(term.Text,all.IsChecked==true,false,(string)field.SelectedValue,exact.IsChecked==true,casing.IsChecked==true);
+            searchField=(string)field.SelectedValue;searchExact=exact.IsChecked==true;searchCase=casing.IsChecked==true;
             lastSearch=term.Text.Trim();searchAll=all.IsChecked==true;
         };
         result=()=>id;

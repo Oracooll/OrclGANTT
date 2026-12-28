@@ -1188,6 +1188,23 @@ public partial class App:Application
             var revealed=w.Plan.Current;w.RevealMatch(3);
             Check(ReferenceEquals(revealed,w.Plan.Current),"Repeated report target preserves history");
             w.Plan.Back(false);Check(ReferenceEquals(beforeReveal,w.Plan.Current),"Undo all ancestor expansions together");
+            w.Reset([J("Start",1) with{Notes="Код 1"},J("Next",1) with{Notes="код",Text1="XYZ"},J("End",1) with{Notes="Код"},J("Final",1) with{Notes="Код"}],null,true);
+            Check(w.SearchId("XYZ",false,false,"Text 1",true)==2,"Find in custom field");
+            Check(w.SearchId("код",false,false,"Notes",true)==2,"Case insensitive note lookup");
+            var findNote=w.SearchForm(out var doFind,out var foundId);
+            Walk([findNote]).OfType<TextBox>().Single().Text="Код";
+            Walk([findNote]).OfType<ComboBox>().Single().SelectedValue="Notes";
+            foreach(var toggle in Walk([findNote]).OfType<CheckBox>().Take(2))toggle.IsChecked=true;
+            doFind();findNote.Close();
+            Check(foundId()==3,"Case-sensitive whole note");
+            w.RevealMatch(foundId());w.RepeatSearch(false);
+            Check(w.Table.SelectedItem is Row{Id:4},"F3 repeats note search");
+            w.RepeatSearch(true);w.RepeatSearch(true);
+            Check(w.Table.SelectedItem is Row{Id:4}&&!w.Plan.CanUndo,"Reverse wrap keeps case and exact settings");
+            w.Reset(demo,null,true);
+            var resetFind=w.SearchForm(out _,out _);
+            Check(Equals(Walk([resetFind]).OfType<ComboBox>().Single().SelectedValue,"Name")&&Walk([resetFind]).OfType<CheckBox>().All(c=>c.IsChecked==false),"New project clears search options");
+            resetFind.Close();
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);
