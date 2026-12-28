@@ -131,23 +131,38 @@ public partial class MainWindow
                 Deadline=due.SelectedDate,Cost=Rules.Numeric(cost.Text),Spent=string.IsNullOrWhiteSpace(spent.Text)?null:Rules.Numeric(spent.Text),DayRule=(string)dayRule.SelectedValue,Pattern=pattern.Text.Trim(),Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(i);
         });
     }
-    void UpdateProgress(bool move)
+    void UpdateProgress(bool move){var f=ProgressForm(move,out var apply);f.ShowForm(apply);}
+    internal Form ProgressForm(bool move,out Action apply)
     {
-        var selected=Selection().Select(r=>r.Id).ToHashSet();var f=new Form(this,move?"Reschedule":"Update tasks");
+        var selected=Selection().Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet();
+        var visible=VisibleJobs().Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet();
+        var f=new Form(this,move?"Reschedule":"Update tasks");
         var date=f.Field("Status date",new DatePicker{SelectedDate=Plan.Settings.StatusDate??Plan.Settings.CurrentDate??DateTime.Today});
-        var all=f.Check("All",selected.Count==0);
+        string[] scopes=[L.T("Selected tasks","Избрани задачи")+" ("+selected.Count+")",L.T("Visible tasks","Видими задачи")+" ("+visible.Count+")",
+            L.T("Entire project","Целият проект")+" ("+Plan.Rows.Count(r=>!r.Summary)+")"];
+        var scope=f.Pick(L.T("Scope","Обхват"),scopes[selected.Count>0?0:1],scopes);
+        string[] modes=[L.T("Planned percentage","Планиран процент"),L.T("Complete finished tasks only","Само задачи с настъпил край")];
+        var mode=move?null:f.Pick(L.T("Update method","Начин на актуализация"),modes[0],modes);
         f.Hint(move?L.T("Move unfinished work after this date. Whole days only. Clear a project finish target first.","Премества оставащата работа след датата в цели дни. Първо изчистете целевия край на проекта."):
-            L.T("Raise progress to the planned percentage through this date. Existing higher values stay unchanged. Actual dates are not inferred.","Увеличава процента до планираното изпълнение към датата. Запазва по-високите стойности. Не попълва реални дати."));
-        f.ShowForm(()=>{
-            var d=date.SelectedDate??throw new FormatException(L.Tr("Status date"));
+            L.T("Raise progress to plan or mark 100% only if the planned finish is on or before this date. Higher progress is kept. Actual dates are unchanged.","Увеличете напредъка до плана или задайте 100% само при планиран край до датата включително. Запазват се по-високият напредък и реалните дати."));
+        f.Hint(L.T("The status date applies to the whole project. Summary rows are calculated automatically.",
+            "Датата на отчета важи за целия проект. Обобщаващите редове се изчисляват автоматично."));
+        apply=()=>{
+            var d=date.SelectedDate?.Date??throw new FormatException(L.Tr("Status date"));
+            var ids=scope.SelectedIndex switch{0=>selected,1=>visible,_=>Plan.Rows.Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet()};
+            if(ids.Count==0)throw new FormatException(L.T("No tasks in this scope.","Няма задачи в този обхват."));
             var prefs=Plan.Settings with{StatusDate=d};
             if(move&&prefs.Target!=null)throw new InvalidOperationException(L.Tr("Project finish"));
             var rows=Calendar.Calculate(Plan.Jobs,prefs);
             int i=Index;
-            Plan.Set(Plan.Jobs.Select((j,k)=>rows[k].Summary||all.IsChecked!=true&&!selected.Contains(k+1)?j:
-                move?Schedule.Resume(rows[k],d.AddDays(1),prefs):j with{Progress=Math.Max(j.Progress,rows[k].Expected)}).ToArray(),false,prefs);
+            var jobs=Plan.Jobs.Select((j,k)=>rows[k].Summary||!ids.Contains(k+1)?j:
+                move?Schedule.Resume(rows[k],d.AddDays(1),prefs):j with{Progress=Math.Max(j.Progress,
+                    mode?.SelectedIndex==1?(rows[k].Finish.Date<=d?100:0):rows[k].Expected)}).ToArray();
+            if(prefs==Plan.Settings&&jobs.SequenceEqual(Plan.Jobs))return;
+            Plan.Set(jobs,false,prefs);
             Refresh(i);
-        });
+        };
+        return f;
     }
     void Repeat()
     {

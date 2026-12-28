@@ -1240,6 +1240,25 @@ public partial class App:Application
             ((OrclGANTT.MainWindow.Replacement)Walk([subsetForm]).OfType<ListBox>().Single().Items[1]).Include=false;
             applySubset();subsetForm.Close();
             Check(w.Plan.Jobs.Select(j=>j.Name).SequenceEqual(["B","AB","BC"]),"Skip unchecked preview row");
+            w.Reset([J("Due",1),J("Partial",5) with{Progress=10},J("Ahead",5) with{Progress=90},J("Milestone",0)],null,true);
+            var beforeProgressUpdate=w.Plan.Current;
+            void ProgressUpdate(int scopeIndex,int modeIndex){
+                var update=w.ProgressForm(false,out var updateJobs);
+                var options=Walk([update]).OfType<ComboBox>().ToArray();
+                Walk([update]).OfType<DatePicker>().Single().SelectedDate=friday;
+                options[0].SelectedIndex=scopeIndex;options[1].SelectedIndex=modeIndex;updateJobs();update.Close();
+            }
+            ProgressUpdate(2,1);
+            Check(w.Plan.Jobs.Select(j=>j.Progress).SequenceEqual([100,10,90,100]),"Finish-only update includes deadline day and milestones");
+            Check(w.Plan.Settings.StatusDate==friday&&w.Plan.Jobs.All(j=>j.ActualFinish==null),"Update sets status date without inventing actuals");
+            var completeOnly=w.Plan.Current;ProgressUpdate(2,1);
+            Check(ReferenceEquals(completeOnly,w.Plan.Current),"Skip repeated finish-only update");
+            w.Plan.Back(false);w.Refresh(0);
+            Check(ReferenceEquals(beforeProgressUpdate,w.Plan.Current),"Undo progress and status date together");
+            w.ApplyView(new Query(Term:"Partial"));ProgressUpdate(1,0);
+            Check(w.Plan.Jobs[1].Progress==20&&w.Plan.Jobs[0].Progress==0,"Only visible progress updated");
+            w.ApplyView(new());ProgressUpdate(2,0);
+            Check(w.Plan.Jobs[2].Progress==90,"Keep higher actual progress");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

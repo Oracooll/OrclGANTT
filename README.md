@@ -512,3 +512,7 @@ Insert the Task indicators column to see notes, constraints, splits and deadline
 ## 1.0.91 · Task review filters
 
 Filter for tasks with notes, constraints, splits, deadlines or issues from the project check. Projects saving these new filters require version 1.0.91 or later.
+
+## 1.0.92 · Progress update methods
+
+Update planned percentages or mark only tasks due by the status date as complete. Choose selected, visible or all tasks. Higher progress and actual dates are preserved.
