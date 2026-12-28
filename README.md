@@ -392,3 +392,7 @@ Remove dependencies between selected tasks in one step and keep links to all oth
 ## 1.0.61 · Set progress in one click
 
 Choose 0, 25, 50, 75 or 100 percent for selected tasks from the row or bar context menu. Tasks with an actual finish require 100 percent. Summaries are skipped.
+
+## 1.0.62 · Set deadlines on selected tasks
+
+Set or explicitly remove a deadline on selected tasks without moving scheduled dates. Summaries are skipped and the group change can be undone in one step.

@@ -816,6 +816,21 @@ public partial class App:Application
             w.Reset([J("Done",1) with{ActualStart=friday,ActualFinish=friday,Progress=100}],null,true);
             w.Table.SelectedIndex=0;
             Check(PercentOptions().Take(4).All(m=>!m.IsEnabled)&&PercentOptions()[4].IsChecked,"Protect actual finish");
+            w.Reset([J("First",2),J("Skip",2),J("Last",2) with{Deadline=friday.AddDays(10)}],null,true);
+            w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[0]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+            var dueForm=w.DeadlineForm(out var saveDue);
+            try{saveDue();throw new Exception("Mixed deadlines erased");}
+            catch(FormatException){Check(!w.Plan.CanUndo,"Blank deadline requires explicit removal");}
+            var datesBefore=w.Plan.Rows.Select(r=>(r.Start,r.Finish)).ToArray();
+            Walk([dueForm]).OfType<DatePicker>().Single().SelectedDate=friday;
+            saveDue();dueForm.Close();
+            Check(w.Plan.Jobs[0].Deadline==friday&&w.Plan.Jobs[1].Deadline==null&&w.Plan.Jobs[2].Deadline==friday,"Common deadline on selection");
+            Check(w.Plan.Rows[0].Missed&&datesBefore.SequenceEqual(w.Plan.Rows.Select(r=>(r.Start,r.Finish))),"Deadline flags delay without moving work");
+            var removeDue=w.DeadlineForm(out var clearDue);
+            Walk([removeDue]).OfType<CheckBox>().Single().IsChecked=true;clearDue();removeDue.Close();
+            Check(w.Plan.Jobs.All(j=>j.Deadline==null),"Explicitly remove deadlines");
+            w.Plan.Back(false);
+            Check(w.Plan.Jobs[0].Deadline==friday&&w.Plan.Jobs[2].Deadline==friday,"Undo common deadline removal");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

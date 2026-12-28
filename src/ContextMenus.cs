@@ -255,6 +255,7 @@ public partial class MainWindow
         Commands(menu,"Fit selection","Complete");
         var editableRows=Selection().Where(r=>!r.Summary).ToArray();
         if(editableRows.Length>0){
+            Add(L.T("Set deadline…","Задай краен срок…"),()=>{var form=DeadlineForm(out var save);form.ShowForm(save);});
             var progress=Sub(L.T("Set progress","Задай напредък"));
             bool finished=editableRows.Any(r=>r.Job.ActualFinish!=null);
             foreach(int percent in new[]{0,25,50,75,100}){
@@ -349,6 +350,25 @@ public partial class MainWindow
         form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(row.Id-1);});
     }
 
+    internal Form DeadlineForm(out Action apply)
+    {
+        var rows=Selection().Where(r=>!r.Summary).ToArray();
+        var ids=rows.Select(r=>r.Id).ToHashSet();
+        var dates=rows.Select(r=>r.Job.Deadline).Distinct().ToArray();
+        var f=new Form(this,L.T("Set deadline","Задай краен срок"));
+        f.Hint(L.T("Tasks excluding summaries","Задачи без обобщения")+" · "+ids.Count);
+        if(dates.Length>1)f.Hint(L.T("Selected tasks have different deadlines.","Избраните задачи са с различни крайни срокове."));
+        var date=f.Field("Deadline",new DatePicker{SelectedDate=dates.Length==1?dates[0]:null});
+        var clear=f.Check(L.T("Remove deadline","Премахни крайния срок"),false);
+        clear.Checked+=(_,_)=>date.IsEnabled=false;
+        clear.Unchecked+=(_,_)=>date.IsEnabled=true;
+        f.Hint(L.T("A deadline flags late tasks without moving their scheduled dates.","Крайният срок отбелязва закъсненията, без да променя планираните дати."));
+        apply=()=>{
+            DateTime? value=clear.IsChecked==true?null:date.SelectedDate??throw new FormatException(L.T("Choose a deadline or select Remove deadline.","Изберете дата или отбележете премахване на крайния срок."));
+            UpdateSelectedJobs(ids,j=>j with{Deadline=value});
+        };
+        return f;
+    }
     internal Form LinkStyles(out Action apply)
     {
         var s=Plan.Settings;
