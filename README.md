@@ -232,3 +232,7 @@ Choose View → Go to date or right-click the timescale to center a day in the c
 ## 1.0.21 · Preview updates
 
 Check the installed version, release notes and download size before confirming an update. Close or press Escape to cancel.
+
+## 1.0.22 · Recent projects
+
+Reopen one of the ten most recent project files from File → Recent projects. Only local project paths are kept in the current Windows profile. Clear list preserves the files.

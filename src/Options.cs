@@ -67,6 +67,7 @@ public static class L
         ["New"]="Нов",
         ["Open"]="Отвори",
         ["Restore backup"]="Възстанови копие",
+        ["Recent projects"]="Последни проекти",
         ["Save"]="Запиши",
         ["Save as"]="Запиши като",
         ["Sample"]="Пример",

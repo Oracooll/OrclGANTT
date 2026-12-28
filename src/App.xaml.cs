@@ -22,7 +22,7 @@ public partial class App:Application
         }
         if(!e.Args.Contains("--audit")){
             try{if(!e.Args.Contains("--selected")&&OrclGANTT.MainWindow.Forward()){Shutdown();return;}}catch(Exception ex){MessageBox.Show(ex.Message);}
-            var window=new MainWindow();window.Show();window.EnableRecovery();return;
+            var window=new MainWindow{history=new Recent(L.Home)};window.Show();window.EnableRecovery();return;
         }
         L.Bg=false;
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
@@ -325,6 +325,16 @@ public partial class App:Application
             }
         }
         Capture("empty");
+        {
+            var recent=new Recent(Path.Combine(dir,"history"));
+            for(int i=1;i<=12;i++)recent.Remember(Path.Combine(dir,i+".ogantt"));
+            Check(recent.Read().Length==10&&recent.Read()[0].EndsWith("12.ogantt"),"Recent ten projects");
+            recent.Remember(Path.Combine(dir,"6.OGANTT"));
+            recent.Remember(Path.Combine(dir,"example.mpp"));
+            Check(recent.Read().First().EndsWith("6.OGANTT")&&recent.Read().Count(n=>n.EndsWith("6.ogantt",StringComparison.OrdinalIgnoreCase))==1,"Recent case insensitive promotion");
+            var originalHash=Recovery.Stamp(db);recent.Remember(db);recent.Clear();
+            Check(recent.Read().Length==0&&originalHash!=null&&Recovery.Stamp(db)==originalHash,"Clear history keeps projects");
+        }
         {
             var testVersion=new Version(1,0,100);
             var fakeDigest="sha256:"+new string('a',64);

@@ -37,7 +37,7 @@ public partial class MainWindow:Window
     {
         Group(Files,"Project",("New",0xE710,New),("Open",0xE8DA,Open),("Save",0xE74E,()=>Save(false)),("Save as",0xE792,()=>Save(true)));
         Group(Files,"Exchange",("Restore backup",0xE777,RestoreBackup),("Export XML",0xEDE1,Export));
-        Group(Files,"Explore",("Sample",0xE8A5,Sample));
+        Group(Files,"Explore",("Recent projects",0xE823,RecentProjects),("Sample",0xE8A5,Sample));
         Group(Tasks,"Insert",("Add task",0xE710,()=>EditJob(1)),("Milestone",0xE734,()=>EditJob(0)));
         Group(Tasks,"Selection",("Edit",0xE70F,()=>EditJob(-1)),("Delete",0xE74D,Delete));
         Group(Tasks,"Progress",("Complete",0xE73E,Complete));
@@ -202,15 +202,18 @@ public partial class MainWindow:Window
             if(answer==MessageBoxResult.Yes){copy=true;continue;}
         }
         Store.WriteChecked(dest,Plan.Jobs,Plan.Settings,true,stamp);path=dest;diskStamp=Recovery.Stamp(dest);
-        saved=Plan.Current;ClearRecovery();UpdateCaption();return true;
+        saved=Plan.Current;ClearRecovery();UpdateCaption();Remember(dest);return true;
         }
     }
-    async void Open()
+    void Open()
+    {
+            var dialog=new OpenFileDialog{Filter=L.T("Schedules|*.ogantt;*.mpp;*.xml|OrclGANTT|*.ogantt|Microsoft Project|*.mpp;*.xml","Графици|*.ogantt;*.mpp;*.xml|OrclGANTT|*.ogantt|Microsoft Project|*.mpp;*.xml")};
+            if(dialog.ShowDialog(this)==true)OpenFile(dialog.FileName);
+    }
+    async void OpenFile(string file)
     {
         try{
-            var dialog=new OpenFileDialog{Filter=L.T("Schedules|*.ogantt;*.mpp;*.xml|OrclGANTT|*.ogantt|Microsoft Project|*.mpp;*.xml","Графици|*.ogantt;*.mpp;*.xml|OrclGANTT|*.ogantt|Microsoft Project|*.mpp;*.xml")};
-            if(dialog.ShowDialog(this)!=true||!Discard())return;
-            string file=dialog.FileName;
+            if(!Discard())return;
             bool native=file.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase);
             busy=true;IsEnabled=false;Cursor=Cursors.Wait;Status.Text=L.T("Opening schedule…","Зареждане…");
             var openedStamp=native?Recovery.Stamp(file):null;
@@ -219,6 +222,7 @@ public partial class MainWindow:Window
             if(!native&&!ConfirmExchange(L.T("Import a copy","Импортиране на копие"),report))return;
             Reset(jobs.Jobs,native?file:null,native,jobs.Settings);
             diskStamp=openedStamp;
+            if(native)Remember(file);
         }catch(Exception e){Error(e);}
         finally{busy=false;IsEnabled=true;Cursor=null;UpdateCaption();}
     }
