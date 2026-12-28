@@ -286,7 +286,8 @@ public partial class MainWindow
     internal ContextMenu LinkMenu((int From,int To)[] links)
     {
         var menu=new ContextMenu();
-        foreach(var (from,to) in links)
+        var visible=VisibleJobs().Select(r=>r.Id).ToHashSet();
+        foreach(var (from,to) in links.Distinct())
         {
             var job=Plan.Jobs[to-1];
             var edge=job.Edges.First(e=>e.Id==from);
@@ -297,7 +298,18 @@ public partial class MainWindow
             });
             var remove=new MenuItem{Header=L.T("Remove link","Премахване на връзка")+"   "+title};
             remove.Click+=(_,_)=>Run(()=>{Plan.Change(to-1,job.Link(job.Edges.Where(e=>e.Id!=from).ToArray()));Refresh(to-1);});
+            if(menu.HasItems)menu.Items.Add(new Separator());
             menu.Items.Add(edit);menu.Items.Add(remove);
+            void Jump(int id,string direction)
+            {
+                string name=Plan.Jobs[id-1].Name.Replace('\r',' ').Replace('\n',' ');
+                var target=new MenuItem{Header=direction+$"  #{id}  ·  "+(name.Length>36?name[..35]+"…":name).Replace("_","__"),
+                    IsEnabled=visible.Contains(id),ToolTip=name};
+                target.Click+=(_,_)=>Run(()=>JumpToPosition(PositionById(id.ToString(),Table.Items.Cast<Row>())));
+                menu.Items.Add(target);
+            }
+            Jump(from,L.T("Go to predecessor","Към предшественик"));
+            Jump(to,L.T("Go to successor","Към следваща задача"));
         }
         return menu;
     }

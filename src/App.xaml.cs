@@ -711,6 +711,19 @@ public partial class App:Application
         w.Reset([J("First",3),J("Second",2),J("Third",2).Link("1,2")],null,true);
         var linkMenu=w.LinkMenu([(1,3)]);
         {
+            w.ApplyView(new(Desc:true));
+            var duplicateLinks=w.LinkMenu([(1,3),(1,3),(2,3)]);
+            var options=duplicateLinks.Items.OfType<MenuItem>().ToArray();
+            Check(options.Length==8&&duplicateLinks.Items.OfType<Separator>().Count()==1,"Separate arrow groups without duplicates");
+            options[6].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.Table.SelectedItem is Row{Id:2}&&w.Chart.SelectedItem is Row{Id:2},"Jump to second arrow source");
+            options[7].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.Table.SelectedIndex==0&&w.Table.SelectedItem is Row{Id:3}&&!w.Plan.CanUndo,"Jump to arrow target in reverse order");
+            w.ApplyView(new(Term:"Third"));
+            Check(!((MenuItem)w.LinkMenu([(1,3)]).Items[2]).IsEnabled,"Hidden link source disabled");
+            w.ApplyView(new());
+        }
+        {
             var arrowForm=w.ArrowEditor(1,3,out var applyArrow);
             applyArrow();
             Check(!w.Plan.CanUndo,"Unchanged arrow skips history");

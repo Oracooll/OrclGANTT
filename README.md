@@ -376,3 +376,7 @@ Hover over an arrow to see the linked tasks, dependency type and lag, including 
 ## 1.0.57 · Edit arrow type and lag
 
 Right-click an arrow to choose its dependency type, lag and unit while keeping both task IDs fixed. Use the predecessor table to change the linked tasks.
+
+## 1.0.58 · Jump to arrow endpoints
+
+Right-click a dependency arrow to select its predecessor or successor and reveal the bar. Overlapping links appear in separate groups.
