@@ -110,6 +110,17 @@ public partial class MainWindow
         void GridMenu()
         {
             Commands(menu,"Columns","Custom fields","Filter & sort","Clear view");
+            var filters=Sub(L.T("Saved filters","Запазени филтри"));
+            Add(L.T("Save current filter…","Запази текущия филтър…"),()=>{var f=SaveFilterForm(out var apply);f.ShowForm(apply);},filters,query!=new Query());
+            if(Plan.Settings.NamedFilters.Count>0){
+                var remove=new MenuItem{Header=L.T("Remove saved filter","Премахни запазен филтър")};
+                filters.Items.Add(remove);filters.Items.Add(new Separator());
+                foreach(var (name,filter) in Plan.Settings.NamedFilters.OrderBy(p=>p.Key)){
+                    string title=name.Replace("_","__");
+                    Add(title,()=>ApplyView(filter),filters).IsChecked=query==filter;
+                    Add(title,()=>RemoveFilter(name),remove);
+                }
+            }
             var tables=Sub(L.T("Tables","Таблици"));
             foreach(var (id,title) in new[]{(4,L.T("Entry table","Въвеждане")),(1,L.Tr("Schedule table")),(0,L.Tr("Tracking table")),
                 (5,L.T("Variance table","Отклонения")),(3,L.Tr("Deadline table")),(2,L.Tr("Cost table"))})

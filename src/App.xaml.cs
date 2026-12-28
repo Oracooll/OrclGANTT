@@ -927,6 +927,23 @@ public partial class App:Application
             ((StackPanel)((ScrollViewer)simpleForm.Content).Content).Children.OfType<DockPanel>().SelectMany(p=>p.Children.OfType<TextBox>()).Single().Text="Active";
             importActive();simpleForm.Close();
             Check(w.Plan.Settings.NamedTables["Active"]==meta.Columns,"Import active layout from unnamed template");
+            var savedQuery=new Query("Incomplete","Name","test","Start",true,friday){Then="Days",Exclude=true};
+            w.ApplyView(savedQuery);w.SaveFilter("  Review_1 ");
+            var filterPrefs=w.Plan.Settings;
+            Check(filterPrefs.NamedFilters["Review_1"]==savedQuery,"Save query and sort");
+            try{w.SaveFilter("review_1");throw new Exception("Duplicate filter");}catch(FormatException){Check(filterPrefs==w.Plan.Settings,"Reject duplicate filter");}
+            try{(savedQuery with{Sort="unknown"}).ValidateSaved();throw new Exception("Bad field");}catch(FormatException){Check(true,"Unknown sort key rejected");}
+            Store.Write(db,w.Plan.Jobs,filterPrefs);
+            Check(Store.Load(db).Settings.NamedFilters["Review_1"]==savedQuery,"Named filter roundtrip");
+            using(var queryStore=new Store(db,false))Check(queryStore.Schedule.Single().Id==18,"Named filter version guard");
+            Check(!OrclGANTT.MainWindow.SaveView(filterPrefs).Contains("Review_1")&&OrclGANTT.MainWindow.LoadView(oldTemplate,filterPrefs).NamedFilters==filterPrefs.NamedFilters,"Filter stays in project");
+            w.ApplyView(new());
+            var savedMenu=w.BuildMenu(false,true,w.Table.Columns[1],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Saved filters","Запазени филтри")));
+            ((MenuItem)savedMenu.Items[3]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.ChartTitle.ToolTip is TextBlock restoredFilter&&restoredFilter.Text.Contains("test"),"Apply saved filter by menu");
+            w.RemoveFilter("Review_1");
+            Check(w.Plan.Settings.NamedFilters.Count==0&&w.ClearFilter.Visibility==Visibility.Visible,"Removal leaves current query");
+            w.Plan.Back(false);Check(w.Plan.Settings.NamedFilters.Count==1,"Undo saved filter removal");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

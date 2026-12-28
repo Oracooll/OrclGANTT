@@ -15,6 +15,14 @@ public static class Rules
 public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false,DateTime? From=null,DateTime? Through=null)
 {
     public bool Exact {get;init;}
+    internal static readonly string[] States=["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline","No predecessors","No successors","No dependencies"];
+    internal void ValidateSaved()
+    {
+        bool Known(string key)=>key=="ID"||Fields.All.Contains(key);
+        if(!States.Contains(Status)||Term==null||!Known(Field)||!Known(Sort)||Then!="None"&&!Known(Then)||DateField is not ("Overlap" or "Start" or "Finish" or "Deadline"))
+            throw new FormatException(L.T("Invalid saved filter.","Невалиден запазен филтър."));
+        ValidatePeriod();
+    }
     public string Then {get;init;}="None";
     public bool ThenDesc {get;init;}
     internal Query WithoutFilters()=>new(Sort:Sort,Desc:Desc){Then=Then,ThenDesc=ThenDesc};
@@ -212,6 +220,32 @@ public partial class MainWindow
         });
     }
     void FilterDialog(){var f=FilterForm(out var apply);f.ShowForm(apply);}
+    internal Form SaveFilterForm(out Action apply)
+    {
+        var f=new Form(this,L.T("Save filter","Запази филтър"));
+        var name=f.Text(L.T("Filter name","Име на филтър"),"");
+        if(ChartTitle.ToolTip is TextBlock summary)f.Hint(summary.Text);
+        f.Hint(L.T("Saves the filter and sorting in this project. Dates remain fixed.",
+            "Запазва филтъра и сортирането в проекта. Датите остават фиксирани."));
+        f.Loaded+=(_,_)=>name.Focus();
+        apply=()=>SaveFilter(name.Text);
+        return f;
+    }
+    internal void SaveFilter(string name)
+    {
+        name=name.Trim();
+        var s=Plan.Settings;
+        if(s.NamedFilters.Keys.Contains(name,StringComparer.OrdinalIgnoreCase))
+            throw new FormatException(L.T("Filter name already exists.","Името на филтъра вече съществува."));
+        var next=s with{NamedFilters=new(s.NamedFilters){[name]=query}};
+        next.Validate();Configure(next);
+    }
+    internal void RemoveFilter(string name)
+    {
+        var s=Plan.Settings;
+        var filters=new Dictionary<string,Query>(s.NamedFilters);
+        if(filters.Remove(name))Configure(s with{NamedFilters=filters});
+    }
     internal static string[] ColumnValues(IEnumerable<Row> rows,string key)=>rows.Select(r=>r.Text(key))
         .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
     internal Form ValueFilter(string key,out Action apply)
@@ -254,7 +288,7 @@ public partial class MainWindow
     internal Form FilterForm(out Action apply)
     {
         var f=new Form(this,"Filter & sort");
-        var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline","No predecessors","No successors","No dependencies"]);
+        var state=f.Pick("Status",query.Status,Query.States);
         var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text(L.T("Value","Стойност"),query.Term);
         var exact=f.Check(L.T("Exact match","Точно съвпадение"),query.Exact);
         var exclude=f.Check(L.T("Exclude matches","Изключи съвпаденията"),query.Exclude);

@@ -12,6 +12,7 @@ public record Pause(int After,int Gap);
 public record Prefs
 {
     public Dictionary<string,string> NamedTables {get;init;}=new();
+    public Dictionary<string,Query> NamedFilters {get;init;}=new();
     public string[] ReportKeys {get;init;}=["WBS","Name","Start","Finish","Progress","Status"];
     public string ReportTitle {get;init;}="";
     public bool ReportVisible {get;init;}
@@ -36,7 +37,7 @@ public record Prefs
     public int Slot {get;init;}
     public int Threshold {get;init;}
     public bool ProgressLine {get;init;}=true;
-    public Prefs KeepProject(Prefs old)=>this with{ProjectTitle=old.ProjectTitle,Manager=old.Manager,Priority=old.Priority,ProjectStart=old.ProjectStart,CurrentDate=old.CurrentDate,AllDays=old.AllDays,BulgarianCalendar=old.BulgarianCalendar,ExcludePublic=old.ExcludePublic,ImportYears=old.ImportYears,PublicDays=old.PublicDays,Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold,Hourly=old.Hourly};
+    public Prefs KeepProject(Prefs old)=>this with{NamedFilters=old.NamedFilters,ProjectTitle=old.ProjectTitle,Manager=old.Manager,Priority=old.Priority,ProjectStart=old.ProjectStart,CurrentDate=old.CurrentDate,AllDays=old.AllDays,BulgarianCalendar=old.BulgarianCalendar,ExcludePublic=old.ExcludePublic,ImportYears=old.ImportYears,PublicDays=old.PublicDays,Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold,Hourly=old.Hourly};
     public string[] Titles {get;init;}=["Text 1","Text 2","Text 3","Number"];
     public Dictionary<string,string> ColumnTitles {get;init;}=new();
     public Dictionary<string,string> Alignments {get;init;}=new();
@@ -83,6 +84,10 @@ public record Prefs
             NamedTables.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=NamedTables.Count)
             throw new FormatException(L.T("Use distinct table names of 1–60 characters.","Използвайте различни имена на таблици от 1 до 60 знака."));
         foreach(var table in NamedTables.Values)Fields.Parse(table);
+        if(NamedFilters==null||NamedFilters.Any(p=>string.IsNullOrWhiteSpace(p.Key)||p.Key.Length>60||p.Key.Any(char.IsControl)||p.Value==null)||
+            NamedFilters.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=NamedFilters.Count)
+            throw new FormatException(L.T("Use distinct filter names of 1–60 characters.","Използвайте различни имена на филтри от 1 до 60 знака."));
+        foreach(var filter in NamedFilters.Values)filter.ValidateSaved();
         if(LinkPattern is not ("Solid" or "Dashed" or "Dotted")||LinkWeight is <0 or >3)
             throw new FormatException(L.T("Invalid link style.","Невалиден стил на връзките."));
         if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
@@ -340,7 +345,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=17=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=18=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -359,7 +364,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=settings.NamedFilters.Count>0?18:settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

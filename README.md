@@ -428,3 +428,7 @@ Remove only the date, status or value condition from the column header menu. Bot
 ## 1.0.70 · Import a table from a view
 
 Copy a single column layout from an .ogview file under a new name. Loading a view preserves saved project tables.
+
+## 1.0.71 · Saved project filters
+
+Save a filter and its sorting under a name and restore it from the grid menu. Dates remain fixed. Projects with saved filters require version 1.0.71 or later.
