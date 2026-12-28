@@ -43,7 +43,7 @@ public partial class MainWindow:Window
         Group(Tasks,"Progress",("Complete",0xE73E,Complete));
         Group(Tasks,"History",("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
         Group(Views,"Timescale",("Hourly",0xE823,()=>{Configure(Plan.Settings with{ScaleMode="Hourly",Zoom=576,GroupDays=0,MiddleTier="Auto"});GoToTask();}),("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)));
-        Group(Views,"Navigate",("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
+        Group(Views,"Navigate",("Go to ID",0xE71B,GoToId),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
         Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
         Group(Projects,"Schedule",("Project information",0xE946,OptionsDialog),("BG holidays",0xE787,HolidayDialog),("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
         Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Clear baseline",0xE75C,()=>Baseline(true)));
@@ -133,6 +133,7 @@ public partial class MainWindow:Window
     {
         if(e.OriginalSource is TextBox)return;
         if(Keyboard.Modifiers==ModifierKeys.Control&&editing==null&&!busy){
+            if(e.Key==Key.G){e.Handled=true;Run(GoToId);return;}
             if(e.Key is Key.Home or Key.End){e.Handled=true;Run(()=>JumpBoundary(e.Key==Key.End));return;}
             if(e.Key is Key.Add or Key.Subtract or Key.OemPlus or Key.OemMinus){
                 e.Handled=true;Run(()=>WheelZoom(e.Key is Key.Add or Key.OemPlus?1:-1,Chart.ActualWidth/2));return;
@@ -306,4 +307,25 @@ public partial class MainWindow:Window
     }
 
     void GoToTask(){if(Index>=0)Scroll((Plan.Rows[Index].Start-Strip.Origin).Days*Strip.Zoom-50);}
+    void GoToId()
+    {
+        var f=new Form(this,"Go to ID");
+        var number=f.Text(L.T("Task ID","Номер на задача"),Index<0?"":(Index+1).ToString());
+        f.Hint(L.T("Ctrl+G selects a visible task and shows its bar. Filters and sorting stay unchanged.",
+            "Ctrl+G избира видима задача и показва лентата ѝ. Филтрите и сортирането се запазват."));
+        f.Loaded+=(_,_)=>{number.Focus();number.SelectAll();};
+        int position=-1;
+        f.ShowForm(()=>position=PositionById(number.Text,Table.Items.Cast<Row>()));
+        if(f.DialogResult==true)JumpToPosition(position);
+    }
+    internal static int PositionById(string input,IEnumerable<Row> shown)
+    {
+        if(!int.TryParse(input.Trim(),System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int id)||id<1)
+            throw new FormatException(L.T("Enter a positive task number.","Въведете положителен номер на задача."));
+        int pos=0;
+        foreach(var row in shown){if(row.Id==id)return pos;pos++;}
+        throw new FormatException(L.T("Task missing or hidden. Check filters and collapsed groups.",
+            "Задачата липсва или е скрита. Проверете филтрите и свитите групи."));
+    }
+    internal void JumpToPosition(int position){SelectCell(position,"Name");GoToTask();}
 }

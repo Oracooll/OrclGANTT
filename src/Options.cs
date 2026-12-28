@@ -91,6 +91,7 @@ public static class L
         ["Navigate"]="Навигация",
         ["Project start"]="Начало",
         ["Go to task"]="Към задача",
+        ["Go to ID"]="Към номер",
         ["Outline"]="Структура",
         ["Indent"]="Навътре",
         ["Outdent"]="Навън",

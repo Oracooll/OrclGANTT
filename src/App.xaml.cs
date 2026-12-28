@@ -389,6 +389,19 @@ public partial class App:Application
         DpiAudit(w,"en-grid");
         w.JumpBoundary(true);Check(w.Table.SelectedItem is Row lastRow&&lastRow.Id==jobs.Length,"Skip blank rows at end");
         w.JumpBoundary(false);Check(w.Table.SelectedItem is Row firstRow&&firstRow.Id==1,"First visible task");
+        {
+            var beforeJump=w.Plan.Current;
+            int Locate(string input,IEnumerable<Row> rows)=>OrclGANTT.MainWindow.PositionById(input,rows);
+            var reversed=new Query(Desc:true).Show(w.Plan.Rows);
+            Check(Locate(" 1 ",reversed)==jobs.Length-1,"Locate task in reverse order");
+            w.JumpToPosition(Locate("3",w.Table.Items.Cast<Row>()));
+            Check(w.Table.SelectedItem is Row{Id:3}&&ReferenceEquals(w.Plan.Current,beforeJump),"Jump to task without editing");
+            foreach(string input in new[]{"0","-1","abc","","99999999999","3"}){
+                try{Locate(input,reversed.Where(r=>r.Id!=3));throw new Exception("Invalid task selected");}
+                catch(FormatException){Check(w.Table.SelectedItem is Row{Id:3},"Keep selection for invalid or hidden ID "+input);}
+            }
+            w.Tools.SelectedIndex=5;Capture("navigate-en");w.Tools.SelectedIndex=2;w.JumpBoundary(false);
+        }
         w.Zoom(4);w.Tools.SelectedIndex=0;Capture("file-tab");Check(w.Table.Items.Cast<Row>().Count(x=>x.Id>0)==8,"Grid row count");
         var viewer=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Chart)!;
         var leftPane=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!;
@@ -632,6 +645,7 @@ public partial class App:Application
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         DpiAudit(bg,"bg-grid");
         bg.Tools.SelectedIndex=0;DpiAudit(bg,"bg-file");bg.Tools.SelectedIndex=6;
+        bg.Tools.SelectedIndex=5;DpiAudit(bg,"navigate-bg");bg.Tools.SelectedIndex=6;
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Reset(Enumerable.Range(1,34).Select(i=>new Job("Дейност "+i,friday.AddDays(i*3),3,50,[])).ToArray(),null,true,new Prefs{ScaleMode="Monthly",Zoom=5});
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");

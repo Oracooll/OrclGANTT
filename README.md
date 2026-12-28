@@ -216,3 +216,7 @@ Use Ctrl+Home and Ctrl+End for the first and last visible tasks, F5 to locate a 
 ## 1.0.17 · Restore a backup
 
 Choose File → Restore backup to open a .bak or .recovered file as an unsaved project. Check the task count and save under a separate name.
+
+## 1.0.18 · Go to task ID
+
+Use Ctrl+G or View → Go to ID to select a visible task and show its bar. Sorting and filters are preserved.
