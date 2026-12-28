@@ -312,3 +312,7 @@ Choose which date to compare with the selected period, or show all overlapping t
 ## 1.0.41 · Clear filters and sorting separately
 
 Keep the current task order when clearing filters, or restore ID order without losing filters. Right-click a task column header to find both commands.
+
+## 1.0.42 · Sort tasks by two fields
+
+Choose a second field and direction to break ties within each summary task. For example, sort by start date and then by duration in descending order.

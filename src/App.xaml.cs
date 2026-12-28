@@ -468,6 +468,15 @@ public partial class App:Application
             {
                 var testRows=new[]{new Row(1,J("AA",2),friday,friday),new Row(2,J("AAA",12) with{Notes="X"},friday,friday)};
                 var exactDays=new Query(Field:"Days",Term:"2",From:friday,Sort:"Name",Desc:true){Exact=true};
+                var twoKeys=new Query(Sort:"Start"){Then="Days",ThenDesc=true};
+                Check(twoKeys.Show(testRows).First().Id==2,"Sort ties numerically descending");
+                Check((twoKeys with{ThenDesc=false}).Show(testRows).First().Id==1,"Independent secondary direction");
+                Check(twoKeys.WithoutSort()==new Query()&&(twoKeys with{Term="AA"}).WithoutFilters()==twoKeys,"Clear two sort keys independently of filters");
+                try{w.ApplyView(twoKeys with{Then="Start"});throw new Exception("Duplicate sort accepted");}
+                catch(FormatException){Log("PASS Duplicate sort rejected");}
+                w.ApplyView(twoKeys);
+                var twoKeyForm=w.FilterForm(out var applyTwoKeys);applyTwoKeys();twoKeyForm.Close();
+                Check(w.ChartTitle.ToolTip is TextBlock sortTip&&sortTip.Text.Contains(w.Header("Days")+" ↓"),"Secondary sort dialog roundtrip");
                 var spanRows=new[]{testRows[0] with{Finish=friday.AddDays(3)},testRows[1] with{Start=friday.AddDays(-2),Job=testRows[1].Job with{Deadline=friday}}};
                 var pointFilter=new Query(From:friday,Through:friday);
                 Check(pointFilter.Show(spanRows).Length==2,"Overlap remains default");
@@ -506,6 +515,7 @@ public partial class App:Application
                 Check((exactDays with{Field="Name",Term="aa"}).Show(testRows).Single().Id==1,"Exact ignores case");
                 var nestedRows=new[]{testRows[0] with{Job=testRows[0].Job with{Fold=true},Summary=true},testRows[1] with{Job=testRows[1].Job with{Level=1}}};
                 Check((exactDays with{Term="12"}).Show(nestedRows).Length==2,"Exact filter retains folded parent");
+                Check((twoKeys with{Term="A"}).Show(nestedRows).Select(r=>r.Id).SequenceEqual(new[]{1,2}),"Secondary sort preserves parent before child");
                 w.ApplyView(exactDays);
                 var exactForm=w.FilterForm(out var applyExact);applyExact();exactForm.Close();
                 Check(w.ChartTitle.ToolTip is TextBlock exactTip&&exactTip.Text.Contains(" = 2")&&exactTip.Text.Contains(exactDays.PeriodLabel()),"Exact filter dialog and tooltip");

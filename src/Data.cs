@@ -15,14 +15,17 @@ public static class Rules
 public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false,DateTime? From=null,DateTime? Through=null)
 {
     public bool Exact {get;init;}
-    internal Query WithoutFilters()=>new(Sort:Sort,Desc:Desc);
-    internal Query WithoutSort()=>this with{Sort="ID",Desc=false};
+    public string Then {get;init;}="None";
+    public bool ThenDesc {get;init;}
+    internal Query WithoutFilters()=>new(Sort:Sort,Desc:Desc){Then=Then,ThenDesc=ThenDesc};
+    internal Query WithoutSort()=>this with{Sort="ID",Desc=false,Then="None",ThenDesc=false};
     public bool Exclude {get;init;}
     public string DateField {get;init;}="Overlap";
     internal string DateLabel()=>DateField=="Overlap"?L.T("Overlapping tasks","Застъпващи се задачи"):L.Tr(DateField);
     bool Matches(string value)=>Exclude!=(Exact?value.Equals(Term,StringComparison.CurrentCultureIgnoreCase):value.Contains(Term,StringComparison.CurrentCultureIgnoreCase));
     public void ValidatePeriod()
     {
+        if(Then==Sort&&Then!="None")throw new FormatException(L.T("Choose two different sort fields.","Изберете две различни полета за сортиране."));
         if(Exclude&&!Exact&&Term=="")throw new FormatException(L.T("Enter text to exclude or select exact match for empty cells.","Въведете текст за изключване или изберете точно съвпадение за празни клетки."));
         if(From?.Date>Through?.Date)throw new FormatException(L.T("The end must be on or after the start.","Крайната дата трябва да е на или след началната."));
     }
@@ -40,10 +43,10 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
             "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
             "Delayed"=>r.Delayed,"Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
-        object? key(Row r)=>Sort switch{"ID" or "WBS"=>r.Id,"Days"=>r.Job.Days,"Start"=>r.Start,"Finish"=>r.Finish,
+        object? key(Row r,string field)=>field switch{"ID" or "WBS"=>r.Id,"Days"=>r.Job.Days,"Start"=>r.Start,"Finish"=>r.Finish,
             "Deadline"=>r.Job.Deadline,"Fixed cost"=>r.Job.Cost,"Expected"=>r.Expected,"Free slack"=>r.FreeSlack,"Actual start"=>r.Job.ActualStart,"Actual finish"=>r.Job.ActualFinish,"Progress"=>r.Job.Progress,"Number"=>r.Job.Number,"Slack"=>r.Slack,"Baseline start"=>r.Job.BaseStart,
             "Start variance (h)"=>r.StartDelta,"Finish variance (h)"=>r.FinishDelta,
-            "Baseline finish"=>r.Job.BaseFinish,"Variance"=>(r.Finish-r.Job.BaseFinish)?.Days,"Constraint date"=>r.Job.Limit,_=>r.Text(Sort)};
+            "Baseline finish"=>r.Job.BaseFinish,"Variance"=>(r.Finish-r.Job.BaseFinish)?.Days,"Constraint date"=>r.Job.Limit,_=>r.Text(field)};
         var parent=new int[32];var children=new Dictionary<int,List<Row>>();
         foreach(var r in rows)
         {
@@ -55,7 +58,9 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
         void Visit(int id)
         {
             if(!children.TryGetValue(id,out var group))return;
-            foreach(var r in Desc?group.OrderByDescending(key):group.OrderBy(key))
+            var ordered=Desc?group.OrderByDescending(r=>key(r,Sort)):group.OrderBy(r=>key(r,Sort));
+            if(Then!="None")ordered=ThenDesc?ordered.ThenByDescending(r=>key(r,Then)):ordered.ThenBy(r=>key(r,Then));
+            foreach(var r in ordered)
             {
                 int pos=shown.Count;shown.Add(r);
                 if(!r.Job.Fold||Exact||Term!=""||Status!="All"||dated)Visit(r.Id);
@@ -209,11 +214,16 @@ public partial class MainWindow
             (L.T("This month","Този месец"),()=>SetPeriod("This month")),
             (L.T("Clear dates","Изчисти датите"),()=>{from.SelectedDate=null;until.SelectedDate=null;}));
         var sort=f.Pick("Sort by",query.Sort,["ID",..Fields.All]);var desc=f.Check("Descending",query.Desc);
+        var then=f.Pick(L.T("Then by","След това по"),query.Then,["None","ID",..Fields.All]);
+        var thenDesc=f.Check("Descending",query.ThenDesc);
+        thenDesc.IsEnabled=query.Then!="None";
+        then.SelectionChanged+=(_,_)=>thenDesc.IsEnabled=(string)then.SelectedValue!="None";
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
         apply=()=>{
             var next=new Query((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true,from.SelectedDate,until.SelectedDate);
             string by=(string)datesBy.SelectedValue;
             ApplyView(next with{Exact=exact.IsChecked==true,Exclude=exclude.IsChecked==true,
+                Then=(string)then.SelectedValue,ThenDesc=thenDesc.IsEnabled&&thenDesc.IsChecked==true,
                 DateField=by==overlap||next.From==null&&next.Through==null?"Overlap":by});
         };
         return f;
@@ -238,6 +248,7 @@ public partial class MainWindow
         }
         if(period!="")details.Add(query.DateLabel()+" · "+period);
         details.Add(L.Tr("Sort by")+" · "+Header(query.Sort)+(query.Desc?" ↓":" ↑"));
+        if(query.Then!="None")details.Add(L.T("Then by","След това по")+" · "+Header(query.Then)+(query.ThenDesc?" ↓":" ↑"));
         ChartTitle.ToolTip=new TextBlock{MaxWidth=390,TextWrapping=TextWrapping.Wrap,Text=string.Join(Environment.NewLine,details)};
     }
     void FieldsDialog()

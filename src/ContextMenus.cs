@@ -91,7 +91,7 @@ public partial class MainWindow
                 Add(L.T("Move column right","Премести колоната надясно"),()=>MoveColumn(key,1),null,pos<columns.Count-1);
                 Add(L.T("AutoFit column","Автоматична ширина на колоната"),()=>FitColumns(key));
                 Line();
-                void Sort(bool desc){query=query with{Sort=key,Desc=desc};Refresh(Index);}
+                void Sort(bool desc){query=query.Then==key?query with{Sort=key,Desc=desc,Then="None",ThenDesc=false}:query with{Sort=key,Desc=desc};Refresh(Index);}
                 Add(L.T("Sort ascending","Възходящо сортиране"),()=>Sort(false));
                 Add(L.T("Sort descending","Низходящо сортиране"),()=>Sort(true));
                 Line();
