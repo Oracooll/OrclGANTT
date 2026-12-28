@@ -770,7 +770,20 @@ public partial class App:Application
             Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Color=="#112233"&&w.Plan.Jobs[2].Color=="","Single undo for bulk colour");
             w.SetBarColours([1,3],"");
             Check(w.Plan.Jobs[0].Color==""&&w.Plan.Jobs[0].Labels==customLabel,"Reset colours preserves labels");
+            w.CopyBar(w.Plan.Jobs[0]);
+            w.SetBarColours([1],"#123456");
+            w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+            var oldTargets=w.Plan.Jobs;
+            w.PasteBar();
+            Check(w.Plan.Jobs[1]==(oldTargets[1] with{Labels=customLabel})&&w.Plan.Jobs[2]==(oldTargets[2] with{Labels=customLabel}),"Paste only copied snapshot of labels and colour");
+            Check(w.Plan.Jobs[0].Color=="#123456","Do not edit source bar");
+            var afterFormat=w.Plan.Current;w.PasteBar();
+            Check(ReferenceEquals(afterFormat,w.Plan.Current),"Pasting same format skips undo");
+            w.Plan.Back(false);
+            Check(w.Plan.Jobs[1].Labels==null&&w.Plan.Jobs[2].Labels==null,"Undo pasted formats together");
             w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
+            w.PasteBar();
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Labels==null,"New project clears copied format");
         }
         var originalColumns=w.Plan.Settings.Columns;
         {

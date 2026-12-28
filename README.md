@@ -340,3 +340,7 @@ Set a shared colour for selected task bars and milestones while preserving indiv
 ## 1.0.48 · Label selected bars
 
 Edit all five label positions for selected tasks together while preserving individual colours. Keep existing is the default for each position.
+
+## 1.0.49 · Copy and paste bar formatting
+
+Copy the individual colour and labels from a task and paste them onto one or more bars in the same project. The system clipboard and schedule data stay unchanged.

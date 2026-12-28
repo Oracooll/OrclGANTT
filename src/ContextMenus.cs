@@ -7,6 +7,17 @@ namespace OrclGANTT;
 public partial class MainWindow
 {
     bool selectingChain;
+    (string Colour,BarLabels? Labels)? copiedBar;
+    internal void CopyBar(Job source)
+    {
+        copiedBar=(source.Color,source.Labels);
+        Status.Text=L.T("Bar formatting copied","Копиран формат на лента")+" · "+source.Name;
+    }
+    internal void PasteBar()
+    {
+        if(copiedBar is not {} style)return;
+        UpdateBars(Selection().Select(r=>r.Id).ToHashSet(),j=>j with{Color=style.Colour,Labels=style.Labels});
+    }
     internal static HashSet<int> ChainIds(Row[] rows,int id,bool before,bool after)
     {
         var result=new HashSet<int>{id};
@@ -221,6 +232,10 @@ public partial class MainWindow
             Add(L.T("Colour selected bars…","Цвят на избраните ленти…"),()=>{var form=BulkColour(out var save);form.ShowForm(save);});
             Add(L.T("Label selected bars…","Надписи на избраните ленти…"),()=>{var form=BulkLabels(out var save);form.ShowForm(save);});
         }
+        var format=Sub(L.T("Copy or paste bar format","Копиране на формат на лента"));
+        Add(L.T("Copy bar format","Копирай формат"),()=>CopyBar(row.Job),format,single);
+        Add(L.T("Paste bar format","Постави формат"),PasteBar,format,copiedBar!=null&&Selection().Length>0);
+        format.ToolTip=L.T("Copies only the individual colour and labels within this project.","Копира само индивидуалния цвят и надписите в този проект.");
         if(bar)Commands(menu,"Bar styles");
         else Commands(menu,"Go to task");
         Commands(menu,"Fit selection","Complete");
