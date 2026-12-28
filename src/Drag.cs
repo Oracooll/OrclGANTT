@@ -233,6 +233,16 @@ public partial class MainWindow
         var j=row.Job;
         var requested=(row.ClockStart??row.Start.AddMinutes(j.ShiftStart)).AddHours(hours);
         var week=Schedule.Week(j,Plan.Settings);
+        if(j.Intervals!=""){
+            var origin=requested.Date.AddDays(-14);
+            var slots=new Intervals(j,new Axis(origin,Schedule.DaysFor(j,Plan.Settings)));
+            int position=slots.Position(requested,false);
+            var target=slots.At(position,false);
+            if(hours<0&&target>requested)target=slots.At(Math.Max(0,position-60),false);
+            int offset=slots.Position(target,false)-slots.Start(target);
+            if(offset>=j.ShiftMinutes)throw new FormatException(L.T("The target is beyond the nominal shift hours.","Избраната позиция е след номиналните часове на смяната."));
+            Plan.Change(row.Id-1,j with{Earliest=target.Date,StartOffset=offset});Refresh(row.Id-1);return;
+        }
         int start=j.ShiftStart,end=start+j.ShiftMinutes;
         var day=requested.Date;int minute=(int)requested.TimeOfDay.TotalMinutes;
         if(hours<0&&(!week.Working(day)||minute<start)){

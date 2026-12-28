@@ -96,7 +96,7 @@ public static class Calendar
             }
             if((degree[i]=j.After.Length)==0)ready.Enqueue(i);
         }
-        if(prefs.Hourly||jobs.Any(j=>j.StartOffset!=0||j.Edges.Any(e=>e.HourLag)))
+        if(prefs.Hourly||jobs.Any(j=>j.Intervals!=""||j.StartOffset!=0||j.Edges.Any(e=>e.HourLag)))
             MinutePlan.Solve(jobs,prefs,clocks,degree,next,ready,rows);
         else
         {

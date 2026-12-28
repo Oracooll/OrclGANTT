@@ -188,3 +188,7 @@ Alt-drag from the first paused day to the resume date. Drag an existing gap with
 ## 1.0.10 · Edit dependencies in a table
 
 Use Project → Link to edit predecessors, dependency types and signed lags. Select a task to highlight its direct predecessors in amber and successors in light blue. Double-click the table cells. Choose FS, SS, FF or SF and enter signed whole days, hours or percentages. Circular dependencies list the task IDs in order.
+
+## 1.0.11 · Split shifts and date exceptions
+
+Use Working time to define several intervals per day. Weekday rules and date exceptions override the default shift on working days. One line per rule, for example *=08:00-12:00,13:00-17:00 or 5=08:00-12:00 or 2027-01-07=08:00-11:00. Days run from Monday (1) to Sunday (7). Rules apply to working dates only. Existing shift length converts days to effort. Individual intervals require 1.0.11 or newer.

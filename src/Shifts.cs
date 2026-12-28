@@ -27,14 +27,17 @@ public partial class MainWindow
         var start=f.Text("Shift start",Shifts.Time(job.ShiftStart));
         var length=f.Text("Shift hours",(job.ShiftMinutes/60m).ToString("0.####"));
         var elapsed=f.Check("Elapsed",job.Elapsed);
-        f.Hint(L.T("One shift per working day (HH:mm). Elapsed uses midnight and 24 hours every day. Enable hourly scheduling in Project options.",
-            "Една смяна на работен ден (HH:mm). Непрекъснатият режим използва 24 часа от полунощ всеки ден. Включете почасово планиране в настройките на проекта."));
+        var intervals=f.Text(L.T("Working intervals","Работни интервали"),job.Intervals);
+        intervals.AcceptsReturn=true;intervals.Height=100;intervals.VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto;
+        f.Hint(L.T("Optional. One rule per line for working days. Date overrides weekday (1 Monday – 7 Sunday), then *. Shift hours define one day of effort. Empty uses the original shift.",
+            "По желание. По едно правило на ред за работните дни. Датата има предимство пред деня (1 понеделник – 7 неделя), после *. Часовете на смяната определят един ден труд. Празно поле запазва обичайната смяна.")+
+            "\n*=08:00-12:00,13:00-17:00\n5=08:00-14:00\n2027-01-07=09:00-12:00");
         var show=f.Check("Show columns",true);
         f.ShowForm(()=>{
             bool continuous=elapsed.IsChecked==true;
             int minutes=continuous?0:(int)TimeOnly.ParseExact(start.Text,"HH:mm",CultureInfo.InvariantCulture).ToTimeSpan().TotalMinutes;
             var jobs=(Job[])Plan.Jobs.Clone();
-            jobs[i]=Shifts.Assign(job,Rules.Numeric(hours.Text),minutes,continuous?24:Rules.Numeric(length.Text),continuous);
+            jobs[i]=Shifts.Assign(job,Rules.Numeric(hours.Text),minutes,continuous?24:Rules.Numeric(length.Text),continuous) with{Intervals=intervals.Text.Trim()};
             var cols=Plan.Settings.Columns;
             if(show.IsChecked==true)foreach(var key in new[]{"Hours","Start time","Finish time","Elapsed"})
                 if(!Fields.Parse(cols).Any(c=>c.Key==key))cols+=","+key+":105";

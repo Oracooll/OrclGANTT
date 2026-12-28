@@ -45,6 +45,17 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            var intervalsJob=Shifts.Assign(J("Morning",1),3,480,8,false) with{
+                Intervals="*=08:00-12:00,13:00-17:00\n5=08:00-12:00,13:00-16:00\n2026-12-28=09:00-11:00",StartOffset=180};
+            var testPeriods=Calendar.Calculate([intervalsJob,intervalsJob.Link("1") with{StartOffset=0}]);
+            Check(testPeriods[0].ClockStart==friday.AddHours(11)&&testPeriods[0].ClockFinish==friday.AddHours(15),"Working intervals skip lunch");
+            Check(testPeriods[1].ClockStart==friday.AddHours(15)&&testPeriods[1].ClockFinish==friday.AddDays(3).AddHours(11),"Friday, weekend and partial Monday");
+            var noon=Calendar.Calculate([intervalsJob with{TailMinutes=60},intervalsJob.Link("1") with{StartOffset=0}]);
+            Check(noon[0].ClockFinish==friday.AddHours(12)&&noon[1].ClockStart==friday.AddHours(13),"Finish before lunch and resume after lunch");
+            try{Calendar.Calculate([intervalsJob with{Intervals="*=08:00-13:00,12:00-16:00"}]);throw new Exception("Overlap accepted");}
+            catch(FormatException){Log("PASS Overlapping intervals rejected");}
+        }
+        {
             foreach(var hourlyCycle in new[]{false,true}){
                 try{Calendar.Calculate([J("A",1,"3"),J("B",1,"1"),J("C",1,"2")],new Prefs{Hourly=hourlyCycle});throw new Exception("Cycle accepted");}
                 catch(InvalidDataException ex){Check(ex.Message.Contains("1 → 2 → 3 → 1"),"Cycle lists exact path "+hourlyCycle);}

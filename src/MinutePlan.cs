@@ -12,8 +12,20 @@ internal static class MinutePlan
         var begin=new int[n];var late=new int[n];var depth=new int[n];
         var limit=Enumerable.Repeat(int.MaxValue,n).ToArray();
         var span=new int[n];var order=new List<int>();
+        var periods=new Intervals?[n];
+        var shared=new Dictionary<(Axis,string,int,int),Intervals>();
+        for(int i=0;i<n;i++){
+            var job=jobs[i];
+            if(job.Intervals==""||Calendar.Group(jobs,i))continue;
+            if(job.Elapsed)throw new FormatException(L.T("Elapsed tasks cannot have working intervals.","Непрекъснатите задачи не могат да имат работни интервали."));
+            var key=(clocks[i],job.Intervals,job.ShiftStart,job.ShiftMinutes);
+            if(!shared.TryGetValue(key,out var schedule))shared[key]=schedule=new Intervals(job,clocks[i]);
+            periods[i]=schedule;
+        }
+        int DayStart(int i,DateTime d)=>periods[i]?.Start(d)??clocks[i].Index(d)*jobs[i].ShiftMinutes;
         DateTime At(int i,int pos,bool end=false)
         {
+            if(periods[i] is Intervals calendar)return calendar.At(pos,end);
             var j=jobs[i];int length=j.ShiftMinutes;
             int k=end&&pos>0?pos-1:pos;
             return clocks[i].At(k/length).AddMinutes(j.ShiftStart+pos%length+
@@ -23,6 +35,7 @@ internal static class MinutePlan
         // a closed period the first valid finish is one minute into the next shift.
         int Position(int i,DateTime d,bool finish)
         {
+            if(periods[i] is Intervals calendar)return calendar.Position(d,finish);
             var j=jobs[i];int length=j.ShiftMinutes;
             var axis=clocks[i];int day=axis.Index(d);
             int offset=axis.Working(d)?(int)d.TimeOfDay.TotalMinutes-j.ShiftStart:-1;
@@ -46,12 +59,12 @@ internal static class MinutePlan
             if(Calendar.Group(jobs,i))continue;
             var j=jobs[i];int length=j.ShiftMinutes;
             span[i]=Shifts.Minutes(j)+j.Pauses.Sum(p=>p.Gap)*length;
-            begin[i]=clocks[i].Index(j.Earliest)*length+j.StartOffset;
+            begin[i]=DayStart(i,j.Earliest)+j.StartOffset;
             if(j.Rule is "Flexible" or "As late as possible")continue;
             var d=j.Limit!.Value.Date;
             bool exact=j.Rule.StartsWith("Must");
             int adjust=j.Rule.Contains("finish",StringComparison.OrdinalIgnoreCase)?Math.Max(0,span[i]-1):0;
-            int lower=clocks[i].Index(d)*length-adjust,upper=clocks[i].Index(d.AddDays(1))*length-1-adjust;
+            int lower=DayStart(i,d)-adjust,upper=DayStart(i,d.AddDays(1))-1-adjust;
             if(exact||!j.Rule.Contains("no later"))begin[i]=Math.Max(begin[i],lower);
             if(exact||j.Rule.Contains("no later"))limit[i]=upper;
         }
@@ -100,7 +113,7 @@ internal static class MinutePlan
             foreach(var (t,edge) in next[i])begin[t]=Math.Max(begin[t],Required(i,begin[i],t,edge));
             var start=At(i,begin[i]);var finish=At(i,begin[i]+span[i],span[i]>0);
             int done=status.Date<start.Date?0:status.Date>=finish.Date?span[i]:
-                Math.Clamp(clocks[i].Index(status.Date.AddDays(1))*length-begin[i],0,span[i]);
+                Math.Clamp(DayStart(i,status.Date.AddDays(1))-begin[i],0,span[i]);
             int gap=0,work=done;
             var pauses=new List<(DateTime,DateTime)>();
             int progress=(int)Math.Round(Shifts.Minutes(j)*j.Progress/100d);
