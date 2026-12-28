@@ -15,8 +15,21 @@ public partial class MainWindow
         string[] labels=["File","Task","Project","Format","Data","View","Tracking","Reports","Help"];
         for(int i=0;i<labels.Length;i++)((TabItem)Tools.Items[i]).Header=L.Tr(labels[i]);
         ChartTitle.Text=L.Tr("Gantt Chart");
-        Tip.Text=L.T("Type or F2 to edit   •   Double-click for details   •   Enter ↓","Писане или F2 за промяна   •   Двоен клик за детайли   •   Enter ↓");
+        SelectionTip();
         Language=System.Windows.Markup.XmlLanguage.GetLanguage(L.Bg?"bg-BG":"en-GB");
+    }
+    void SelectionTip()
+    {
+        int count=0;
+        DateTime first=DateTime.MaxValue,last=DateTime.MinValue;
+        foreach(var item in Table.SelectedItems){
+            if(item is not Row row||row.Id==0)continue;
+            count++;
+            if(row.Start<first)first=row.Start;
+            if(row.Finish>last)last=row.Finish;
+        }
+        Tip.Text=count<2?L.T("Type or F2 to edit   •   Double-click for details   •   Enter ↓","Писане или F2 за промяна   •   Двоен клик за детайли   •   Enter ↓"):
+            L.T("Selected rows","Избрани редове")+$"   {count}   •   {first:dd.MM.yyyy} – {last:dd.MM.yyyy}";
     }
     void LanguageSwitch(bool bg)
     {

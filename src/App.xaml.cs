@@ -500,8 +500,16 @@ public partial class App:Application
             w.FitSelection();w.UpdateLayout();
             Check(ReferenceEquals(oldItems,w.Table.ItemsSource)&&ReferenceEquals(oldJobs,w.Plan.Jobs)&&
                 w.Table.SelectedItems.Count==2&&Strip.Zoom>=wholeZoom,"Fit disjoint selection keeps project and rows");
+            Check(w.Tip.Text.Contains("Selected rows   2")&&w.Tip.Text.Contains(w.Plan.Rows[0].Start.ToString("dd.MM.yyyy"))&&
+                w.Tip.Text.EndsWith(w.Plan.Rows[2].Finish.ToString("dd.MM.yyyy")),"Selection date span");
+            var blankRow=w.Table.Items.Cast<Row>().First(r=>r.Id==0);
+            w.Status.Text="Saved";
+            w.Table.SelectedItems.Add(blankRow);w.UpdateLayout();
+            Check(w.Status.Text=="Saved"&&w.Tip.Text.Contains("Selected rows   2"),"Ignore blanks and preserve status");
+            w.Table.SelectedItems.Remove(blankRow);w.FitSelection();
             w.Tools.SelectedIndex=5;Capture("selection-fit-en");w.Tools.SelectedIndex=0;
             w.Table.SelectedItem=w.Plan.Rows.Last();
+            Check(w.Tip.Text.Contains("F2"),"Return to editing hint");
             w.FitSelection();w.UpdateLayout();
             double milestoneX=((w.Plan.Rows.Last().Start-Strip.Origin).Days+.5)*Strip.Zoom;
             Check(milestoneX>=viewer.HorizontalOffset&&milestoneX<=viewer.HorizontalOffset+viewer.ViewportWidth,"Fit selected milestone");
@@ -768,6 +776,9 @@ public partial class App:Application
         DpiAudit(bg,"bg-grid");
         bg.Tools.SelectedIndex=5;bg.FitSchedule();DpiAudit(bg,"fit-bg");
         Check(!bg.Title.Contains("Незапазен"),"Fit keeps clean project clean");
+        bg.Table.UnselectAll();bg.Table.SelectedItems.Add(bg.Plan.Rows[0]);bg.Table.SelectedItems.Add(bg.Plan.Rows[2]);
+        Check(bg.Tip.Text.Contains("Избрани редове   2")&&bg.Tip.Text.Contains(bg.Plan.Rows[0].Start.ToString("dd.MM.yyyy")),"BG selection with summary");
+        DpiAudit(bg,"selection-status-bg");bg.Table.SelectedItem=bg.Plan.Rows[1];
         bg.Tools.SelectedIndex=0;DpiAudit(bg,"bg-file");bg.Tools.SelectedIndex=6;
         bg.Tools.SelectedIndex=5;DpiAudit(bg,"navigate-bg");bg.Tools.SelectedIndex=6;
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});

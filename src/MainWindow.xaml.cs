@@ -21,7 +21,7 @@ public partial class MainWindow:Window
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         BuildRibbon();
-        Table.SelectionChanged+=(_,_)=>Enable();
+        Table.SelectionChanged+=(_,_)=>{Enable();SelectionTip();};
         Table.MouseDoubleClick+=DoubleClick;AttachPanes();SheetEvents();AttachLinkHighlight();
         Table.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,new System.Windows.Controls.Primitives.DragCompletedEventHandler((_,e)=>{
             if(Ancestor<System.Windows.Controls.Primitives.DataGridColumnHeader>(e.OriginalSource as DependencyObject)==null)return;

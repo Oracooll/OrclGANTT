@@ -252,3 +252,7 @@ Use View → Fit selection or the context menu to zoom to a single task or sever
 ## 1.0.26 · Retry temporary update locks
 
 When Windows briefly locks an extracted update, the installer retries the final folder move up to four times. This applies to subsequent updates initiated from this version.
+
+## 1.0.27 · Selection dates
+
+Select multiple rows to see their count and date range on the right of the status bar. Summary rows count once and blank rows are ignored.
