@@ -66,7 +66,7 @@ public partial class MainWindow
         {
             Add(L.T("Zoom in","Увеличаване"),()=>WheelZoom(1,x),parent);
             Add(L.T("Zoom out","Намаляване"),()=>WheelZoom(-1,x),parent);
-            Commands(parent,"Hourly","Days","Weeks","4 weeks","Timescale");
+            Commands(parent,"Hourly","Days","Weeks","4 weeks","Fit schedule","Timescale");
         }
         void GridMenu()
         {

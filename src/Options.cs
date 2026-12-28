@@ -94,6 +94,7 @@ public static class L
         ["Go to task"]="Към задача",
         ["Go to ID"]="Към номер",
         ["Go to date"]="Към дата",
+        ["Fit schedule"]="Побери графика",
         ["Outline"]="Структура",
         ["Indent"]="Навътре",
         ["Outdent"]="Навън",

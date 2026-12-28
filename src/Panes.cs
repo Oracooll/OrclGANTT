@@ -115,6 +115,31 @@ public partial class MainWindow
         int zoom=direction>0?Levels.FirstOrDefault(z=>z>previous,previous):Levels.LastOrDefault(z=>z<previous,previous);
         if(zoom==previous)return;
         double anchor=(scroll.HorizontalOffset+x)/previous;
+        ApplyZoom(zoom,anchor*zoom-x);
+    }
+    internal static (int Zoom,bool Fits) FitScale(int days,double viewport)
+    {
+        double usable=Math.Max(0,viewport-48);
+        int zoom=Levels.LastOrDefault(z=>(double)z*days<=usable);
+        return (zoom==0?Levels[0]:zoom,zoom>0);
+    }
+    internal void FitSchedule()
+    {
+        var rows=VisibleJobs().ToArray();
+        if(rows.Length==0)return;
+        var first=rows.Min(Schedule.First);
+        int days=(rows.Max(Schedule.Last)-first).Days+1;
+        var view=Find<ScrollViewer>(Chart)!;
+        var (zoom,fits)=FitScale(days,view.ViewportWidth);
+        double pad=fits?(view.ViewportWidth-days*zoom)/2:0;
+        ApplyZoom(zoom,Math.Max(0,(first-Strip.Origin).Days*zoom-pad));
+        UpdateCaption();
+        if(!fits)Status.Text=L.T("Minimum zoom reached. Scroll or filter to see the rest.",
+            "Достигнат е минималният мащаб. Превъртете или филтрирайте, за да видите останалото.");
+    }
+    void ApplyZoom(int zoom,double offset)
+    {
+        var scroll=Find<ScrollViewer>(Chart)!;
         bool clean=!Dirty;
         Plan.ViewScale(zoom);
         if(clean)saved=Plan.Current;
@@ -123,7 +148,7 @@ public partial class MainWindow
         double width=Math.Max(2000,(days+40)*zoom+250);
         Timeline.Width=width;Scale.Width=width;
         Chart.UpdateLayout();
-        Scroll(anchor*zoom-x);
+        Scroll(offset);
         Chart.UpdateLayout();
         Scale.ViewLeft=scroll.HorizontalOffset;Scale.ViewWidth=scroll.ViewportWidth;Scale.InvalidateVisual();
         void Paint(DependencyObject node){

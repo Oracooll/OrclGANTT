@@ -236,3 +236,7 @@ Check the installed version, release notes and download size before confirming a
 ## 1.0.22 · Recent projects
 
 Reopen one of the ten most recent project files from File → Recent projects. Only local project paths are kept in the current Windows profile. Clear list preserves the files.
+
+## 1.0.23 · Fit schedule
+
+Use View → Fit schedule to fit visible tasks, baseline dates and deadlines into the timeline. Long labels can extend beyond the edges. At minimum zoom a very long project still needs scrolling.

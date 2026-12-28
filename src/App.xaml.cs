@@ -325,6 +325,11 @@ public partial class App:Application
             }
         }
         Capture("empty");
+        var beforeEmptyFit=w.Plan.Current;w.FitSchedule();
+        Check(beforeEmptyFit==w.Plan.Current,"Fit empty schedule");
+        Check(OrclGANTT.MainWindow.FitScale(1,510)==(432,true),"Fit single day");
+        Check(OrclGANTT.MainWindow.FitScale(10000,500)==(2,false),"Fit warns at minimum zoom");
+        Check(OrclGANTT.MainWindow.FitScale(20,608)==(28,true),"Fit exact threshold");
         {
             var recent=new Recent(Path.Combine(dir,"history"));
             for(int i=1;i<=12;i++)recent.Remember(Path.Combine(dir,i+".ogantt"));
@@ -469,6 +474,16 @@ public partial class App:Application
         leftPane.ScrollToVerticalOffset(0);w.UpdateLayout();w.UpdateLayout();
         leftPane.ScrollToHorizontalOffset(80);w.UpdateLayout();double taskOffset=leftPane.HorizontalOffset;
         Check(taskOffset>0,"Task pane horizontal scroll");
+        {
+            var oldChoice=w.Table.SelectedItem;var titleBefore=w.Title;
+            w.FitSchedule();w.UpdateLayout();w.UpdateLayout();
+            double fitBegin=(w.Plan.Rows.Min(Schedule.First)-Strip.Origin).Days*Strip.Zoom;
+            double fitEnd=((w.Plan.Rows.Max(Schedule.Last)-Strip.Origin).Days+1)*Strip.Zoom;
+            Check(fitBegin>=viewer.HorizontalOffset-1&&fitEnd<=viewer.HorizontalOffset+viewer.ViewportWidth+1,"Fit shows both schedule edges");
+            Check(oldChoice==w.Table.SelectedItem&&w.Title==titleBefore&&leftPane.HorizontalOffset==taskOffset,"Fit preserves table and caption");
+            w.Tools.SelectedIndex=5;Capture("fit-en");w.Tools.SelectedIndex=0;
+            w.Zoom(4);w.UpdateLayout();leftPane.ScrollToHorizontalOffset(taskOffset);w.UpdateLayout();
+        }
         {
             var beforeDate=w.Plan.Current;var dateSelection=w.Table.SelectedItem;
             w.CenterDate(Strip.Origin.AddDays(200));w.UpdateLayout();w.UpdateLayout();
@@ -727,6 +742,8 @@ public partial class App:Application
         bg.Tools.SelectedIndex=6;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         DpiAudit(bg,"bg-grid");
+        bg.Tools.SelectedIndex=5;bg.FitSchedule();DpiAudit(bg,"fit-bg");
+        Check(!bg.Title.Contains("Незапазен"),"Fit keeps clean project clean");
         bg.Tools.SelectedIndex=0;DpiAudit(bg,"bg-file");bg.Tools.SelectedIndex=6;
         bg.Tools.SelectedIndex=5;DpiAudit(bg,"navigate-bg");bg.Tools.SelectedIndex=6;
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
