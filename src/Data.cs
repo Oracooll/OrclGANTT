@@ -212,6 +212,33 @@ public partial class MainWindow
         });
     }
     void FilterDialog(){var f=FilterForm(out var apply);f.ShowForm(apply);}
+    internal static string[] ColumnValues(IEnumerable<Row> rows,string key)=>rows.Select(r=>r.Text(key))
+        .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
+    internal Form ValueFilter(string key,out Action apply)
+    {
+        var f=new Form(this,L.T("Filter by value","Филтър по стойност")+" — "+ColumnTitle(key));
+        var search=f.Text(L.T("Search values","Търси стойности"),"");
+        var values=ColumnValues(Plan.Rows,key);
+        var list=new ListBox{Height=200,DisplayMemberPath="Label",SelectedValuePath="Value"};
+        f.Add(list);
+        var exclude=f.Check(L.T("Exclude selected value","Изключи избраната стойност"),query.Field==key&&query.Exclude);
+        f.Hint(L.T("All project tasks. Replaces the text filter and keeps dates, status and sorting.",
+            "Всички задачи в проекта. Заменя текстовия филтър и запазва периода, статуса и сортирането."));
+        void Update(){
+            list.ItemsSource=values.Where(v=>v.Contains(search.Text,StringComparison.CurrentCultureIgnoreCase))
+                .Select(v=>new{Value=v,Label=v==""?L.T("(Blank)","(Празно)"):"“"+v+"”"}).ToArray();
+            if(list.Items.Count==1)list.SelectedIndex=0;
+        }
+        Update();
+        if(query.Field==key&&query.Exact)list.SelectedValue=values.FirstOrDefault(v=>v.Equals(query.Term,StringComparison.CurrentCultureIgnoreCase));
+        search.TextChanged+=(_,_)=>Update();
+        f.Loaded+=(_,_)=>{search.Focus();if(list.SelectedItem!=null)list.ScrollIntoView(list.SelectedItem);};
+        apply=()=>{
+            if(list.SelectedValue is not string value)throw new FormatException(L.T("Select a value.","Изберете стойност."));
+            ApplyView(query with{Field=key,Term=value,Exact=true,Exclude=exclude.IsChecked==true});
+        };
+        return f;
+    }
     internal static (DateTime Start,DateTime Finish) QuickPeriod(DateTime date,string period)
     {
         var day=date.Date;

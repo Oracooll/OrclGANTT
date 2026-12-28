@@ -468,6 +468,17 @@ public partial class App:Application
             {
                 var testRows=new[]{new Row(1,J("AA",2),friday,friday),new Row(2,J("AAA",12) with{Notes="X"},friday,friday)};
                 var exactDays=new Query(Field:"Days",Term:"2",From:friday,Sort:"Name",Desc:true){Exact=true};
+                Check(OrclGANTT.MainWindow.ColumnValues(testRows,"Notes").SequenceEqual(["","X"]),"Value list includes blank");
+                Check(OrclGANTT.MainWindow.ColumnValues([testRows[0],testRows[0]],"Name").Length==1,"Value list removes duplicates");
+                w.ApplyView(exactDays with{Term=w.Plan.Rows[0].Text("Days"),Exclude=true});
+                var previousTip=((TextBlock)w.ChartTitle.ToolTip).Text;
+                var valueForm=w.ValueFilter("Days",out var applyValue);
+                applyValue();valueForm.Close();
+                Check(((TextBlock)w.ChartTitle.ToolTip).Text==previousTip,"Value filter keeps exclusion, period and sort");
+                var missingForm=w.ValueFilter("Name",out var applyMissing);
+                try{applyMissing();throw new Exception("Applied missing selection");}
+                catch(FormatException){Check(((TextBlock)w.ChartTitle.ToolTip).Text==previousTip,"Missing value keeps view");}
+                missingForm.Close();
                 var twoKeys=new Query(Sort:"Start"){Then="Days",ThenDesc=true};
                 var networkRows=Calendar.Calculate([J("First",1),J("Middle",1,"1"),J("End",0,"2"),J("Alone",1)]);
                 var isolated=new Query(Status:"No dependencies");

@@ -141,6 +141,7 @@ public partial class MainWindow
                 void Sort(bool desc){query=query.Then==key?query with{Sort=key,Desc=desc,Then="None",ThenDesc=false}:query with{Sort=key,Desc=desc};Refresh(Index);}
                 Add(L.T("Sort ascending","Възходящо сортиране"),()=>Sort(false));
                 Add(L.T("Sort descending","Низходящо сортиране"),()=>Sort(true));
+                Add(L.T("Filter by value…","Филтър по стойност…"),()=>{var f=ValueFilter(key,out var apply);f.ShowForm(apply);},null,Plan.Rows.Length>0);
                 Line();
             }
             Add(L.T("AutoFit all columns","Автоматична ширина на всички колони"),()=>FitColumns(null));

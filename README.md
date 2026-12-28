@@ -416,3 +416,7 @@ Save the current task columns, widths and order under a name and restore them fr
 ## 1.0.67 · Manage saved tables
 
 Rename, update or remove named tables while keeping the active columns intact. The dialog previews the saved fields and widths.
+
+## 1.0.68 · Search column values
+
+Search distinct values from a column header and include or exclude one exact value. Dates, status and sorting stay in effect.
