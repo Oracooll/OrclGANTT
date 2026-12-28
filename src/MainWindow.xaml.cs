@@ -130,9 +130,24 @@ public partial class MainWindow:Window
         SelectCell(pos,Table.CurrentColumn?.SortMemberPath??"Name");
         GoToTask();
     }
+    static readonly (Key Key,string Command,string Arrow)[] OutlineKeys=[
+        (Key.Left,"Outdent","←"),(Key.Right,"Indent","→"),(Key.Up,"Move up","↑"),(Key.Down,"Move down","↓")];
+    internal bool OutlineShortcut(Key key,ModifierKeys modifiers)
+    {
+        if(modifiers!=(ModifierKeys.Shift|ModifierKeys.Alt)||busy||editing!=null)return false;
+        foreach(var binding in OutlineKeys)if(key==binding.Key){
+            var button=buttons[binding.Command];
+            if(button.IsEnabled)button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return true;
+        }
+        return false;
+    }
     void KeyDownHandler(object sender,KeyEventArgs e)
     {
         if(e.OriginalSource is TextBox)return;
+        if((Table.IsKeyboardFocusWithin||Chart.IsKeyboardFocusWithin)&&OutlineShortcut(e.Key==Key.System?e.SystemKey:e.Key,Keyboard.Modifiers)){
+            e.Handled=true;return;
+        }
         if(e.Key==Key.F3&&Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift&&editing==null&&!busy){
             e.Handled=true;Run(()=>RepeatSearch(Keyboard.Modifiers==ModifierKeys.Shift));return;
         }

@@ -1120,6 +1120,17 @@ public partial class App:Application
             Capture("bar-labels");
             w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);w.UpdateLayout();w.UpdateLayout();
             Check(w.Table.RowHeight==w.Plan.Settings.RowSize,"Reset label spacing");
+            const System.Windows.Input.ModifierKeys outlineMods=System.Windows.Input.ModifierKeys.Alt|System.Windows.Input.ModifierKeys.Shift;
+            w.Table.SelectedItem=w.Table.Items[1];
+            Check(!w.OutlineShortcut(System.Windows.Input.Key.Right,System.Windows.Input.ModifierKeys.Shift)&&!w.Plan.CanUndo,"Plain selection arrows preserved");
+            Check(w.OutlineShortcut(System.Windows.Input.Key.Right,outlineMods)&&w.Plan.Jobs[1].Level==1,"Shortcut indent");
+            Check(w.OutlineShortcut(System.Windows.Input.Key.Left,outlineMods)&&w.Plan.Jobs[1].Level==0,"Shortcut outdent");
+            Check(w.OutlineShortcut(System.Windows.Input.Key.Down,outlineMods)&&w.Plan.Jobs[2].Name=="Second","Shortcut move down");
+            Check(w.OutlineShortcut(System.Windows.Input.Key.Up,outlineMods)&&w.Plan.Jobs[1].Name=="Second","Shortcut move up");
+            w.ApplyView(new Query(Sort:"Name"));
+            var sortedPlan=w.Plan.Current;
+            w.OutlineShortcut(System.Windows.Input.Key.Down,outlineMods);
+            Check(ReferenceEquals(sortedPlan,w.Plan.Current),"Sorted view blocks outline shortcut");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

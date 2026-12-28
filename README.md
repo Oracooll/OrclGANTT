@@ -440,3 +440,7 @@ Recalculate today, this week, next week or this month when applying a saved filt
 ## 1.0.73 · Copy the grid for Excel
 
 Copy selected or visible rows with the displayed columns, optionally including headers. Task IDs, summaries and custom headers are preserved.
+
+## 1.0.74 · Outline keyboard shortcuts
+
+Use Alt+Shift with up or down to move tasks and left or right to change outline level. Shortcuts follow the same selection and filter rules as the ribbon.

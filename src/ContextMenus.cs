@@ -97,6 +97,7 @@ public partial class MainWindow
             {
                 var b=buttons[name];
                 var item=Add(L.Tr(name),()=>{if(b.IsEnabled)b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));},parent,b.IsEnabled);
+                foreach(var binding in OutlineKeys)if(binding.Command==name)item.InputGestureText="Alt+Shift+"+binding.Arrow;
                 if(name is "Show links" or "Show baseline" or "Critical path")
                     item.IsChecked=name=="Show links"?Plan.Settings.Links:name=="Show baseline"?Plan.Settings.Baseline:Plan.Settings.Critical;
             }
