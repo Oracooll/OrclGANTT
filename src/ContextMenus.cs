@@ -122,6 +122,7 @@ public partial class MainWindow
         void GridMenu()
         {
             Commands(menu,"Columns","Custom fields","Filter & sort","Clear view");
+            Add(L.T("Replace text…","Замяна на текст…"),ReplaceDialog,null,Plan.Rows.Length>0).InputGestureText="Ctrl+H";
             CopyTableMenu();
             var filters=Sub(L.T("Saved filters","Запазени филтри"));
             Add(L.T("Save current filter…","Запази текущия филтър…"),()=>{var f=SaveFilterForm(out var apply);f.ShowForm(apply);},filters,query!=new Query());

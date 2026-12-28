@@ -154,6 +154,7 @@ public partial class MainWindow:Window
             e.Handled=true;Run(()=>RepeatSearch(Keyboard.Modifiers==ModifierKeys.Shift));return;
         }
         if(Keyboard.Modifiers==ModifierKeys.Control&&editing==null&&!busy){
+            if(e.Key==Key.H){e.Handled=true;Run(ReplaceDialog);return;}
             if(e.Key==Key.G){e.Handled=true;Run(GoToId);return;}
             if(e.Key is Key.Home or Key.End){e.Handled=true;Run(()=>JumpBoundary(e.Key==Key.End));return;}
             if(e.Key is Key.Add or Key.Subtract or Key.OemPlus or Key.OemMinus){

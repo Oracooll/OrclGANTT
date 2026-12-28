@@ -1205,6 +1205,23 @@ public partial class App:Application
             var resetFind=w.SearchForm(out _,out _);
             Check(Equals(Walk([resetFind]).OfType<ComboBox>().Single().SelectedValue,"Name")&&Walk([resetFind]).OfType<CheckBox>().All(c=>c.IsChecked==false),"New project clears search options");
             resetFind.Close();
+            Check(OrclGANTT.MainWindow.ReplaceValue("АБ аб","аб","XY",false,false)=="XY XY","Replace Cyrillic repeated matches");
+            Check(OrclGANTT.MainWindow.ReplaceValue("Aab","a","B",true,false)=="Aab","Replace whole field only");
+            Check(OrclGANTT.MainWindow.ReplaceValue("Aa","a","B",false,true)=="AB","Case sensitive replacement");
+            w.Reset([J("A",1),J("AB",1),J("AC",1) with{Notes="A"}],null,true);
+            w.Table.SelectedItems.Add(w.Table.Items[2]);
+            var replaceForm=w.ReplaceForm(out var replaceApply);
+            var edits=Walk([replaceForm]).OfType<TextBox>().ToArray();
+            void PreviewReplace()=>Walk([replaceForm]).OfType<Button>().Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            edits[0].Text="A";PreviewReplace();
+            try{replaceApply();throw new Exception("Allowed empty task name");}catch(FormatException){Check(!w.Plan.CanUndo,"Reject blank task name before replacement");}
+            edits[1].Text="ZZ";PreviewReplace();
+            Check(!w.Plan.CanUndo&&Walk([replaceForm]).OfType<ListBox>().Single().Items.Count==2,"Preview only selected rows without changes");
+            edits[1].Text="X";
+            try{replaceApply();throw new Exception("Outdated replacement");}catch(FormatException){Check(!w.Plan.CanUndo,"Replacement edits invalidate preview");}
+            PreviewReplace();replaceApply();replaceForm.Close();
+            Check(w.Plan.Jobs.Select(j=>j.Name).SequenceEqual(["X","AB","XC"])&&w.Plan.Jobs[2].Notes=="A","Replace selection preserves other fields");
+            w.Plan.Back(false);Check(w.Plan.Jobs[0].Name=="A"&&w.Plan.Jobs[2].Name=="AC","Undo replacements in one step");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

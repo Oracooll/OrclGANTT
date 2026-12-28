@@ -496,3 +496,7 @@ Finding a hidden task or jumping from a report expands only its parents and keep
 ## 1.0.87 · Find by field
 
 Search notes, custom fields and other task values with exact or case-sensitive matching. F3 and Shift+F3 reuse the selected options.
+
+## 1.0.88 · Replace text with preview
+
+Use Ctrl+H to preview replacements in task names, notes or custom text fields before applying them. Limit changes to selected or visible tasks or choose the entire project. One undo restores every replacement.
