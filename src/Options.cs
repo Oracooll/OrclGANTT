@@ -95,6 +95,7 @@ public static class L
         ["Go to ID"]="Към номер",
         ["Go to date"]="Към дата",
         ["Fit schedule"]="Побери графика",
+        ["Fit selection"]="Побери избора",
         ["Outline"]="Структура",
         ["Indent"]="Навътре",
         ["Outdent"]="Навън",

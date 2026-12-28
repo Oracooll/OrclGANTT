@@ -43,7 +43,7 @@ public partial class MainWindow:Window
         Group(Tasks,"Progress",("Complete",0xE73E,Complete));
         Group(Tasks,"History",("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
         Group(Views,"Timescale",("Hourly",0xE823,()=>{Configure(Plan.Settings with{ScaleMode="Hourly",Zoom=576,GroupDays=0,MiddleTier="Auto"});GoToTask();}),("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)),("Fit schedule",0xE9A6,FitSchedule));
-        Group(Views,"Navigate",("Go to ID",0xE71B,GoToId),("Go to date",0xE787,GoToDate),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
+        Group(Views,"Navigate",("Fit selection",0xE8A3,FitSelection),("Go to ID",0xE71B,GoToId),("Go to date",0xE787,GoToDate),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
         Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
         Group(Projects,"Schedule",("Project information",0xE946,OptionsDialog),("BG holidays",0xE787,HolidayDialog),("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
         Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Clear baseline",0xE75C,()=>Baseline(true)));
@@ -111,6 +111,7 @@ public partial class MainWindow:Window
         buttons["Copy"].IsEnabled=buttons["Bulk edit"].IsEnabled=buttons["Complete"].IsEnabled=Selection().Any(r=>!r.Summary);
         buttons["Link chain"].IsEnabled=Selection().Count(r=>!r.Summary)>1;
         buttons["Fit schedule"].IsEnabled=buttons["Print"].IsEnabled=buttons["Export PDF"].IsEnabled=VisibleJobs().Any();
+        buttons["Fit selection"].IsEnabled=Table.SelectedItems.Cast<Row>().Any(r=>r.Id>0);
         if(query.Sort!="ID"||query.Desc||query.Status!="All"||query.Term!="")
             foreach(string k in new[]{"Move up","Move down","Indent","Outdent"})buttons[k].IsEnabled=false;
         if(Table.SelectedItems.Count>1){

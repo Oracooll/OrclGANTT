@@ -327,6 +327,7 @@ public partial class App:Application
         Capture("empty");
         var beforeEmptyFit=w.Plan.Current;w.FitSchedule();
         Check(beforeEmptyFit==w.Plan.Current,"Fit empty schedule");
+        w.FitSelection();Check(beforeEmptyFit==w.Plan.Current,"Fit ignores blank selection");
         Check(OrclGANTT.MainWindow.FitScale(1,510)==(432,true),"Fit single day");
         Check(OrclGANTT.MainWindow.FitScale(10000,500)==(2,false),"Fit warns at minimum zoom");
         Check(OrclGANTT.MainWindow.FitScale(20,608)==(28,true),"Fit exact threshold");
@@ -493,6 +494,18 @@ public partial class App:Application
             Check(fitEnd+margins.Right<=viewer.HorizontalOffset+viewer.ViewportWidth+1,"Fit includes last milestone text");
             Check(oldChoice==w.Table.SelectedItem&&w.Title==titleBefore&&leftPane.HorizontalOffset==taskOffset,"Fit preserves table and caption");
             w.Tools.SelectedIndex=5;Capture("fit-en");w.Tools.SelectedIndex=0;
+            w.Table.UnselectAll();w.Table.SelectedItems.Add(w.Plan.Rows[0]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
+            var oldItems=w.Table.ItemsSource;var oldJobs=w.Plan.Jobs;
+            int wholeZoom=Strip.Zoom;
+            w.FitSelection();w.UpdateLayout();
+            Check(ReferenceEquals(oldItems,w.Table.ItemsSource)&&ReferenceEquals(oldJobs,w.Plan.Jobs)&&
+                w.Table.SelectedItems.Count==2&&Strip.Zoom>=wholeZoom,"Fit disjoint selection keeps project and rows");
+            w.Tools.SelectedIndex=5;Capture("selection-fit-en");w.Tools.SelectedIndex=0;
+            w.Table.SelectedItem=w.Plan.Rows.Last();
+            w.FitSelection();w.UpdateLayout();
+            double milestoneX=((w.Plan.Rows.Last().Start-Strip.Origin).Days+.5)*Strip.Zoom;
+            Check(milestoneX>=viewer.HorizontalOffset&&milestoneX<=viewer.HorizontalOffset+viewer.ViewportWidth,"Fit selected milestone");
+            w.Table.SelectedItem=oldChoice;
             w.Zoom(4);w.UpdateLayout();leftPane.ScrollToHorizontalOffset(taskOffset);w.UpdateLayout();
         }
         {

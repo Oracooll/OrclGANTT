@@ -244,3 +244,7 @@ Use View → Fit schedule to fit visible tasks, baseline dates and deadlines int
 ## 1.0.24 · Fit bar labels
 
 Fit schedule now reserves space for side labels and progress outside short bars. In narrow panes the dates take priority.
+
+## 1.0.25 · Fit selected tasks
+
+Use View → Fit selection or the context menu to zoom to a single task or several selected rows. Other rows stay visible.

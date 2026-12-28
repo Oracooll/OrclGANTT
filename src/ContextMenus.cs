@@ -66,7 +66,7 @@ public partial class MainWindow
         {
             Add(L.T("Zoom in","Увеличаване"),()=>WheelZoom(1,x),parent);
             Add(L.T("Zoom out","Намаляване"),()=>WheelZoom(-1,x),parent);
-            Commands(parent,"Hourly","Days","Weeks","4 weeks","Fit schedule","Timescale");
+            Commands(parent,"Hourly","Days","Weeks","4 weeks","Fit schedule","Fit selection","Timescale");
         }
         void GridMenu()
         {
@@ -152,7 +152,7 @@ public partial class MainWindow
         if(single)Add(L.T("Format bar…","Формат на лентата…"),()=>BarColour(row));
         if(bar)Commands(menu,"Bar styles");
         else Commands(menu,"Go to task");
-        Commands(menu,"Complete");
+        Commands(menu,"Fit selection","Complete");
         Line();
         if(single&&!row.Summary)Commands(menu,"Link","Unlink");
         if(single)Commands(Sub(L.Tr("Outline")),"Indent","Outdent","Move up","Move down","Expand all","Collapse all");

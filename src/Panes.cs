@@ -123,9 +123,10 @@ public partial class MainWindow
         int zoom=Levels.LastOrDefault(z=>(double)z*days<=usable);
         return (zoom==0?Levels[0]:zoom,zoom>0);
     }
-    internal void FitSchedule()
+    internal void FitSchedule()=>FitRows(VisibleJobs().ToArray());
+    internal void FitSelection()=>FitRows(Selection());
+    void FitRows(Row[] rows)
     {
-        var rows=VisibleJobs().ToArray();
         if(rows.Length==0)return;
         var first=rows.Min(Schedule.First);
         int days=(rows.Max(Schedule.Last)-first).Days+1;
