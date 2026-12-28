@@ -494,6 +494,15 @@ public partial class App:Application
                 w.ApplyView(excluding);
                 var excludeForm=w.FilterForm(out var applyExclusion);applyExclusion();excludeForm.Close();
                 Check(w.ChartTitle.ToolTip is TextBlock excludeTip&&excludeTip.Text.Contains(" ≠ 2"),"Exclusion dialog roundtrip");
+                Check(excluding.WithoutFilters()==new Query(Sort:"Name",Desc:true),"Clear filter preserves descending sort");
+                Check(excluding.WithoutSort()==(excluding with{Sort="ID",Desc=false}),"Clear sort preserves exclusion and dates");
+                MenuItem ClearOptions()=>w.BuildMenu(false,true,w.Table.Columns[1],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Clear filters or sorting","Изчистване на филтри или сортиране")));
+                var clearOptions=ClearOptions();
+                Check(clearOptions.IsEnabled&&clearOptions.Items.OfType<MenuItem>().All(m=>m.IsEnabled),"Both reset commands enabled");
+                ((MenuItem)clearOptions.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Check(!((MenuItem)ClearOptions().Items[0]).IsEnabled&&((MenuItem)ClearOptions().Items[1]).IsEnabled,"Only sorting remains");
+                ((MenuItem)ClearOptions().Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Check(!ClearOptions().IsEnabled&&w.ClearFilter.Visibility==Visibility.Collapsed,"Reset commands disabled on default view");
                 Check((exactDays with{Field="Name",Term="aa"}).Show(testRows).Single().Id==1,"Exact ignores case");
                 var nestedRows=new[]{testRows[0] with{Job=testRows[0].Job with{Fold=true},Summary=true},testRows[1] with{Job=testRows[1].Job with{Level=1}}};
                 Check((exactDays with{Term="12"}).Show(nestedRows).Length==2,"Exact filter retains folded parent");

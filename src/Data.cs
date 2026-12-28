@@ -15,6 +15,8 @@ public static class Rules
 public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false,DateTime? From=null,DateTime? Through=null)
 {
     public bool Exact {get;init;}
+    internal Query WithoutFilters()=>new(Sort:Sort,Desc:Desc);
+    internal Query WithoutSort()=>this with{Sort="ID",Desc=false};
     public bool Exclude {get;init;}
     public string DateField {get;init;}="Overlap";
     internal string DateLabel()=>DateField=="Overlap"?L.T("Overlapping tasks","Застъпващи се задачи"):L.Tr(DateField);

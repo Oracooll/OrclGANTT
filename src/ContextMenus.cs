@@ -97,6 +97,10 @@ public partial class MainWindow
                 Line();
             }
             Add(L.T("AutoFit all columns","Автоматична ширина на всички колони"),()=>FitColumns(null));
+            var clear=Sub(L.T("Clear filters or sorting","Изчистване на филтри или сортиране"));
+            Add(L.T("Clear filters only","Само филтрите"),()=>ApplyView(query.WithoutFilters()),clear,query.WithoutFilters()!=query);
+            Add(L.T("Clear sorting only","Само сортирането"),()=>ApplyView(query.WithoutSort()),clear,query.WithoutSort()!=query);
+            clear.IsEnabled=query!=new Query();
             var freeze=Sub(L.T("Freeze columns","Фиксиране на колони"));
             if(column!=null&&column!=Table.Columns[0])
                 Add(L.T("Through this column","До тази колона включително"),()=>FreezeThrough(key),freeze).IsChecked=freezeThrough==key;

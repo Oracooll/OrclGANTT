@@ -308,3 +308,7 @@ Exclude a value from the cell menu or invert a text match while keeping date and
 ## 1.0.40 · Filter by start, finish or deadline
 
 Choose which date to compare with the selected period, or show all overlapping tasks. Both boundaries are inclusive. Tasks without a deadline are omitted from deadline ranges.
+
+## 1.0.41 · Clear filters and sorting separately
+
+Keep the current task order when clearing filters, or restore ID order without losing filters. Right-click a task column header to find both commands.
