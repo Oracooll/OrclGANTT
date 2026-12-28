@@ -23,7 +23,9 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
         var (start,end)=MainWindow.QuickPeriod(date,RelativePeriod);
         return this with{RelativePeriod="",From=start,Through=end};
     }
-    internal static readonly string[] States=["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline","No predecessors","No successors","No dependencies"];
+    internal static readonly string[] ReviewStates=["With notes","Constrained tasks","Split tasks","With deadlines","Has issues"];
+    internal static readonly string[] States=["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline","No predecessors","No successors","No dependencies",..ReviewStates];
+    internal static string StateName(string status)=>status=="Complete"?L.T("Complete","Завършени"):L.Tr(status);
     internal void ValidateSaved()
     {
         bool Known(string key)=>key=="ID"||Fields.All.Contains(key);
@@ -59,6 +61,11 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
             "No predecessors"=>!r.Summary&&r.Job.Edges.Length==0,
             "No successors"=>!r.Summary&&r.Successors.Length==0,
             "No dependencies"=>!r.Summary&&r.Job.Edges.Length==0&&r.Successors.Length==0,
+            "With notes"=>!string.IsNullOrWhiteSpace(r.Job.Notes),
+            "Constrained tasks"=>!r.Summary&&r.Job.Rule!="Flexible",
+            "Split tasks"=>!r.Summary&&r.Job.Pauses.Length>0,
+            "With deadlines"=>!r.Summary&&r.Job.Deadline!=null,
+            "Has issues"=>Batch.Issues(r).Any(),
             "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
             "Delayed"=>r.Delayed,"Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
@@ -324,7 +331,8 @@ public partial class MainWindow
     internal Form FilterForm(out Action apply)
     {
         var f=new Form(this,"Filter & sort");
-        var state=f.Pick("Status",query.Status,Query.States);
+        var state=f.Field("Status",new ComboBox{ItemsSource=Query.States.Select(key=>new{Key=key,Name=Query.StateName(key)}).ToArray(),
+            DisplayMemberPath="Name",SelectedValuePath="Key",SelectedValue=query.Status});
         var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text(L.T("Value","Стойност"),query.Term);
         var exact=f.Check(L.T("Exact match","Точно съвпадение"),query.Exact);
         var exclude=f.Check(L.T("Exclude matches","Изключи съвпаденията"),query.Exclude);
@@ -381,7 +389,7 @@ public partial class MainWindow
     string ViewDescription(Query query)
     {
         string period=query.PeriodLabel();
-        var details=new List<string>{L.Tr("Status")+" · "+L.Tr(query.Status)};
+        var details=new List<string>{L.Tr("Status")+" · "+Query.StateName(query.Status)};
         if(query.Term!=""||query.Exact){
             var op=query.Exact?(query.Exclude?" ≠ ":" = "):query.Exclude?L.T(" does not contain "," не съдържа "):" · ";
             details.Add(ColumnTitle(query.Field)+op+(query.Term==""?L.T("(empty)","(празно)"):query.Term));

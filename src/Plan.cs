@@ -408,7 +408,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=20=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=21=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -429,7 +429,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=UsesField(jobs,settings,"Task indicators")?20:settings.NamedFilters.Values.Any(q=>q.RelativePeriod!="")?19:settings.NamedFilters.Count>0?18:settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=settings.NamedFilters.Values.Any(q=>Query.ReviewStates.Contains(q.Status))?21:UsesField(jobs,settings,"Task indicators")?20:settings.NamedFilters.Values.Any(q=>q.RelativePeriod!="")?19:settings.NamedFilters.Count>0?18:settings.NamedTables.Count>0?17:UsesField(jobs,settings,"Deadline variance")?16:jobs.Any(j=>j.Plans.Any(s=>s?.ClockStart!=null))||settings.Columns.Contains("variance (h)")?15:jobs.Any(j=>j.Intervals!="")?14:jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

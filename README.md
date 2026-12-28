@@ -508,3 +508,7 @@ Check individual preview rows to control which replacements are applied. The cou
 ## 1.0.90 · Task indicators
 
 Insert the Task indicators column to see notes, constraints, splits and deadlines. Hover for details. Projects using this field require version 1.0.90 or later.
+
+## 1.0.91 · Task review filters
+
+Filter for tasks with notes, constraints, splits, deadlines or issues from the project check. Projects saving these new filters require version 1.0.91 or later.

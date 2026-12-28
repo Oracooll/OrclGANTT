@@ -1309,6 +1309,16 @@ public partial class App:Application
                 using(var marksStore=new Store(db,false))Check(marksStore.Schedule.Single().Id==20,"Task indicators version guard");
                 Check(Store.UsesField([],new Prefs{NamedTables=new(){["Review"]=markerPrefs.Columns}},"Task indicators"),"Indicator in saved layout");
                 Check(Store.UsesField([],new Prefs{NamedFilters=new(){["Review"]=new Query(Sort:"Task indicators")}},"Task indicators"),"Indicator in saved filter");
+                foreach(string mode in Query.ReviewStates.Take(3))Check(new Query(mode).Show(w.Plan.Rows).Single().Id==1,"Review filter "+mode);
+                Check(new Query("With deadlines").Show(w.Plan.Rows).Length==2,"All deadlines including on time");
+                Check(new Query("With notes",Through:friday.AddDays(-1)).Show(w.Plan.Rows).Length==0,"Notes intersect date period");
+                Check(new Query("Has issues").Show(w.Plan.Rows).SequenceEqual(w.Plan.Rows.Where(r=>Batch.Issues(r).Any())),"Issues filter matches project check");
+                w.ApplyView(new Query("Split tasks"));
+                var reviewFilter=w.FilterForm(out var applyReview);applyReview();reviewFilter.Close();
+                Check(w.Table.Items.Count==1&&w.ChartTitle.ToolTip is TextBlock reviewTip&&reviewTip.Text.Contains("Split tasks"),"Review filter dialog");
+                w.SaveFilter("Review");
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                using(var reviewStore=new Store(db,false))Check(reviewStore.Schedule.Single().Id==21&&Store.Load(db).Settings.NamedFilters["Review"].Status=="Split tasks","Review filter file guard and restore");
                 var textPrefs=gridPrefs with{SummaryText=new("#135C42",true),MilestoneText=new("#9D3262",true)};
                 w.Reset(demo,null,true,textPrefs);
                 var textForm=w.TaskTextForm(out var applyTextStyle);applyTextStyle();textForm.Close();
