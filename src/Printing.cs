@@ -22,7 +22,7 @@ public partial class MainWindow
         }
         if(rows.Length==0)throw new FormatException(L.T("Select visible tasks to print.","Изберете видими задачи за печат."));
         return new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),rows,
-            Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,Header(v.Key),v.Width)).ToArray(),Plan.Settings,print,
+            Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,ColumnTitle(v.Key),v.Width)).ToArray(),Plan.Settings,print,
             rows.Length==visible.Length?null:visible);
     }
     void PreviewPages(Sheets pages)

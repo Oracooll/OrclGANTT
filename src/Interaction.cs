@@ -117,7 +117,7 @@ public partial class MainWindow
     string columnKey="";
     void SetupColumns()
     {
-        var key=Plan.Settings.Columns+string.Join("|",Plan.Settings.Titles);
+        var key=System.Text.Json.JsonSerializer.Serialize(new{Plan.Settings.Columns,Plan.Settings.Titles,Plan.Settings.ColumnTitles});
         if(columnKey==key)return;
         columnKey=key;
         Table.FrozenColumnCount=0;
@@ -125,7 +125,7 @@ public partial class MainWindow
         Table.Columns.Insert(0,new DataGridTextColumn{Header="#",Width=42,Binding=new Binding("NumberLabel")});
         foreach(var field in Fields.Parse(Plan.Settings.Columns))
         {
-            var c=new DataGridTextColumn{Header=Header(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
+            var c=new DataGridTextColumn{Header=ColumnTitle(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
             Table.Columns.Add(c);
         }
         Pin();

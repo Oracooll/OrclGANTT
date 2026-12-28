@@ -37,6 +37,7 @@ public record Prefs
     public bool ProgressLine {get;init;}=true;
     public Prefs KeepProject(Prefs old)=>this with{ProjectTitle=old.ProjectTitle,Manager=old.Manager,Priority=old.Priority,ProjectStart=old.ProjectStart,CurrentDate=old.CurrentDate,AllDays=old.AllDays,BulgarianCalendar=old.BulgarianCalendar,ExcludePublic=old.ExcludePublic,ImportYears=old.ImportYears,PublicDays=old.PublicDays,Week=old.Week,Holidays=old.Holidays,StatusDate=old.StatusDate,Target=old.Target,Slot=old.Slot,Threshold=old.Threshold,Hourly=old.Hourly};
     public string[] Titles {get;init;}=["Text 1","Text 2","Text 3","Number"];
+    public Dictionary<string,string> ColumnTitles {get;init;}=new();
     public int FirstDay {get;init;}
     public int GroupDays {get;init;}
     public string MiddleTier {get;init;}="Auto";
@@ -67,6 +68,8 @@ public record Prefs
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
+        if(ColumnTitles==null||ColumnTitles.Any(p=>!Fields.All.Contains(p.Key)||string.IsNullOrWhiteSpace(p.Value)||p.Value.Length>80||p.Value.Any(char.IsControl)))
+            throw new FormatException(L.T("Use a single-line title up to 80 characters.","Използвайте заглавие на един ред до 80 знака."));
         if(ReportKeys.Length is <1 or >10||ReportKeys.Distinct().Count()!=ReportKeys.Length||ReportKeys.Any(k=>k!="ID"&&!Fields.All.Contains(k)))throw new FormatException(L.T("Choose distinct report columns.","Изберете различни колони за отчета."));
         if(Priority is <0 or >1000||ProjectStart?.Year is <1900 or >9800||CurrentDate?.Year is <1900 or >9800||PublicDays.Length>10000||ImportYears.Length>8000)
             throw new FormatException(L.T("Check project dates, calendar and priority (0–1000).","Проверете датите, календара и приоритета (0–1000)."));

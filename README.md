@@ -288,3 +288,7 @@ Enter a page number or an inclusive range in Page setup for preview, printing an
 ## 1.0.35 · Freeze task columns
 
 Right-click a task column header to freeze through that field or keep only row numbers fixed. The setting lasts until you open another project. Narrow panes keep room for scrolling.
+
+## 1.0.36 · Edit column properties
+
+Right-click a task column header to set an exact width and a custom title for the grid and printout. Clear the title to restore the default. Older versions can discard custom titles on save.

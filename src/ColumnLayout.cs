@@ -4,6 +4,34 @@ using System.Windows.Media;
 namespace OrclGANTT;
 public partial class MainWindow
 {
+    string ColumnTitle(string key)=>Plan.Settings.ColumnTitles.GetValueOrDefault(key,Header(key));
+    internal Form ColumnProperties(string key,out Action apply)
+    {
+        var settings=Plan.Settings;
+        var width=Fields.Parse(settings.Columns).Single(c=>c.Key==key).Width;
+        var f=new Form(this,L.T("Column properties","Свойства на колоната"));
+        f.Hint(L.T("Field","Поле")+"   "+Header(key));
+        var title=f.Text(L.T("Custom title","Заглавие"),settings.ColumnTitles.GetValueOrDefault(key,""));
+        var size=f.Text(L.T("Width (36–600 px)","Ширина (36–600 px)"),width.ToString());
+        f.Hint(L.T("Leave the title blank to use the field name in the grid and printout.","Оставете заглавието празно за името на полето в таблицата и при печат."));
+        apply=()=>SetColumn(key,title.Text,size.Text);
+        return f;
+    }
+    internal void SetColumn(string key,string title,string size)
+    {
+        if(!int.TryParse(size,out int width)||width is <36 or >600)
+            throw new FormatException(L.T("Widths must be between 36 and 600.","Ширината трябва да е от 36 до 600."));
+        var settings=Plan.Settings;
+        var columns=Fields.Parse(settings.Columns);
+        int i=columns.FindIndex(c=>c.Key==key);
+        title=title.Trim();
+        if(i<0||columns[i].Width==width&&settings.ColumnTitles.GetValueOrDefault(key,"")==title)return;
+        var titles=new Dictionary<string,string>(settings.ColumnTitles);
+        if(title=="")titles.Remove(key);else titles[key]=title;
+        columns[i]=(key,width);
+        var next=settings with{ColumnTitles=titles,Columns=string.Join(",",columns.Select(c=>c.Key+":"+c.Width))};
+        next.Validate();Configure(next);
+    }
     internal void MoveColumn(string key,int offset)
     {
         var columns=Fields.Parse(Plan.Settings.Columns);
@@ -30,7 +58,7 @@ public partial class MainWindow
         {
             var field=columns[i].Key;
             if(key!=null&&field!=key)continue;
-            double width=Measure(Header(field),bold)+22;
+            double width=Measure(ColumnTitle(field),bold)+22;
             var seen=new HashSet<string>();
             foreach(var row in VisibleJobs())
             {

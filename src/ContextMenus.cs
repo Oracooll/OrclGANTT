@@ -81,6 +81,7 @@ public partial class MainWindow
                 var columns=Fields.Parse(Plan.Settings.Columns);
                 int pos=columns.FindIndex(c=>c.Key==key);
                 void Apply()=>Configure(Plan.Settings with{Columns=string.Join(",",columns.Select(c=>c.Key+":"+c.Width))});
+                Add(L.T("Column properties…","Свойства на колоната…"),()=>{var form=ColumnProperties(key,out var save);form.ShowForm(save);});
                 var insert=Sub(L.T("Insert column","Вмъкване на колона"));
                 foreach(string field in Fields.All.Where(k=>columns.All(c=>c.Key!=k)).OrderBy(Header))
                     Add(Header(field),()=>{columns.Insert(pos,(field,110));Apply();},insert);

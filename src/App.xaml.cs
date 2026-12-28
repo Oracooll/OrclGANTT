@@ -655,6 +655,24 @@ public partial class App:Application
             Check(w.FrozenCount(1200)==1&&!w.Plan.CanUndo,"Hidden freeze target and clean history");
             w.Reset(w.Plan.Jobs,null,true);
             Check(w.FrozenCount(1200)==2,"New project resets frozen columns");
+            var properties=w.ColumnProperties("Days",out _);properties.Close();
+            Check(!w.Plan.CanUndo,"Cancel column properties");
+            foreach(var badWidth in new[]{"35","601","abc"}){
+                try{w.SetColumn("Days","Test",badWidth);throw new Exception("Accepted width");}
+                catch(FormatException){Check(!w.Plan.CanUndo,"Invalid column width "+badWidth);}
+            }
+            try{w.SetColumn("Days",new string('A',81),"123");throw new Exception("Accepted title");}
+            catch(FormatException){Check(!w.Plan.CanUndo,"Invalid column title");}
+            w.SetColumn("Days","  Срок  ","36");
+            Check(Equals(w.Table.Columns[2].Header,"Срок")&&w.Table.Columns[2].Width.Value==36&&w.Table.Columns[2].SortMemberPath=="Days","Column title and width preserve field identity");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.ColumnTitles["Days"]=="Срок","Column title persists");
+            w.Plan.Back(false);
+            Check(w.Plan.Settings.ColumnTitles.Count==0&&w.Plan.Settings.Columns==originalColumns,"Undo title and width together");
+            w.SetColumn("Days","Duration","600");
+            w.SetColumn("Days","","600");
+            Check(Equals(w.Table.Columns[2].Header,w.Header("Days"))&&w.Table.Columns[2].Width.Value==600,"Clear column title");
+            w.Reset(w.Plan.Jobs,null,true);
         }
         w.MoveColumn("Name",-1);
         Check(!w.Plan.CanUndo,"Cannot move before row numbers");
