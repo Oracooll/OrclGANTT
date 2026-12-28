@@ -465,6 +465,21 @@ public partial class App:Application
         w.Reset(jobs,null,true);Capture("preview");w.Width=960;w.Zoom(10);w.Tools.SelectedIndex=2;Capture("compact");
         {
             var unfiltered=w.Plan.Current;
+            {
+                var testRows=new[]{new Row(1,J("AA",2),friday,friday),new Row(2,J("AAA",12) with{Notes="X"},friday,friday)};
+                var exactDays=new Query(Field:"Days",Term:"2",From:friday,Sort:"Name",Desc:true){Exact=true};
+                Check(exactDays.Show(testRows).Single().Id==1,"Exact days avoids partial matches");
+                Check((exactDays with{Exact=false}).Show(testRows).First().Id==2,"Partial days retains sorting");
+                Check((exactDays with{Field="Notes",Term=""}).Show(testRows).Single().Id==1,"Exact blank notes");
+                Check((exactDays with{Field="Name",Term="aa"}).Show(testRows).Single().Id==1,"Exact ignores case");
+                var nestedRows=new[]{testRows[0] with{Job=testRows[0].Job with{Fold=true},Summary=true},testRows[1] with{Job=testRows[1].Job with{Level=1}}};
+                Check((exactDays with{Term="12"}).Show(nestedRows).Length==2,"Exact filter retains folded parent");
+                w.ApplyView(exactDays);
+                var exactForm=w.FilterForm(out var applyExact);applyExact();exactForm.Close();
+                Check(w.ChartTitle.ToolTip is TextBlock exactTip&&exactTip.Text.Contains(" = 2")&&exactTip.Text.Contains(exactDays.PeriodLabel()),"Exact filter dialog and tooltip");
+                w.ApplyView(new());
+                Check(w.ClearFilter.Visibility==Visibility.Collapsed,"Clear exact filter");
+            }
             w.ApplyView(new Query(Term:"Няма резултат",From:friday,Desc:true));w.UpdateLayout();
             Check(w.Table.Items.Count==0&&w.ChartTitle.Text.Contains("0/")&&w.ChartTitle.Text.EndsWith("…"),"No results and open end label");
             Check(w.ChartTitle.ToolTip is TextBlock viewTip&&viewTip.Text.Contains("Няма резултат")&&viewTip.Text.Contains("↓"),"Text and sort tooltip");

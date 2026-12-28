@@ -296,3 +296,7 @@ Right-click a task column header to set an exact width and a custom title for th
 ## 1.0.37 · Align column values
 
 Choose left, center or right alignment for each task column in the grid and printout. Alignment is saved in the project. Older versions can discard it on save.
+
+## 1.0.38 · Filter by exact value
+
+Match a whole cell value from the context menu or the filter dialog, including empty cells. Partial matching remains the default. Exact matches ignore case.

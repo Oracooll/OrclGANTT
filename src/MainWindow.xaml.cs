@@ -112,7 +112,7 @@ public partial class MainWindow:Window
         buttons["Link chain"].IsEnabled=Selection().Count(r=>!r.Summary)>1;
         buttons["Fit schedule"].IsEnabled=buttons["Print"].IsEnabled=buttons["Export PDF"].IsEnabled=VisibleJobs().Any();
         buttons["Fit selection"].IsEnabled=Table.SelectedItems.Cast<Row>().Any(r=>r.Id>0);
-        if(query.Sort!="ID"||query.Desc||query.Status!="All"||query.Term!="")
+        if(query!=new Query())
             foreach(string k in new[]{"Move up","Move down","Indent","Outdent"})buttons[k].IsEnabled=false;
         if(Table.SelectedItems.Count>1){
             foreach(string key in new[]{"Edit","Link","Unlink","Fold","Indent","Outdent","Insert above"})buttons[key].IsEnabled=false;
