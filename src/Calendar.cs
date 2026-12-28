@@ -24,6 +24,21 @@ internal sealed class Axis(DateTime origin,Prefs prefs)
 }
 public static class Calendar
 {
+    internal static void CheckCycles(Job[] jobs,int[] degree)
+    {
+        int node=Array.FindIndex(degree,d=>d!=0);
+        if(node<0)return;
+        var visited=new Dictionary<int,int>();
+        var path=new List<int>();
+        while(!visited.ContainsKey(node))
+        {
+            visited[node]=path.Count;path.Add(node);
+            node=jobs[node].After.First(id=>degree[id-1]>0)-1;
+        }
+        path.Add(node);
+        var cycle=path.Skip(visited[node]).Reverse().Select(k=>(k+1).ToString());
+        throw new InvalidDataException(L.T("Circular dependency","Циклична зависимост")+"   "+string.Join(" → ",cycle));
+    }
     public static DateTime Work(DateTime d)=>new WorkWeek(new()).Work(d);
     public static DateTime Shift(DateTime d,int n){while(n-->0)d=Work(d.AddDays(1));return d;}
     public static bool Group(Job[] jobs,int i)=>i+1<jobs.Length&&jobs[i+1].Level>jobs[i].Level;
@@ -109,7 +124,7 @@ public static class Calendar
                 if(--degree[target]==0)ready.Enqueue(target);
             }
         }
-        if(degree.Any(x=>x!=0))throw new InvalidDataException(L.T("Circular dependency.","Циклична зависимост."));
+        CheckCycles(jobs,degree);
         if(prefs.Target is DateTime targetDate)end=targetDate.Date.AddDays(1);
         int Latest(int i,int allowed,int[] bounds)
         {

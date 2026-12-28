@@ -69,7 +69,7 @@ internal static class MinutePlan
                 if(--degree[target]==0)ready.Enqueue(target);
             }
         }
-        if(degree.Any(x=>x!=0))throw new InvalidDataException(L.T("Circular dependency.","Циклична зависимост."));
+        Calendar.CheckCycles(jobs,degree);
         if(prefs.Target is DateTime targetDate)end=targetDate.Date.AddDays(1);
         int Latest(int i,int cap,int[] bounds)
         {

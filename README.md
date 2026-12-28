@@ -184,3 +184,7 @@ Right-click a task and choose Format bar. Choose each of the five labels indepen
 ## 1.0.9 · Split and join bars with Alt-drag
 
 Alt-drag from the first paused day to the resume date. Drag an existing gap with Alt to move it or drop it at the start to join the parts. Esc cancels. Use one whole-day task. Milestones, summaries, continuous and clock-based tasks are excluded.
+
+## 1.0.10 · Edit dependencies in a table
+
+Use Project → Link to edit predecessors, dependency types and signed lags. Select a task to highlight its direct predecessors in amber and successors in light blue. Double-click the table cells. Choose FS, SS, FF or SF and enter signed whole days, hours or percentages. Circular dependencies list the task IDs in order.

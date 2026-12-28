@@ -45,6 +45,18 @@ public partial class App:Application
         var p=new Plan();p.Set(jobs,true);
         var friday=new DateTime(2026,12,25);
         {
+            foreach(var hourlyCycle in new[]{false,true}){
+                try{Calendar.Calculate([J("A",1,"3"),J("B",1,"1"),J("C",1,"2")],new Prefs{Hourly=hourlyCycle});throw new Exception("Cycle accepted");}
+                catch(InvalidDataException ex){Check(ex.Message.Contains("1 → 2 → 3 → 1"),"Cycle lists exact path "+hourlyCycle);}
+            }
+            foreach(var linkType in new[]{"FS","SS","FF","SF"}){
+                var testLink=new OrclGANTT.MainWindow.LinkEntry{Id=1,Type=linkType,Offset="-2",Unit="Hours"};
+                Check(testLink.Value()==new Edge(1,linkType,-2,false,true),"Link editor hour lead "+linkType);
+                testLink.Unit="%";testLink.Offset="50";
+                Check(testLink.Value()==new Edge(1,linkType,50,true,false),"Link editor percentage lag "+linkType);
+            }
+        }
+        {
             var splitSettings=new Prefs{Holidays=[friday]};
             var unsplit=Calendar.Calculate([new Job("Split",friday.AddDays(-4),6,0,[])],splitSettings)[0];
             var paused=BarSplit.Preview(unsplit,splitSettings,friday.AddDays(-1),friday.AddDays(3),out var splitHint)!;
@@ -363,6 +375,19 @@ public partial class App:Application
         w.LeftPane.Width=new GridLength(46,GridUnitType.Star);
         w.Reset([J("First",3),J("Second",2),J("Third",2).Link("1,2")],null,true);
         var linkMenu=w.LinkMenu([(1,3)]);
+        {
+            var linkEditor=w.LinkEditor(2,out var saveLinks);
+            linkEditor.WindowStartupLocation=WindowStartupLocation.Manual;linkEditor.Left=-10000;linkEditor.Top=-10000;linkEditor.ShowInTaskbar=false;
+            linkEditor.Show();linkEditor.UpdateLayout();
+            var tableLinks=OrclGANTT.MainWindow.Find<DataGrid>(linkEditor)!;
+            Check(tableLinks.Items.Count==2&&tableLinks.Columns[0].ActualWidth>=200,"Dependency table shows both links");
+            Check(OrclGANTT.MainWindow.Relation(w.Plan.Rows[2],w.Plan.Rows[0])==-1&&OrclGANTT.MainWindow.Relation(w.Plan.Rows[0],w.Plan.Rows[2])==1,"Highlight incoming and outgoing dependencies");
+            var linksBitmap=new RenderTargetBitmap((int)linkEditor.ActualWidth,(int)linkEditor.ActualHeight,96,96,PixelFormats.Pbgra32);
+            linksBitmap.Render(linkEditor);var linkEncoder=new PngBitmapEncoder();linkEncoder.Frames.Add(BitmapFrame.Create(linksBitmap));
+            using(var linkImage=File.Create("link-table.png"))linkEncoder.Save(linkImage);
+            saveLinks();linkEditor.Close();
+            Check(!w.Plan.CanUndo,"Link table no-op preserves history");
+        }
         ((MenuItem)linkMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Check(w.Plan.Jobs[2].After.SequenceEqual(new[]{2}),"Arrow menu removes only one dependency");
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);

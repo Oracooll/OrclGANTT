@@ -49,9 +49,7 @@ public partial class MainWindow
     {
         int i=Index;if(i<0)return;
         if(!add){Plan.Change(i,Plan.Jobs[i].Link(""));Refresh(i);return;}
-        var f=new Form(this,"Link");var links=f.Text("Links",Plan.Rows[i].Links);
-        f.Hint(L.T("Predecessors, e.g. 1, 3FS+2, 4SS, 6FF-1, 7SF.","Предшественици, напр. 1, 3FS+2, 4SS, 6FF-1, 7SF."));
-        f.ShowForm(()=>Commit(i,"Links",links.Text));
+        var f=LinkEditor(i,out var apply);f.ShowForm(apply);
     }
     void FindTask()
     {

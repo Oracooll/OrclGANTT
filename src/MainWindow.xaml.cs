@@ -22,7 +22,7 @@ public partial class MainWindow:Window
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         BuildRibbon();
         Table.SelectionChanged+=(_,_)=>Enable();
-        Table.MouseDoubleClick+=DoubleClick;AttachPanes();SheetEvents();
+        Table.MouseDoubleClick+=DoubleClick;AttachPanes();SheetEvents();AttachLinkHighlight();
         Table.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,new System.Windows.Controls.Primitives.DragCompletedEventHandler((_,e)=>{
             if(Ancestor<System.Windows.Controls.Primitives.DataGridColumnHeader>(e.OriginalSource as DependencyObject)==null)return;
             var specs=Table.Columns.Skip(1).Select(c=>c.SortMemberPath+":"+Math.Clamp((int)Math.Round(c.ActualWidth),36,600));
