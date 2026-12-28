@@ -199,7 +199,11 @@ internal sealed class Sheets:DocumentPaginator
                 dc.DrawRectangle(colour,null,new Rect(x,56,24,9));Text(label,x+30,52,135);
             }
             Key(480,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Bar)),L.Tr("Bar"));
-            Key(650,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Done)),L.Tr("Progress"));
+            if(prefsForPrint.ProgressStyle!="Hidden"){
+                dc.DrawRectangle(new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Done)),null,
+                    Strip.ProgressBounds(prefsForPrint.ProgressStyle,650,60.5,24,9));
+                Text(L.Tr("Progress"),680,52,135);
+            }
             Strip.DrawMilestone(dc,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Diamond)),prefsForPrint.MilestoneShape,832,60);
             Text(L.Tr("Milestone"),850,52,135);
             Key(990,Brushes.SlateGray,L.Tr("Baseline"));

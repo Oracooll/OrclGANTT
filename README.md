@@ -448,3 +448,7 @@ Use Alt+Shift with up or down to move tasks and left or right to change outline 
 ## 1.0.75 · Fill selected tasks
 
 Fill text, progress, deadline or cost down or up in visible order. Ctrl+D fills down. Summary rows are skipped and one undo restores the entire edit.
+
+## 1.0.76 · Progress fill styles
+
+Choose a full bar, a middle or bottom line, or hide progress fill without hiding labels. Screen and print legends follow the setting.

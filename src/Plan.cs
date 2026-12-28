@@ -77,6 +77,7 @@ public record Prefs
     public int Zoom {get;init;}=28;
     public string Shape {get;init;}="Rounded";
     public string MilestoneShape {get;init;}="Diamond";
+    public string ProgressStyle {get;init;}="Full";
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
@@ -90,6 +91,8 @@ public record Prefs
         foreach(var filter in NamedFilters.Values)filter.ValidateSaved();
         if(LinkPattern is not ("Solid" or "Dashed" or "Dotted")||LinkWeight is <0 or >3)
             throw new FormatException(L.T("Invalid link style.","Невалиден стил на връзките."));
+        if(ProgressStyle is not ("Full" or "Middle" or "Bottom" or "Hidden"))
+            throw new FormatException(L.T("Invalid progress style.","Невалиден стил на напредъка."));
         if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
             throw new FormatException(L.T("Invalid milestone symbol.","Невалиден символ за етап."));
         if(Alignments==null||Alignments.Any(p=>!Fields.All.Contains(p.Key)||p.Value is not ("Left" or "Center" or "Right")))

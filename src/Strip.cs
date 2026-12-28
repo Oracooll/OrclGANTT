@@ -15,6 +15,15 @@ public partial class Strip:FrameworkElement
         return new Pen(ColorOf(highlight?s.CriticalColor:s.Arrow),width){DashStyle=head?DashStyles.Solid:s.LinkPattern switch{
             "Dashed"=>DashStyles.Dash,"Dotted"=>DashStyles.Dot,_=>DashStyles.Solid}};
     }
+    internal static Rect ProgressBounds(string style,double left,double mid,double filled,double height)
+    {
+        double line=Math.Clamp(height/4,2,5);
+        return style switch{
+            "Hidden"=>Rect.Empty,
+            "Middle"=>new Rect(left,mid-line/2,filled,line),
+            "Bottom"=>new Rect(left,mid+height/2-line-1,filled,line),
+            _=>new Rect(left,mid-height/2,filled,height)};
+    }
     internal static void DrawMilestone(DrawingContext dc,Brush fill,string symbol,double x,double y)
     {
         if(symbol=="Circle")dc.DrawEllipse(fill,null,new Point(x,y),6,6);
@@ -274,7 +283,7 @@ public partial class Strip:FrameworkElement
         {
             double radius=s.Shape=="Rounded"?4:0;
             dc.DrawRoundedRectangle(fill,null,new Rect(left,mid-h/2,width,h),radius,radius);
-            if(r.Job.Progress>0)
+            if(r.Job.Progress>0&&s.ProgressStyle!="Hidden")
             {
                 double filled=width*r.Job.Progress/100;
                 if(r.ProgressAt is DateTime at)filled=r.Job.Progress==100?width:Math.Clamp(X(at)-left,0,width);
@@ -287,7 +296,10 @@ public partial class Strip:FrameworkElement
                     for(int i=1;i<Math.Ceiling(fraction)+extra;i++)date=clock.Work(date.AddDays(1));
                     filled=Math.Clamp(X(date)-left+Zoom*(1+fraction-Math.Ceiling(fraction)),0,width);
                 }
-                dc.DrawRoundedRectangle(ColorOf(s.Done),null,new Rect(left,mid-h/2,filled,h),radius,radius);
+                var bounds=ProgressBounds(s.ProgressStyle,left,mid,filled,h);
+                if(s.ProgressStyle!="Full")dc.PushClip(new RectangleGeometry(new Rect(left,mid-h/2,width,h),radius,radius));
+                dc.DrawRoundedRectangle(ColorOf(s.Done),null,bounds,radius,radius);
+                if(s.ProgressStyle!="Full")dc.Pop();
             }
             if(s.Critical&&r.Critical)dc.DrawRoundedRectangle(null,new Pen(fill,2),new Rect(left,mid-h/2,width,h),radius,radius);
             foreach(var pause in r.Breaks)

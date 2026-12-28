@@ -310,7 +310,8 @@ public partial class MainWindow:Window
             Legend.Inlines.Add(new System.Windows.Documents.Run("     "+symbol+" "){Foreground=(Brush)new BrushConverter().ConvertFromString(colour)!});
             Legend.Inlines.Add(L.Tr(label));
         }
-        Mark("▰","Bar",s.Bar);Mark("▰","Progress",s.Done);
+        Mark("▰","Bar",s.Bar);
+        if(s.ProgressStyle!="Hidden")Mark(s.ProgressStyle=="Full"?"▰":"━","Progress",s.Done);
         Mark(s.MilestoneShape switch{"Circle"=>"●","Square"=>"■",_=>"◆"},"Milestone",s.Diamond);
         if(s.Critical)Mark("▰","Critical path",s.CriticalColor);
         if(s.Baseline&&rows.Any(x=>x.Job.BaseStart!=null))Mark("━","Baseline","#708090");

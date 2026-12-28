@@ -373,6 +373,9 @@ public partial class MainWindow
         var weekend=f.Text(L.T("Weekends and holidays","Уикенди и празници"),s.WeekendColour);
         var intensity=f.Text(L.T("Shade intensity (0–128)","Наситеност (0–128)"),s.ShadeAlpha.ToString());
         var shape=f.Pick("Shape",s.Shape,["Rounded","Square"]);
+        string[] styles=["Full","Middle","Bottom","Hidden"];
+        string[] names=[L.T("Full height","Пълна височина"),L.T("Middle line","Линия в средата"),L.T("Bottom line","Линия долу"),L.T("No fill","Без запълване")];
+        var progressStyle=f.Pick(L.T("Progress fill","Запълване за напредък"),names[Array.IndexOf(styles,s.ProgressStyle)],names);
         string[] symbols=[L.T("◆  Diamond","◆  Ромб"),L.T("●  Circle","●  Кръг"),L.T("■  Square","■  Квадрат")];
         string[] keys=["Diamond","Circle","Square"];
         var symbol=f.Pick(L.T("Milestone symbol","Символ за етап"),symbols[Array.IndexOf(keys,s.MilestoneShape)],symbols);
@@ -383,7 +386,7 @@ public partial class MainWindow
         apply=()=>Configure(s with{MilestoneShape=keys[symbol.SelectedIndex],Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
             Above=(string)above.SelectedValue,Below=(string)below.SelectedValue,Bar=bar.Text.Trim(),Done=done.Text.Trim(),CriticalColor=critical.Text.Trim(),
             Summary=summary.Text.Trim(),Diamond=diamond.Text.Trim(),Arrow=arrow.Text.Trim(),Shape=(string)shape.SelectedValue,
-            WeekendColour=weekend.Text.Trim(),ShadeAlpha=int.Parse(intensity.Text),
+            ProgressStyle=styles[progressStyle.SelectedIndex],WeekendColour=weekend.Text.Trim(),ShadeAlpha=int.Parse(intensity.Text),
             Height=int.Parse(height.Text),RowSize=Math.Max(int.Parse(size.Text),int.Parse(height.Text)+14),Links=links.IsChecked==true,
             Baseline=baseline.IsChecked==true,Shade=shade.IsChecked==true,Grid=grid.IsChecked==true,Today=today.IsChecked==true});
         return f;

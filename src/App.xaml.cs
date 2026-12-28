@@ -1191,6 +1191,20 @@ public partial class App:Application
         w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});w.Width=1320;w.Height=790;Capture("overview");
         {
             Check(w.Plan.Settings.MilestoneShape=="Diamond","Default milestone diamond");
+            Check(Strip.ProgressBounds("Full",4,15,30,20)==new Rect(4,5,30,20),"Full progress height");
+            Check(Strip.ProgressBounds("Middle",4,15,30,20)==new Rect(4,12.5,30,5),"Middle progress stripe");
+            Check(Strip.ProgressBounds("Bottom",4,15,30,20)==new Rect(4,19,30,5),"Bottom progress stripe");
+            try{(new Prefs{ProgressStyle="Unknown"}).Validate();throw new Exception("Invalid progress");}
+            catch(FormatException){Log("PASS Invalid progress style rejected");}
+            w.Reset(demo,null,true,new Prefs{ProgressStyle="Hidden"});
+            Check(!w.Legend.Text.Contains(L.Tr("Progress"))&&Strip.ProgressBounds("Hidden",4,15,30,20).IsEmpty,"Hide progress fill and key");
+            w.Reset(demo,null,true,new Prefs{Zoom=28,ProgressStyle="Bottom"});
+            var stripeForm=w.StylesForm(out var applyStripe);applyStripe();stripeForm.Close();
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.ProgressStyle=="Bottom"&&w.Legend.Text.Contains("━"),"Progress style dialog and file round trip");
+            Capture("progress-stripe");
+            w.Pages(new(Across:1)).WritePdf("progress-stripe.pdf");
+            Check(new FileInfo("progress-stripe.pdf").Length>5000,"Progress stripe PDF");
             try{(new Prefs{MilestoneShape="Unknown"}).Validate();throw new Exception("Bad symbol accepted");}
             catch(FormatException){Log("PASS Invalid milestone symbol rejected");}
             foreach(var symbol in new[]{"Diamond","Circle","Square"}){
