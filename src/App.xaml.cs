@@ -1280,6 +1280,23 @@ public partial class App:Application
             Check(Walk([previewOnly]).OfType<ListBox>().Single().Items[0].ToString()!.Contains("0% → 100%"),"Progress preview percentages");
             previewOnly.Close();
             Check(ReferenceEquals(originalPreview,w.Plan.Current),"Cancel preview preserves dates and progress");
+            w.Reset([J("Top",1),J("Sub",1) with{Level=1},J("Other",2)],null,true);
+            w.Table.SelectedItem=w.Plan.Rows[1];
+            var setSome=w.BaselineForm(false,out var saveSome);
+            Walk([setSome]).OfType<ComboBox>().Single().SelectedIndex=2;saveSome();setSome.Close();
+            Check(w.Plan.Jobs.Count(w.Plan.HasSnapshot)==1&&w.Plan.Jobs[1].BaseStart==friday,"Only selected baseline, no parent changes");
+            var firstSnapshot=w.Plan.Jobs[1].Plans[0];
+            w.Commit(1,"Days","4");
+            var addMissing=w.BaselineForm(false,out var fillMissing);fillMissing();addMissing.Close();
+            Check(w.Plan.Jobs.All(w.Plan.HasSnapshot)&&w.Plan.Jobs[1].Plans[0]==firstSnapshot,"Fill missing baselines without overwrite");
+            var allStored=w.Plan.Current;
+            w.ApplyView(new Query(Term:"Other"));
+            var removeSome=w.BaselineForm(true,out var clearSome);
+            Walk([removeSome]).OfType<ComboBox>().Single().SelectedIndex=1;
+            try{clearSome();throw new Exception("Unconfirmed removal");}catch(FormatException){Check(ReferenceEquals(allStored,w.Plan.Current),"Require baseline confirmation");}
+            Walk([removeSome]).OfType<CheckBox>().Single().IsChecked=true;clearSome();removeSome.Close();
+            Check(w.Plan.Jobs[2].BaseFinish==null&&w.Plan.Jobs.Count(w.Plan.HasSnapshot)==2,"Clear visible baseline only");
+            w.Plan.Back(false);Check(ReferenceEquals(allStored,w.Plan.Current),"Undo partial baseline removal");
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

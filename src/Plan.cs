@@ -378,11 +378,20 @@ public class Plan:ObservableObject
         int last=Calendar.End(Jobs,id-1);
         Set(Jobs.Where((_,i)=>i+1<id||i>=last).Select(j=>j.Link(j.Edges.Where(e=>e.Id<id||e.Id>last).Select(e=>e.Id>last?e with{Id=e.Id-last+id-1}:e).ToArray())).ToArray());
     }
-    public void Baseline(bool clear)=>Set(Jobs.Select((j,i)=>{
-        var slots=(Snapshot?[])j.Plans.Clone();var r=Rows[i];
-        slots[Settings.Slot]=clear?null:new Snapshot(r.Start,r.Finish,r.Job.Days,r.Job.Cost,r.ClockStart,r.ClockFinish);
-        return j with{Plans=slots,BaseStart=clear?null:r.Start,BaseFinish=clear?null:r.Finish};
-    }).ToArray());
+    internal bool HasSnapshot(Job j)=>j.Plans[Settings.Slot]!=null||j.BaseStart!=null||j.BaseFinish!=null;
+    public void Baseline(bool clear,HashSet<int>? ids=null,bool missingOnly=false)
+    {
+        var jobs=Jobs.Select((j,i)=>{
+            if(ids!=null&&!ids.Contains(i+1)||missingOnly&&HasSnapshot(j))return j;
+            var r=Rows[i];
+            var next=clear?null:new Snapshot(r.Start,r.Finish,r.Job.Days,r.Job.Cost,r.ClockStart,r.ClockFinish);
+            if(j.Plans[Settings.Slot]==next&&j.BaseStart==next?.Start&&j.BaseFinish==next?.Finish)return j;
+            var slots=(Snapshot?[])j.Plans.Clone();
+            slots[Settings.Slot]=next;
+            return j with{Plans=slots,BaseStart=next?.Start,BaseFinish=next?.Finish};
+        }).ToArray();
+        if(!jobs.SequenceEqual(Jobs))Set(jobs);
+    }
     public void SelectSlot(int slot)
     {
         Set(Jobs.Select(j=>{

@@ -520,3 +520,7 @@ Update planned percentages or mark only tasks due by the status date as complete
 ## 1.0.93 · Preview tracking changes
 
 Preview changed dates and percentages before updating progress or rescheduling unfinished work. The preview includes shifts in dependent tasks outside the selection.
+
+## 1.0.94 · Selective baselines
+
+Set or clear the active baseline for selected, visible or all rows. Fill missing entries without overwriting existing ones. Replacing or clearing stored dates requires confirmation.

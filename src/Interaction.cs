@@ -39,10 +39,40 @@ public partial class MainWindow
     }
     void Configure(Prefs settings){int i=Index;Plan.Set(Plan.Jobs,false,settings);Refresh(i);}
     void ResetFormat()=>Configure(new Prefs{Titles=Plan.Settings.Titles,NamedTables=Plan.Settings.NamedTables}.KeepProject(Plan.Settings));
-    void Baseline(bool clear)
+    void Baseline(bool clear){var f=BaselineForm(clear,out var save);f.ShowForm(save);}
+    internal Form BaselineForm(bool clear,out Action apply)
     {
-        if(Plan.Jobs.Any(j=>j.BaseStart!=null)&&MessageBox.Show(this,L.T("Replace or remove the current baseline?","Да се замени или изтрие базовият план?"),L.Tr("Baseline")+" "+Plan.Settings.Slot,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        int i=Index;Plan.Baseline(clear);Refresh(i);
+        var f=new Form(this,L.Tr(clear?"Clear baseline":"Set baseline")+" · "+Plan.Settings.Slot);
+        string[] labels=[L.T("Entire project","Целият проект"),L.T("Visible rows","Видими редове"),L.T("Selected rows","Избрани редове")];
+        var scope=f.Pick(L.T("Scope","Обхват"),labels[0],labels);
+        var missing=clear?null:f.Check(L.T("Only missing dates","Само липсващи дати"),Plan.Jobs.Any(Plan.HasSnapshot));
+        var count=new TextBlock{Margin=new Thickness(0,8,0,8),TextWrapping=TextWrapping.Wrap};
+        f.Add(count);
+        var confirm=f.Check(clear?L.T("Confirm removal","Потвърди изчистването"):L.T("Confirm overwrite","Потвърди замяната"),false);
+        f.Hint(L.T("Only the chosen rows in the active baseline change. Summary rows are independent of their children.",
+            "Променят се само избраните редове в активния базов план. Обобщенията са независими от подзадачите."));
+        HashSet<int> Targets(){
+            IEnumerable<Row> rows=scope.SelectedIndex switch{1=>VisibleJobs(),2=>Selection(),_=>Plan.Rows};
+            return rows.Where(r=>clear?Plan.HasSnapshot(r.Job):missing?.IsChecked!=true||!Plan.HasSnapshot(r.Job)).Select(r=>r.Id).ToHashSet();
+        }
+        void Describe(){
+            var ids=Targets();
+            int existing=ids.Count(id=>Plan.HasSnapshot(Plan.Jobs[id-1]));
+            confirm.IsChecked=false;confirm.IsEnabled=existing>0;
+            count.Text=L.Tr("Baseline")+" "+Plan.Settings.Slot+"  ·  "+L.T("Rows in scope: ","Редове в обхвата: ")+ids.Count+
+                L.T("   Existing: ","   Запазени: ")+existing;
+        }
+        scope.SelectionChanged+=(_,_)=>Describe();
+        if(missing!=null){missing.Checked+=(_,_)=>Describe();missing.Unchecked+=(_,_)=>Describe();}
+        Describe();
+        apply=()=>{
+            var ids=Targets();
+            if(ids.Count==0)throw new FormatException(L.T("No applicable rows.","Няма подходящи редове."));
+            if(ids.Any(id=>Plan.HasSnapshot(Plan.Jobs[id-1]))&&confirm.IsChecked!=true)
+                throw new FormatException(L.T("Confirm changes to stored dates.","Потвърдете промените на запазените дати."));
+            int i=Index;Plan.Baseline(clear,ids);Refresh(i);
+        };
+        return f;
     }
     void Indent(int delta)
     {
