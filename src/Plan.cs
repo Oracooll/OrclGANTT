@@ -107,6 +107,7 @@ public record Prefs
     public int Zoom {get;init;}=28;
     public string Shape {get;init;}="Rounded";
     public string MilestoneShape {get;init;}="Diamond";
+    public string SummaryShape {get;init;}="Bracket";
     public string ProgressStyle {get;init;}="Full";
     public string CenterInk {get;init;}="Auto";
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
@@ -130,6 +131,8 @@ public record Prefs
             throw new FormatException(L.T("Invalid week label.","Невалиден надпис за седмица."));
         if(DayLabels is not ("Date" or "Day" or "Both"))
             throw new FormatException(L.T("Invalid day label.","Невалиден надпис за ден."));
+        if(SummaryShape is not ("Bracket" or "Line" or "Rounded"))
+            throw new FormatException(L.T("Invalid summary shape.","Невалидна форма на обобщението."));
         if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
             throw new FormatException(L.T("Invalid milestone symbol.","Невалиден символ за етап."));
         if(Alignments==null||Alignments.Any(p=>!Fields.All.Contains(p.Key)||p.Value is not ("Left" or "Center" or "Right")))

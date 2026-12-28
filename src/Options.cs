@@ -391,11 +391,14 @@ public partial class MainWindow
         string[] symbols=[L.T("◆  Diamond","◆  Ромб"),L.T("●  Circle","●  Кръг"),L.T("■  Square","■  Квадрат")];
         string[] keys=["Diamond","Circle","Square"];
         var symbol=f.Pick(L.T("Milestone symbol","Символ за етап"),symbols[Array.IndexOf(keys,s.MilestoneShape)],symbols);
+        string[] summaryKeys=["Bracket","Line","Rounded"];
+        string[] summaryNames=[L.T("Bracket","Скоба"),L.T("Thin line","Тънка линия"),L.T("Rounded bar","Заоблена лента")];
+        var summaryShape=f.Pick(L.T("Summary shape","Форма на обобщението"),summaryNames[Array.IndexOf(summaryKeys,s.SummaryShape)],summaryNames);
         var height=f.Text("Bar height",s.Height.ToString());var size=f.Text("Row height",s.RowSize.ToString());
         var links=f.Check("Show links",s.Links);var baseline=f.Check("Show baseline",s.Baseline);
         var shade=f.Check("Weekends",s.Shade);var grid=f.Check("Grid lines",s.Grid);var today=f.Check("Today line",s.Today);
         f.Hint(L.T("Bar 10–30 px. Row up to 80 px. Extra space for labels is added automatically.","Лента 10–30 px. Ред до 80 px. Пространството за надписи се добавя автоматично."));
-        apply=()=>Configure(s with{MilestoneShape=keys[symbol.SelectedIndex],Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
+        apply=()=>Configure(s with{SummaryShape=summaryKeys[summaryShape.SelectedIndex],MilestoneShape=keys[symbol.SelectedIndex],Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
             Above=(string)above.SelectedValue,Below=(string)below.SelectedValue,Bar=bar.Text.Trim(),Done=done.Text.Trim(),CriticalColor=critical.Text.Trim(),
             Summary=summary.Text.Trim(),Diamond=diamond.Text.Trim(),Arrow=arrow.Text.Trim(),Shape=(string)shape.SelectedValue,
             CenterInk=inks[ink.SelectedIndex],ProgressStyle=styles[progressStyle.SelectedIndex],WeekendColour=weekend.Text.Trim(),ShadeAlpha=int.Parse(intensity.Text),

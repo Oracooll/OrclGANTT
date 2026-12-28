@@ -320,6 +320,7 @@ public partial class MainWindow:Window
             Legend.Inlines.Add(L.Tr(label));
         }
         Mark("▰","Bar",s.Bar);
+        if(shown.Any(r=>r.Summary))Mark(s.SummaryShape switch{"Line"=>"─","Rounded"=>"▬",_=>"┏━┓"},"Summary",s.Summary);
         if(s.ProgressStyle!="Hidden")Mark(s.ProgressStyle=="Full"?"▰":"━","Progress",s.Done);
         Mark(s.MilestoneShape switch{"Circle"=>"●","Square"=>"■",_=>"◆"},"Milestone",s.Diamond);
         if(s.Critical)Mark("▰","Critical path",s.CriticalColor);

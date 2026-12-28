@@ -1498,11 +1498,19 @@ public partial class App:Application
                 using(var drawSymbol=testSymbol.RenderOpen())Strip.DrawMilestone(drawSymbol,Brushes.Black,symbol,10,10);
                 Check(testSymbol.ContentBounds.Width is >=12 and <15&&testSymbol.ContentBounds.Height is >=12 and <15,"Milestone bounds "+symbol);
             }
-            w.Reset(demo,null,true,new Prefs{Zoom=10,MilestoneShape="Circle"});
+            foreach(var (kind,depth) in new[]{("Bracket",12),("Line",2),("Rounded",8)}){
+                var sampleBar=new DrawingVisual();
+                using(var drawBar=sampleBar.RenderOpen())Strip.DrawSummary(drawBar,Brushes.Black,kind,0,10,3);
+                Check(sampleBar.ContentBounds.Width==3&&sampleBar.ContentBounds.Height==depth,"Short summary "+kind);
+            }
+            w.Reset([J("Top",1),J("Child",1) with{Level=1}],null,true,new Prefs{SummaryShape="Line"});
+            Check(w.Legend.Text.Contains("─"),"Summary legend line");
+            w.Reset(demo,null,true,new Prefs{Zoom=10,MilestoneShape="Circle",SummaryShape="Rounded"});
             Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
             Check(Store.Load(db).Settings.MilestoneShape=="Circle","Milestone symbol persists");
             var styleForm=w.StylesForm(out var applyStyle);applyStyle();styleForm.Close();
             Check(w.Plan.Settings.MilestoneShape=="Circle","Symbol style dialog");
+            Check(w.Plan.Settings.SummaryShape=="Rounded"&&Store.Load(db).Settings.SummaryShape=="Rounded","Summary shape persists");
             Capture("circle-milestones");
             Check(w.Legend.Text.Contains("●")&&!w.Legend.Text.Contains("◆"),"Screen legend matches milestone symbol");
             w.Pages(new(Across:1)).WritePdf("schedule-circle-milestones.pdf");

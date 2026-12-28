@@ -31,6 +31,15 @@ public partial class Strip:FrameworkElement
             "Bottom"=>new Rect(left,mid+height/2-line-1,filled,line),
             _=>new Rect(left,mid-height/2,filled,height)};
     }
+    internal static void DrawSummary(DrawingContext dc,Brush fill,string shape,double left,double mid,double width)
+    {
+        if(shape=="Rounded")dc.DrawRoundedRectangle(fill,null,new Rect(left,mid-4,width,8),4,4);
+        else if(shape=="Line")dc.DrawRectangle(fill,null,new Rect(left,mid-1,width,2));
+        else{
+            dc.DrawRectangle(fill,null,new Rect(left,mid-3,width,6));
+            foreach(double x in new[]{left,left+width-3})dc.DrawRectangle(fill,null,new Rect(x,mid,3,9));
+        }
+    }
     internal static void DrawMilestone(DrawingContext dc,Brush fill,string symbol,double x,double y)
     {
         if(symbol=="Circle")dc.DrawEllipse(fill,null,new Point(x,y),6,6);
@@ -281,8 +290,7 @@ public partial class Strip:FrameworkElement
         bool outside=r.Summary||r.Job.Days==0;
         if(r.Summary)
         {
-            dc.DrawRectangle(fill,null,new Rect(left,mid-3,width,6));
-            foreach(double x in new[]{left,right-3})dc.DrawRectangle(fill,null,new Rect(x,mid,3,9));
+            DrawSummary(dc,fill,s.SummaryShape,left,mid,width);
         }
         else if(r.Job.Days==0)
         {
