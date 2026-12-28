@@ -256,3 +256,7 @@ When Windows briefly locks an extracted update, the installer retries the final 
 ## 1.0.27 · Selection dates
 
 Select multiple rows to see their count and date range on the right of the status bar. Summary rows count once and blank rows are ignored.
+
+## 1.0.28 · Filter by date range
+
+Select Data → Filter & sort to show tasks overlapping a date range. Start and end are inclusive. The filter compares scheduled dates, including intervening breaks.

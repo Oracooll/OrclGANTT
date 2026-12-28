@@ -12,11 +12,18 @@ public static class Rules
     internal static readonly string[] Extra=["Text 1","Text 2","Text 3","Number"];
     public static decimal Numeric(string text)=>string.IsNullOrWhiteSpace(text)?0:decimal.Parse(text.Replace(',','.'),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture);
 }
-public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false)
+public record Query(string Status="All",string Field="Name",string Term="",string Sort="ID",bool Desc=false,DateTime? From=null,DateTime? Through=null)
 {
+    public void ValidatePeriod()
+    {
+        if(From?.Date>Through?.Date)throw new FormatException(L.T("The end must be on or after the start.","Крайната дата трябва да е на или след началната."));
+    }
     public Row[] Show(Row[] rows)
     {
-        bool match(Row r)=>r.Text(Field).Contains(Term,StringComparison.CurrentCultureIgnoreCase)&&(Status switch{
+        ValidatePeriod();
+        bool dated=From!=null||Through!=null;
+        bool match(Row r)=>(!dated||!r.Summary&&(From==null||r.Finish.Date>=From.Value.Date)&&(Through==null||r.Start.Date<=Through.Value.Date))&&
+            r.Text(Field).Contains(Term,StringComparison.CurrentCultureIgnoreCase)&&(Status switch{
             "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
             "Delayed"=>r.Delayed,"Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
@@ -38,7 +45,7 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
             foreach(var r in Desc?group.OrderByDescending(key):group.OrderBy(key))
             {
                 int pos=shown.Count;shown.Add(r);
-                if(!r.Job.Fold||Term!=""||Status!="All")Visit(r.Id);
+                if(!r.Job.Fold||Term!=""||Status!="All"||dated)Visit(r.Id);
                 if(shown.Count==pos+1&&!match(r))shown.RemoveAt(pos);
             }
         }
@@ -149,14 +156,24 @@ public partial class MainWindow
             Plan.Set([..Plan.Jobs,..added]);query=new();Refresh(i);
         });
     }
-    void FilterDialog()
+    void FilterDialog(){var f=FilterForm(out var apply);f.ShowForm(apply);}
+    internal Form FilterForm(out Action apply)
     {
         var f=new Form(this,"Filter & sort");
         var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline"]);
         var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text("Contains",query.Term);
+        var from=f.Field(L.T("From","От"),new DatePicker{SelectedDate=query.From});
+        var until=f.Field(L.T("Through","До включително"),new DatePicker{SelectedDate=query.Through});
+        f.Hint(L.T("Show tasks overlapping these dates. Leave either limit blank for an open range.",
+            "Показват се задачите, застъпващи периода. Оставете празна дата за период без съответната граница."));
+        f.Buttons((L.T("Clear dates","Изчисти датите"),()=>{from.SelectedDate=null;until.SelectedDate=null;}));
         var sort=f.Pick("Sort by",query.Sort,["ID",..Fields.All]);var desc=f.Check("Descending",query.Desc);
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
-        f.ShowForm(()=>{query=new((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true);Refresh(Index);});
+        apply=()=>{
+            var next=new Query((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true,from.SelectedDate,until.SelectedDate);
+            next.ValidatePeriod();query=next;Refresh(Index);
+        };
+        return f;
     }
     void ClearView(){query=new();Refresh(Index);}
     void FieldsDialog()

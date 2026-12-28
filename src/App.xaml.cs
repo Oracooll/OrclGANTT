@@ -241,6 +241,18 @@ public partial class App:Application
         Check(copied[1].After.Single()==5&&copied[1].Edges[0].Lag==2,"Clipboard predecessor remap");
         var preview=new Query("Milestone",Sort:"Days",Desc:true).Show(Calendar.Calculate(demo));
         Check(preview.Select(x=>x.Id).SequenceEqual(new[]{1,5,9}),"Filter keeps ancestors");
+        {
+            var periodRows=Calendar.Calculate([J("Group",1) with{Fold=true},J("Start",0) with{Level=1},
+                J("End",0) with{Level=1,Earliest=friday.AddDays(7)},J("All dates",8)]);
+            var range=new Query(From:friday,Through:friday.AddDays(7));
+            Check(range.Show(periodRows).Select(r=>r.Id).SequenceEqual(new[]{1,2,3,4}),"Both boundary milestones and folded parent");
+            Check((range with{From=friday.AddDays(1),Through=friday.AddDays(5)}).Show(periodRows).Single().Id==4,"Spanning task and gap in summary");
+            Check((range with{Through=null,From=friday.AddDays(1),Status="Milestone",Term="end"}).Show(periodRows).Last().Id==3,"Open end plus status and text");
+            Check((range with{From=null,Through=friday.AddDays(-1)}).Show(periodRows).Length==0,"Open start before project");
+            try{(range with{Through=friday.AddDays(-1)}).Show(periodRows);throw new Exception("Reversed dates accepted");}
+            catch(FormatException){Log("PASS Invalid filter rejected");}
+            Check(new Query().Show(periodRows).Length==2&&periodRows[0].Job.Fold,"Clearing dates restores original folds");
+        }
         Check(new Query(Sort:"Days",Desc:true).Show(Calendar.Calculate(demo))[1].Id==3,"Sibling sort");
         var meta=new Prefs{Titles=["Zone","Code","Stage","Qty"],Columns="Name:152,Number:60",ScaleMode="Monthly",Zoom=4};
         Store.Write(db,clipboard,meta);
