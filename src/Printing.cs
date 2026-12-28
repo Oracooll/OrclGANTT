@@ -186,10 +186,10 @@ internal sealed class Sheets:DocumentPaginator
         double fit=Math.Min(PageSize.Width/W,PageSize.Height/H);
         dc.PushTransform(new ScaleTransform(fit,fit));
         dc.DrawRectangle(Brushes.White,null,new Rect(0,0,W,H));
-        void Text(string value,double x,double y,double max,int size=13,bool bold=false,TextAlignment alignment=TextAlignment.Left)
+        void Text(string value,double x,double y,double max,int size=13,bool bold=false,TextAlignment alignment=TextAlignment.Left,Brush? colour=null)
         {
             var ft=new FormattedText(value.Replace('\n',' ').Replace('\r',' '),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
-                new Typeface(bold?"Segoe UI Semibold":"Segoe UI"),size,ink,1){MaxTextWidth=Math.Max(2,max),MaxLineCount=1,Trimming=TextTrimming.CharacterEllipsis};
+                new Typeface(bold?"Segoe UI Semibold":"Segoe UI"),size,colour??ink,1){MaxTextWidth=Math.Max(2,max),MaxLineCount=1,Trimming=TextTrimming.CharacterEllipsis};
             ft.TextAlignment=alignment;
             dc.DrawText(ft,new Point(x,y));
         }
@@ -221,11 +221,13 @@ internal sealed class Sheets:DocumentPaginator
             dc.PushTransform(new ScaleTransform(scale,1));
             Text(row?.Id.ToString()??"#",3,h/2-9,38,12,true);
             double x=44;
+            var format=row==null?null:prefsForPrint.RowStyle(row);
+            var rowInk=format==null?null:new SolidColorBrush((Color)ColorConverter.ConvertFromString(format.Colour));
             foreach(var c in columns)
             {
                 if(prefsForPrint.Grid&&prefsForPrint.ColumnLines)dc.DrawLine(cellPen,new Point(x,0),new Point(x,h));
-                Text(row==null?c.Header:row[c.Key],x+4,h/2-9,c.Width-6,12,row==null||row.Summary,
-                    row==null?TextAlignment.Left:Enum.Parse<TextAlignment>(prefsForPrint.Alignment(c.Key)));
+                Text(row==null?c.Header:row[c.Key],x+4,h/2-9,c.Width-6,12,row==null||format?.Bold==true,
+                    row==null?TextAlignment.Left:Enum.Parse<TextAlignment>(prefsForPrint.Alignment(c.Key)),rowInk);
                 x+=c.Width;
             }
             dc.Pop();dc.Pop();

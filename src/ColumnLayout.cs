@@ -147,12 +147,13 @@ public partial class MainWindow
             var field=columns[i].Key;
             if(key!=null&&field!=key)continue;
             double width=Measure(ColumnTitle(field),bold)+22;
-            var seen=new HashSet<string>();
+            var seen=new HashSet<(string,bool)>();
             foreach(var row in VisibleJobs())
             {
                 string text=row[field];
-                if(!seen.Add(text))continue;
-                width=Math.Max(width,Measure(text,face)+18);
+                bool strong=Plan.Settings.RowStyle(row)?.Bold==true;
+                if(!seen.Add((text,strong)))continue;
+                width=Math.Max(width,Measure(text,strong?bold:face)+18);
                 if(width>=600)break;
             }
             columns[i]=(field,(int)Math.Ceiling(Math.Clamp(width,36,600)));

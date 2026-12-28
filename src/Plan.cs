@@ -9,6 +9,7 @@ namespace OrclGANTT;
 
 public record Snapshot(DateTime Start,DateTime Finish,int Days,decimal Cost,DateTime? ClockStart=null,DateTime? ClockFinish=null);
 public record Pause(int After,int Gap);
+public record TaskTextStyle(string Colour="#183350",bool Bold=false);
 public record Prefs
 {
     public Dictionary<string,string> NamedTables {get;init;}=new();
@@ -85,6 +86,9 @@ public record Prefs
     public bool ColumnLines {get;init;}=true;
     public bool CalendarLines {get;init;}=true;
     public string GridColour {get;init;}="#CBD6E1";
+    public TaskTextStyle SummaryText {get;init;}=new("#183350",true);
+    public TaskTextStyle MilestoneText {get;init;}=new();
+    internal TaskTextStyle? RowStyle(Row row)=>row.TextKind switch{"Summary"=>SummaryText,"Milestone"=>MilestoneText,_=>null};
     public int Height {get;init;}=18;
     public int RowSize {get;init;}=38;
     public int Zoom {get;init;}=28;
@@ -129,7 +133,8 @@ public record Prefs
         if(BaselineHeight is <1 or >5)throw new FormatException(L.T("Baseline thickness must be 1–5 px.","Дебелината на базовия план трябва да е 1–5 px."));
         if(DeadlineMarkers is not ("All" or "Missed" or "Hidden"))throw new FormatException(L.T("Invalid deadline markers.","Невалидни маркери за срокове."));
         if(!RowLines&&!ColumnLines&&!CalendarLines)throw new FormatException(L.T("Select a line type or turn off grid lines.","Изберете вид линия или изключете мрежата."));
-        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour,DeadlineColour,MissedColour,GridColour})
+        if(SummaryText==null||MilestoneText==null)throw new FormatException(L.T("Invalid text style.","Невалиден стил на текста."));
+        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour,DeadlineColour,MissedColour,GridColour,SummaryText.Colour,MilestoneText.Colour})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
         if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))
             throw new InvalidDataException(L.T("Invalid view template.","Невалиден шаблон."));
@@ -250,6 +255,7 @@ public record Row(int Id,Job Job,DateTime Start,DateTime Finish,int Slack=0,bool
         "ID"=>Id.ToString(),_=>""};
     public int Blank {get;init;}
     public string NumberLabel=>Id>0?Id.ToString():Blank==1?"+":"";
+    public string TextKind=>Id==0?"":Summary?"Summary":Job.Days==0?"Milestone":"";
     public string this[string field]=>Id==0?"":field=="Name"?DisplayName:Text(field);
 }
 public class WorkWeek(Prefs settings)

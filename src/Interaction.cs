@@ -117,7 +117,7 @@ public partial class MainWindow
     string columnKey="";
     void SetupColumns()
     {
-        var key=System.Text.Json.JsonSerializer.Serialize(new{Plan.Settings.Columns,Plan.Settings.Titles,Plan.Settings.ColumnTitles,Plan.Settings.Alignments});
+        var key=System.Text.Json.JsonSerializer.Serialize(new{Plan.Settings.Columns,Plan.Settings.Titles,Plan.Settings.ColumnTitles,Plan.Settings.Alignments,Plan.Settings.SummaryText,Plan.Settings.MilestoneText});
         if(columnKey==key)return;
         columnKey=key;
         Table.FrozenColumnCount=0;
@@ -126,11 +126,15 @@ public partial class MainWindow
         foreach(var field in Fields.Parse(Plan.Settings.Columns))
         {
             var c=new DataGridTextColumn{Header=ColumnTitle(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
-            if(Plan.Settings.Alignment(field.Key)!="Left"){
-                var style=new Style(typeof(TextBlock),Table.TryFindResource(typeof(TextBlock)) as Style);
-                style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,Enum.Parse<TextAlignment>(Plan.Settings.Alignment(field.Key))));
-                c.ElementStyle=style;
+            var style=new Style(typeof(TextBlock),Table.TryFindResource(typeof(TextBlock)) as Style);
+            style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,Enum.Parse<TextAlignment>(Plan.Settings.Alignment(field.Key))));
+            foreach(var (kind,format) in new[]{("Summary",Plan.Settings.SummaryText),("Milestone",Plan.Settings.MilestoneText)}){
+                var trigger=new DataTrigger{Binding=new Binding(nameof(Row.TextKind)),Value=kind};
+                trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,(Brush)new BrushConverter().ConvertFromString(format.Colour)!));
+                if(format.Bold)trigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.SemiBold));
+                style.Triggers.Add(trigger);
             }
+            c.ElementStyle=style;
             Table.Columns.Add(c);
         }
         Pin();

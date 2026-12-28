@@ -476,3 +476,7 @@ Display day numbers, two-letter weekday names or both on the daily timescale. Co
 ## 1.0.82 · Centre label contrast
 
 Adjust the centre label automatically for light and dark bar fills or force black or white text. Automatic contrast accounts for the completed portion of each task.
+
+## 1.0.83 · Task text styles
+
+Set individual text colours and bold formatting for summaries and milestones from a column header. Printing and automatic column sizing use the selected styles.

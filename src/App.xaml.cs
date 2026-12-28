@@ -1213,6 +1213,18 @@ public partial class App:Application
                 Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
                 Check(Store.Load(db).Settings is {CalendarLines:false,GridColour:"#93A7BD"},"Grid settings persist");
                 Capture("grid-horizontal");
+                var textPrefs=gridPrefs with{SummaryText=new("#135C42",true),MilestoneText=new("#9D3262",true)};
+                w.Reset(demo,null,true,textPrefs);
+                var textForm=w.TaskTextForm(out var applyTextStyle);applyTextStyle();textForm.Close();
+                Check(!w.Plan.CanUndo&&textPrefs.RowStyle(w.Plan.Rows[0])==textPrefs.SummaryText,"Summary text style and no-op dialog");
+                Check(textPrefs.RowStyle(w.Plan.Rows[4])==textPrefs.MilestoneText&&textPrefs.RowStyle(w.Plan.Rows[1])==null,"Milestone and normal styles");
+                Check(textPrefs.RowStyle((Row)w.Table.Items[demo.Length])==null,"Blank input rows have no task style");
+                Check(textPrefs.RowStyle(w.Plan.Rows[4] with{Summary=true})==textPrefs.SummaryText,"Summary takes precedence");
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                Check(Store.Load(db).Settings.MilestoneText==textPrefs.MilestoneText,"Task text style persists");
+                Capture("grid-styles");
+                w.Pages(new(Across:1)).WritePdf("schedule-grid-styles.pdf");
+                Check(new FileInfo("schedule-grid-styles.pdf").Length>5000,"Styled table PDF");
                 w.Reset(demo,null,true,new Prefs{RowLines=false,ColumnLines=false});
                 Check(w.Table.GridLinesVisibility==DataGridGridLinesVisibility.None&&w.Chart.GridLinesVisibility==DataGridGridLinesVisibility.Vertical,"Calendar intervals alone");
                 try{(gridPrefs with{RowLines=false,ColumnLines=false}).Validate();throw new Exception("Empty grid");}catch(FormatException){Log("PASS Empty grid selection rejected");}

@@ -174,6 +174,7 @@ public partial class MainWindow
             }
             Add(L.T("AutoFit all columns","Автоматична ширина на всички колони"),()=>FitColumns(null));
             Add(L.T("Grid settings…","Настройки на мрежата…"),EditGrid);
+            Add(L.T("Task text styles…","Стилове на текста на задачите…"),()=>{var f=TaskTextForm(out var apply);f.ShowForm(apply);});
             var clear=Sub(L.T("Clear filters or sorting","Изчистване на филтри или сортиране"));
             Add(L.T("Clear filters only","Само филтрите"),()=>ApplyView(query.WithoutFilters()),clear,query.WithoutFilters()!=query);
             Add(L.T("Clear sorting only","Само сортирането"),()=>ApplyView(query.WithoutSort()),clear,query.WithoutSort()!=query);
@@ -422,6 +423,22 @@ public partial class MainWindow
         return f;
     }
     void EditGrid(){var f=GridForm(out var apply);f.ShowForm(apply);}
+    internal Form TaskTextForm(out Action apply)
+    {
+        var s=Plan.Settings;
+        var f=new Form(this,L.T("Task text styles","Стилове на текста на задачите"));
+        var summary=f.Text("Summary",s.SummaryText.Colour);
+        var bold=f.Check(L.T("Bold summaries","Удебелени обобщения"),s.SummaryText.Bold);
+        var milestone=f.Text("Milestone",s.MilestoneText.Colour);
+        var strong=f.Check(L.T("Bold milestones","Удебелени етапи"),s.MilestoneText.Bold);
+        f.Hint(L.T("Use #RRGGBB text colours for the table and printout. Bar labels are separate.",
+            "Цветове на текста в таблицата и при печат във формат #RRGGBB. Надписите по лентите се настройват отделно."));
+        apply=()=>{
+            var next=s with{SummaryText=new(summary.Text.Trim(),bold.IsChecked==true),MilestoneText=new(milestone.Text.Trim(),strong.IsChecked==true)};
+            next.Validate();if(next!=s)Configure(next);
+        };
+        return f;
+    }
     internal Form GridForm(out Action apply)
     {
         var s=Plan.Settings;
