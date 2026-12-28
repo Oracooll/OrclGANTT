@@ -252,6 +252,14 @@ public partial class App:Application
             try{(range with{Through=friday.AddDays(-1)}).Show(periodRows);throw new Exception("Reversed dates accepted");}
             catch(FormatException){Log("PASS Invalid filter rejected");}
             Check(new Query().Show(periodRows).Length==2&&periodRows[0].Job.Fold,"Clearing dates restores original folds");
+            var sundayDate=new DateTime(2023,12,31,18,0,0);
+            var weekRange=OrclGANTT.MainWindow.QuickPeriod(sundayDate,"This week");
+            Check(weekRange==(new DateTime(2023,12,25),sundayDate.Date),"Week ends on Sunday");
+            Check(OrclGANTT.MainWindow.QuickPeriod(sundayDate,"Next week")==
+                (new DateTime(2024,1,1),new DateTime(2024,1,7)),"Next week crosses New Year");
+            Check(OrclGANTT.MainWindow.QuickPeriod(new DateTime(2024,2,9),"This month")==
+                (new DateTime(2024,2,1),new DateTime(2024,2,29)),"Leap February");
+            Check(OrclGANTT.MainWindow.QuickPeriod(sundayDate,"Today")== (sundayDate.Date,sundayDate.Date),"Project day strips time");
         }
         Check(new Query(Sort:"Days",Desc:true).Show(Calendar.Calculate(demo))[1].Id==3,"Sibling sort");
         var meta=new Prefs{Titles=["Zone","Code","Stage","Qty"],Columns="Name:152,Number:60",ScaleMode="Monthly",Zoom=4};

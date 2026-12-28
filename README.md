@@ -260,3 +260,7 @@ Select multiple rows to see their count and date range on the right of the statu
 ## 1.0.28 · Filter by date range
 
 Select Data → Filter & sort to show tasks overlapping a date range. Start and end are inclusive. The filter compares scheduled dates, including intervening breaks.
+
+## 1.0.29 · Quick date filters
+
+In the filter dialog choose today, this week, next week or this month relative to the project current date. Weeks run from Monday to Sunday. Apply saves the chosen dates for the current view.

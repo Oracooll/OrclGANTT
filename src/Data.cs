@@ -157,6 +157,18 @@ public partial class MainWindow
         });
     }
     void FilterDialog(){var f=FilterForm(out var apply);f.ShowForm(apply);}
+    internal static (DateTime Start,DateTime Finish) QuickPeriod(DateTime date,string period)
+    {
+        var day=date.Date;
+        var monday=day.AddDays(-(((int)day.DayOfWeek+6)%7));
+        var month=new DateTime(day.Year,day.Month,1);
+        return period switch{
+            "Today"=>(day,day),
+            "This week"=>(monday,monday.AddDays(6)),
+            "Next week"=>(monday.AddDays(7),monday.AddDays(13)),
+            "This month"=>(month,month.AddMonths(1).AddDays(-1)),
+            _=>throw new ArgumentOutOfRangeException(nameof(period))};
+    }
     internal Form FilterForm(out Action apply)
     {
         var f=new Form(this,"Filter & sort");
@@ -166,7 +178,17 @@ public partial class MainWindow
         var until=f.Field(L.T("Through","До включително"),new DatePicker{SelectedDate=query.Through});
         f.Hint(L.T("Show tasks overlapping these dates. Leave either limit blank for an open range.",
             "Показват се задачите, застъпващи периода. Оставете празна дата за период без съответната граница."));
-        f.Buttons((L.T("Clear dates","Изчисти датите"),()=>{from.SelectedDate=null;until.SelectedDate=null;}));
+        var reference=Plan.Settings.CurrentDate??DateTime.Today;
+        f.Hint(L.T("Current date","Текуща дата")+"   "+reference.ToString("dd.MM.yyyy"));
+        void SetPeriod(string period){
+            var dates=QuickPeriod(reference,period);
+            from.SelectedDate=dates.Start;until.SelectedDate=dates.Finish;
+        }
+        f.Buttons((L.T("Today","Днес"),()=>SetPeriod("Today")),
+            (L.T("This week","Тази седмица"),()=>SetPeriod("This week")),
+            (L.T("Next week","Следваща седмица"),()=>SetPeriod("Next week")),
+            (L.T("This month","Този месец"),()=>SetPeriod("This month")),
+            (L.T("Clear dates","Изчисти датите"),()=>{from.SelectedDate=null;until.SelectedDate=null;}));
         var sort=f.Pick("Sort by",query.Sort,["ID",..Fields.All]);var desc=f.Check("Descending",query.Desc);
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
         apply=()=>{
