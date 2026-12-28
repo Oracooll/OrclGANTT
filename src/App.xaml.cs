@@ -472,6 +472,12 @@ public partial class App:Application
                 var networkRows=Calendar.Calculate([J("First",1),J("Middle",1,"1"),J("End",0,"2"),J("Alone",1)]);
                 var isolated=new Query(Status:"No dependencies");
                 Check(isolated.Show(networkRows).Single().Id==4,"Isolated task");
+                Check(OrclGANTT.MainWindow.ChainIds(networkRows,2,true,false).SetEquals([1,2]),"Trace predecessors");
+                Check(OrclGANTT.MainWindow.ChainIds(networkRows,1,false,true).SetEquals([1,2,3]),"Trace successors transitively");
+                Check(OrclGANTT.MainWindow.ChainIds(networkRows,2,true,true).SetEquals([1,2,3]),"Trace both directions");
+                var forked=Calendar.Calculate([J("Root",1),J("Left",1,"1"),J("Right",1,"1"),J("End",1,"2,3")]);
+                Check(OrclGANTT.MainWindow.ChainIds(forked,2,true,true).SetEquals([1,2,4]),"Exclude parallel branch");
+                Check(OrclGANTT.MainWindow.ChainIds(forked,4,true,false).Count==4,"Shared ancestors counted once");
                 Check((isolated with{Status="No successors"}).Show(networkRows).Select(r=>r.Id).SequenceEqual(new[]{3,4}),"Terminal tasks include milestone");
                 Check((isolated with{Status="No predecessors"}).Show(networkRows).Select(r=>r.Id).SequenceEqual(new[]{1,4}),"Starting tasks");
                 Check((isolated with{Term="Middle"}).Show(networkRows).Length==0,"Hidden neighbors remain linked");
@@ -716,7 +722,12 @@ public partial class App:Application
             Check(ReferenceEquals(w.Table.SelectedItem,w.Plan.Rows[2])&&ReferenceEquals(beforeJump,w.Plan.Current),"Jump to successor without edits");
             w.ApplyView(new(Term:"Third"));
             Check(Targets(w.Plan.Rows[2],true).All(m=>!m.IsEnabled),"Hidden targets disabled");
+            w.SelectChain(3,true,false);
+            Check(w.Table.SelectedItems.Count==1&&w.Status.Text.EndsWith("2"),"Skip hidden chain members");
             w.ApplyView(new());
+            w.SelectChain(3,true,false);
+            Check(w.Table.SelectedItems.Count==3&&w.Chart.SelectedItems.Count==3&&ReferenceEquals(w.Plan.Current,beforeJump),"Chain selection mirrored without edits");
+            w.Table.SelectedItems.Clear();w.Table.SelectedIndex=2;
         }
         {
             var linkEditor=w.LinkEditor(2,out var saveLinks);

@@ -328,3 +328,7 @@ Filter tasks without predecessors, without successors or without any dependencie
 ## 1.0.45 · Navigate linked tasks
 
 Right-click a task or its bar to jump to a predecessor or successor by name and link type. Hidden targets are marked and disabled to preserve filters and collapsed groups.
+
+## 1.0.46 · Select a dependency chain
+
+Select the current task and its direct and indirect predecessors, successors or both from the grid or bar menu. Hidden tasks are traversed but remain unselected.

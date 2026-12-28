@@ -6,6 +6,34 @@ using System.Windows.Input;
 namespace OrclGANTT;
 public partial class MainWindow
 {
+    bool selectingChain;
+    internal static HashSet<int> ChainIds(Row[] rows,int id,bool before,bool after)
+    {
+        var result=new HashSet<int>{id};
+        void Visit(bool backwards){
+            var pending=new Stack<int>();
+            pending.Push(id);
+            while(pending.TryPop(out int current)){
+                var r=rows[current-1];
+                foreach(int next in backwards?r.Job.Edges.Select(e=>e.Id):r.Successors)
+                    if(result.Add(next))pending.Push(next);
+            }
+        }
+        if(before)Visit(true);
+        if(after)Visit(false);
+        return result;
+    }
+    internal void SelectChain(int id,bool before,bool after)
+    {
+        var ids=ChainIds(Plan.Rows,id,before,after);
+        selectingChain=true;
+        try{
+            Table.SelectedItems.Clear();
+            foreach(var r in VisibleJobs())if(ids.Contains(r.Id))Table.SelectedItems.Add(r);
+        }finally{selectingChain=false;Enable();SelectionTip();}
+        int hidden=ids.Count-Table.SelectedItems.Count;
+        if(hidden>0)Status.Text=L.T("Hidden linked tasks skipped","Пропуснати скрити свързани задачи")+" · "+hidden;
+    }
     void InstallMenus()
     {
         foreach(var pane in new[]{Table,Chart})
@@ -176,6 +204,11 @@ public partial class MainWindow
                 if(row.Job.Edges.Length>0&&row.Successors.Length>0)related.Items.Add(new Separator());
                 foreach(int id in row.Successors.Distinct())
                     foreach(var edge in Plan.Rows[id-1].Job.Edges.Where(e=>e.Id==row.Id))Target(id,edge,false);
+                var chain=Sub(L.T("Select dependency chain","Избор на верига от задачи"));
+                Add(L.T("All predecessors","Всички предшественици"),()=>SelectChain(row.Id,true,false),chain,row.Job.Edges.Length>0);
+                Add(L.T("All successors","Всички следващи задачи"),()=>SelectChain(row.Id,false,true),chain,row.Successors.Length>0);
+                Add(L.T("Both directions","В двете посоки"),()=>SelectChain(row.Id,true,true),chain);
+                chain.ToolTip=L.T("Includes this task and visible linked tasks.","Включва тази задача и видимите свързани задачи.");
             }
             if(!row.Summary)
             {
