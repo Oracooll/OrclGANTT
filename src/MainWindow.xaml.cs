@@ -48,7 +48,7 @@ public partial class MainWindow:Window
         Group(Projects,"Schedule",("Project information",0xE946,OptionsDialog),("BG holidays",0xE787,HolidayDialog),("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
         Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Clear baseline",0xE75C,()=>Baseline(true)));
         Group(Projects,"Dependencies",("Link",0xE71B,()=>SetLinks(true)),("Unlink",0xE711,()=>SetLinks(false)));
-        Group(Views,"Outline",("Move up",0xE74A,()=>Refresh(Plan.Move(Index,-1))),("Move down",0xE74B,()=>Refresh(Plan.Move(Index,1))));
+        Group(Views,"Outline",("Move up",0xE74A,()=>StepSelection(-1)),("Move down",0xE74B,()=>StepSelection(1)));
         Group(Projects,"Insert",("Insert above",0xE710,()=>EditJob(1,true)));
         Group(Formats,"Chart",("Bar styles",0xE790,Styles),("Show links",0xE71B,()=>Configure(Plan.Settings with{Links=!Plan.Settings.Links})),("Show baseline",0xE9D2,()=>Configure(Plan.Settings with{Baseline=!Plan.Settings.Baseline})));
         Group(Formats,"Grid",("Columns",0xE8A1,Columns),("Default",0xE777,ResetFormat));
@@ -113,7 +113,10 @@ public partial class MainWindow:Window
         buttons["Print"].IsEnabled=buttons["Export PDF"].IsEnabled=VisibleJobs().Any();
         if(query.Sort!="ID"||query.Desc||query.Status!="All"||query.Term!="")
             foreach(string k in new[]{"Move up","Move down","Indent","Outdent"})buttons[k].IsEnabled=false;
-        if(Table.SelectedItems.Count>1)foreach(string key in new[]{"Edit","Move up","Move down","Link","Unlink","Fold","Indent","Outdent","Insert above"})buttons[key].IsEnabled=false;
+        if(Table.SelectedItems.Count>1){
+            foreach(string key in new[]{"Edit","Link","Unlink","Fold","Indent","Outdent","Insert above"})buttons[key].IsEnabled=false;
+            if(BlockEnd(SelectedIndices())<0)buttons["Move up"].IsEnabled=buttons["Move down"].IsEnabled=false;
+        }
         buttons["Details"].IsEnabled=Table.SelectedItems.Count==1&&Index>=0&&Index<Plan.Rows.Length&&!Plan.Rows[Index].Summary;
         foreach(var b in buttons.Values)b.Opacity=b.IsEnabled?1:.45;
         foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Hourly",Plan.Settings.ScaleMode=="Hourly"),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})

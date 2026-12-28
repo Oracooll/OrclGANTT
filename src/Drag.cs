@@ -6,7 +6,7 @@ namespace OrclGANTT;
 public partial class MainWindow
 {
     enum Motion { None,Order,Level,Time,Resize,Link }
-    sealed record Gesture(Row Task,Point Start,bool Bar,bool Resize,bool Link);
+    sealed record Gesture(Row Task,Point Start,bool Bar,bool Resize,bool Link,int[] Selected);
     Gesture? gesture;
     Motion motion;
     int amount,dropIndex;
@@ -20,7 +20,8 @@ public partial class MainWindow
             var strip=Find<Strip>(cell);
             if(strip==null||!strip.HitBar(Sheet.TranslatePoint(at,strip),out resize)||row.Summary&&link)return false;
         }else if(link||cell.Column!=Table.Columns[0]&&cell.Column.SortMemberPath!="Name")return false;
-        gesture=new(row,at,bar,resize,link);return true;
+        var selected=!link&&Table.SelectedItems.Contains(row)?SelectedIndices():[row.Id-1];
+        gesture=new(row,at,bar,resize,link,selected);return true;
     }
     internal bool MovePointer(Point pt,bool capture)
     {
@@ -44,6 +45,11 @@ public partial class MainWindow
         int n=amount,to=dropIndex;bool after=below;
         StopDrag();
         if(pt.X<0||pt.Y<Table.ColumnHeaderHeight||pt.X>Sheet.ActualWidth||pt.Y>Sheet.ActualHeight-16)return;
+        if(g.Selected.Length>1){
+            if(action==Motion.Order&&query==new Query()&&ReferenceEquals(Plan.Rows.ElementAtOrDefault(g.Task.Id-1),g.Task))
+                MoveBlock(g.Selected,to,after);
+            return;
+        }
         ApplyDrop(g.Task,action,n,to,after);
     }
     void InstallDrag()
@@ -53,6 +59,7 @@ public partial class MainWindow
             StopDrag();
             if(e.ClickCount!=1||busy||editing!=null||Keyboard.Modifiers.HasFlag(ModifierKeys.Control))return;
             bool link=Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            if(link&&e.GetPosition(Sheet).X<Table.ActualWidth)return;
             if(PickTask(e.GetPosition(Sheet),link)&&link){Table.SelectedItem=gesture!.Task;e.Handled=true;}
         };
         Sheet.AddHandler(Mouse.PreviewMouseMoveEvent,new MouseEventHandler((_,e)=>{
@@ -104,6 +111,10 @@ public partial class MainWindow
                 if(target.Id==0){below=false;y-=Math.Max(0,target.Blank-1)*Table.RowHeight;}
                 if(motion==Motion.Order){
                     if(query!=new Query()){dropIndex=-1;label=L.T("Clear filters and sorting first","Първо изчистете филтрите и сортирането");}
+                    else if(g.Selected.Length>1&&!CanDrop(g.Selected,dropIndex)){
+                        dropIndex=-1;
+                        label=L.T("Select adjacent tasks at the same level","Изберете съседни задачи на едно ниво");
+                    }
                     else if(dropIndex<g.Task.Id-1||dropIndex>=Calendar.End(Plan.Jobs,g.Task.Id-1)){
                         Guide.Margin=new Thickness(0,Math.Max(0,y+(below?dest.ActualHeight:0)-1),0,0);
                         Guide.Visibility=Visibility.Visible;
@@ -122,6 +133,7 @@ public partial class MainWindow
             bool hours=Plan.Settings.ScaleMode=="Hourly"&&motion==Motion.Time&&!g.Task.Summary;
             label=(motion==Motion.Resize?L.Tr("Days"):g.Task.Job.Name)+"  "+amount.ToString("+0;-0;0")+(hours?L.T(" h"," ч"):L.T(" d"," д"));
         }
+        if(g.Selected.Length>1&&motion!=Motion.Order){label=L.T("Drag vertically to reorder","Влачете вертикално за преместване");}
         Sheet.Cursor=label==""?Cursors.No:Cursors.SizeAll;
         DragText.Text=label;DragBadge.Visibility=label==""?Visibility.Collapsed:Visibility.Visible;
         DragBadge.Margin=new Thickness(Math.Clamp(pt.X+12,0,Math.Max(0,Sheet.ActualWidth-230)),Math.Max(0,pt.Y-42),0,0);
@@ -143,11 +155,41 @@ public partial class MainWindow
         Drag(row,n,action==Motion.Resize);
     }
     internal void DropLevel(int i,int n){Plan.Indent(i,n);Refresh(i);}
-    internal void Reorder(int i,int to,bool after)
+    int[] SelectedIndices()=>Selection().Select(r=>r.Id-1).ToArray();
+    int BlockEnd(int[] selected)
     {
+        if(selected.Length==0||selected[0]<0||selected[^1]>=Plan.Jobs.Length)return -1;
+        int level=Plan.Jobs[selected[0]].Level,end=selected[0];
+        foreach(int i in selected){
+            if(i<end)continue;
+            if(i!=end||Plan.Jobs[i].Level!=level)return -1;
+            end=Calendar.End(Plan.Jobs,i);
+        }
+        return end;
+    }
+    bool CanDrop(int[] selected,int to)
+    {
+        int end=BlockEnd(selected);
+        if(end<0||to<0||to>Plan.Jobs.Length||to>=selected[0]&&to<end)return false;
+        return selected.Length==1||(to==Plan.Jobs.Length?0:Plan.Jobs[to].Level)==Plan.Jobs[selected[0]].Level;
+    }
+    internal void StepSelection(int direction)
+    {
+        if(query!=new Query())return;
+        var selected=SelectedIndices();
+        int end=BlockEnd(selected);
+        if(end<0)return;
+        int i=selected[0],other=direction>0?end:i-1;
+        if(direction<0)while(other>=0&&Plan.Jobs[other].Level>Plan.Jobs[i].Level)other--;
+        if(other>=0&&other<Plan.Jobs.Length&&Plan.Jobs[other].Level==Plan.Jobs[i].Level)
+            MoveBlock(selected,other,direction>0);
+    }
+    internal void Reorder(int i,int to,bool after)=>MoveBlock([i],to,after);
+    void MoveBlock(int[] selected,int to,bool after)
+    {
+        if(query!=new Query()||!CanDrop(selected,to))return;
         var jobs=Plan.Jobs;
-        int end=Calendar.End(jobs,i);
-        if(to>=i&&to<end||to<0||to>jobs.Length)return;
+        int i=selected[0],end=BlockEnd(selected);
         int dest=to==jobs.Length?to:after?Calendar.End(jobs,to):to;
         int level=to==jobs.Length?0:jobs[to].Level;
         int shift=level-jobs[i].Level;
@@ -161,6 +203,10 @@ public partial class MainWindow
         Plan.Set(order.Select(k=>jobs[k].Link(jobs[k].Edges.Select(e=>e with{Id=ids[e.Id-1]}).ToArray())
             with{Level=jobs[k].Level+(k>=i&&k<end?shift:0)}).ToArray());
         Refresh(dest);
+        if(selected.Length>1){
+            var wanted=selected.Select(k=>ids[k]).ToHashSet();
+            foreach(var r in VisibleJobs().Where(r=>wanted.Contains(r.Id)&&r.Id!=dest+1))Table.SelectedItems.Add(r);
+        }
     }
     internal void MoveHours(Row row,int hours)
     {

@@ -172,3 +172,7 @@ Right-click a task to edit its notes. Use Insert to duplicate a task or add a ne
 ## 1.0.6 · Preview and paste Excel cells
 
 Select the top-left cell of an existing task and press Ctrl+Shift+V. Review the old and new values before applying the block. Undo restores all cells in one step. Use Data → Paste cells or the cell context menu. Ctrl+V still appends tasks. Copy a rectangular range without headers. The paste follows the listed rows and visible column order, including tasks outside the viewport. Blank source cells leave existing values unchanged. Nonempty cells over read-only fields, irregular rows or blocks outside the existing table are rejected. Use ISO dates or day-month-year dates. Start sets the earliest permitted date. Dependencies can shift the scheduled result.
+
+## 1.0.7 · Move adjacent tasks and groups together
+
+Select adjacent tasks at the same outline level and drag a selected task name or bar vertically. Move up and Move down also move entire groups, keeping dependencies attached. Use Shift in the table or Ctrl to select. Clear filters and sorting first. Disjoint selections and drops inside a selected group are ignored. One Undo reverses the entire move.

@@ -410,6 +410,27 @@ public partial class App:Application
         Check(Strip.Tiers(new Prefs{Zoom=4})==(14,"Quarter")&&Strip.Tiers(new Prefs{Zoom=10})==(7,"Month")&&Strip.Tiers(new Prefs{Zoom=28})==(1,"Week"),"Year, quarter, month, week and day levels");
         Check(Strip.Weekend(friday.AddDays(1))&&Strip.Weekend(friday.AddDays(2))&&!Strip.Weekend(friday),"Weekend shading");
         Check(w.Chart.ColumnHeaderHeight==69&&w.Table.ColumnHeaderHeight==69,"Three header tiers aligned");
+        {
+            w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);
+            w.Table.SelectedItems.Add(w.Table.Items[2]);
+            w.StepSelection(1);
+            Check(w.Plan.Jobs[0].Name=="C"&&w.Plan.Rows[0].Links=="3SS+1"&&w.Plan.Jobs[2].Level==1,"Move group plus sibling with link remap");
+            Check(w.Table.SelectedItems.Count==2,"Keep group selection after move");
+            w.StepSelection(-1);
+            Check(w.Plan.Jobs[0].Name=="Group"&&w.Plan.Rows[3].Links=="2SS+1","Move selection back up");
+            w.Reset([J("A",1),J("B",1),J("C",1),J("D",1)],null,true);
+            w.Table.SelectedItems.Add(w.Table.Items[2]);w.StepSelection(1);
+            Check(!w.Plan.CanUndo,"Reject disjoint move");
+            w.Table.UnselectAll();w.Table.SelectedItems.Add(w.Table.Items[0]);w.Table.SelectedItems.Add(w.Table.Items[1]);
+            w.UpdateLayout();w.UpdateLayout();
+            var multiPoint=BarPoint();
+            Check(w.PickTask(multiPoint,false)&&w.MovePointer(multiPoint+new Vector(0,98),false),"Drag selected bars");
+            w.ReleasePointer(multiPoint+new Vector(0,98));
+            Check(w.Plan.Jobs[0].Name=="C"&&w.Plan.Jobs[1].Name=="A"&&w.Plan.Jobs[2].Name=="B","Drop adjacent bars as one block");
+            w.Plan.Back(false);
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Name=="A","Single undo for selected bars");
+            w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);w.UpdateLayout();w.UpdateLayout();
+        }
         var startPoint=BarPoint();
         Check(w.PickTask(startPoint,false)&&w.MovePointer(startPoint+new Vector(0,83),false),"Hit chart and preview vertical drag");
         Capture("drop");w.ReleasePointer(startPoint+new Vector(0,83));
