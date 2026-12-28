@@ -101,6 +101,7 @@ public static class L
         ["Outdent"]="Навън",
         ["Fold"]="Свий / Разгъни",
         ["Expand all"]="Разгъни всички",
+        ["Show level"]="До ниво",
         ["Collapse all"]="Свий всички",
         ["Schedule"]="График",
         ["Calendar"]="Календар",

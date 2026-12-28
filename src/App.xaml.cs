@@ -1157,6 +1157,25 @@ public partial class App:Application
             w.Reset([J("Parent",1),J("Child",1) with{Level=1,Progress=30},J("Other",1)],null,true);
             w.Table.SelectAll();w.FillSelection("Progress",false);
             Check(w.Plan.Jobs[0].Progress==0&&w.Plan.Jobs[2].Progress==30,"Fill ignores summaries and blank rows");
+            w.Reset([J("Root",1),J("Sub",1) with{Level=1},J("Leaf",1) with{Level=2},J("Other",1)],null,true);
+            w.Table.SelectedItem=w.Plan.Rows[2];w.ShowLevel(1);
+            Check(ReferenceEquals(w.Table.SelectedItem,w.Plan.Rows[0])&&w.Plan.Jobs[0].Fold&&w.Plan.Jobs[1].Fold,"Collapse to top ancestor");
+            w.ApplyView(new Query(Sort:"Name"));
+            var levelForm=w.LevelForm(out var setLevel);setLevel();levelForm.Close();
+            Check(w.Table.Items.Count==3&&!w.Plan.Jobs[0].Fold&&w.Plan.Jobs[1].Fold&&ReferenceEquals(w.Table.Items[0],w.Plan.Rows[3]),"Outline through two levels keeps sorting");
+            var limited=w.Plan.Current;
+            w.ShowLevel(2);Check(ReferenceEquals(limited,w.Plan.Current),"Repeated level skips undo");
+            w.ApplyView(new Query(Term:"Leaf"));w.ShowLevel(1);
+            Check(ReferenceEquals(limited,w.Plan.Current)&&w.Table.Items.Count==3,"Filter keeps matching descendants");
+            w.ApplyView(new());w.ShowLevel(31);
+            Check(w.Plan.Jobs.All(j=>!j.Fold),"Expand entire outline");
+            w.Plan.Back(false);Check(ReferenceEquals(limited,w.Plan.Current),"Undo level change");
+            w.Reset([J("Root",1),J("Child",1) with{Level=1}],null,true);
+            var oneRoot=w.LevelForm(out _);
+            var levelOptions=Walk([oneRoot]).OfType<ComboBox>().Single();
+            levelOptions.SelectedIndex=0;
+            Check(((string)levelOptions.SelectedValue).EndsWith("1 row"),"Singular outline row label");
+            oneRoot.Close();
         }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);

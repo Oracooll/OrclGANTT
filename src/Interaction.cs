@@ -54,9 +54,31 @@ public partial class MainWindow
         int i=Index;if(i<0||!Plan.Rows[i].Summary)return;
         Plan.Change(i,Plan.Jobs[i] with{Fold=!Plan.Jobs[i].Fold});Refresh(i);
     }
-    void FoldAll(bool fold)
+    bool CanLimitOutline=>query.Status=="All"&&!query.Exact&&query.Term==""&&query.From==null&&query.Through==null;
+    internal void ShowLevel(int depth)
     {
-        int i=Index;Plan.Set(Plan.Jobs.Select((j,k)=>j with{Fold=fold&&Plan.Rows[k].Summary}).ToArray());Refresh(i);
+        if(depth is <1 or >31)throw new ArgumentOutOfRangeException(nameof(depth));
+        if(!CanLimitOutline)return;
+        int i=Index;
+        while(i>0&&Plan.Jobs[i].Level>=depth)i--;
+        var jobs=Plan.Jobs.Select((j,k)=>j with{Fold=Plan.Rows[k].Summary&&j.Level>=depth-1}).ToArray();
+        if(jobs.SequenceEqual(Plan.Jobs))return;
+        Plan.Set(jobs);Refresh(i);
+    }
+    void FoldAll(bool fold)=>ShowLevel(fold?1:31);
+    internal Form LevelForm(out Action apply)
+    {
+        var f=new Form(this,L.T("Show outline level","Покажи до ниво"));
+        int max=Plan.Jobs.Select(j=>j.Level+1).DefaultIfEmpty(1).Max();
+        var options=Enumerable.Range(1,max).Select(n=>{
+            int count=Plan.Jobs.Count(j=>j.Level<n);
+            return L.T("Level ","Ниво ")+n+"  ·  "+count+(count==1?L.T(" row"," ред"):L.T(" rows"," реда"));
+        }).ToArray();
+        var level=f.Pick(L.T("Show through","Покажи до"),options[Math.Min(1,max-1)],options);
+        f.Hint(L.T("Level 1 shows top-level tasks. The last level expands all tasks. Sorting stays in effect.",
+            "Ниво 1 показва задачите от най-горното ниво. Последното разгъва всички задачи. Сортирането се запазва."));
+        apply=()=>ShowLevel(level.SelectedIndex+1);
+        return f;
     }
     void SetLinks(bool add)
     {

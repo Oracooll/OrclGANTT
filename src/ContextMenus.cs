@@ -321,7 +321,7 @@ public partial class MainWindow
         }
         Line();
         if(single&&!row.Summary)Commands(menu,"Link","Unlink");
-        if(single)Commands(Sub(L.Tr("Outline")),"Indent","Outdent","Move up","Move down","Expand all","Collapse all");
+        if(single)Commands(Sub(L.Tr("Outline")),"Indent","Outdent","Move up","Move down","Expand all","Collapse all","Show level");
         else Commands(menu,"Move up","Move down");
         if(single&&buttons["Detach"].IsEnabled)Commands(menu,"Refresh source","Detach");
         var insertion=Sub(L.Tr("Insert"));

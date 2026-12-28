@@ -52,7 +52,7 @@ public partial class MainWindow:Window
         Group(Projects,"Insert",("Insert above",0xE710,()=>EditJob(1,true)));
         Group(Formats,"Chart",("Bar styles",0xE790,Styles),("Show links",0xE71B,()=>Configure(Plan.Settings with{Links=!Plan.Settings.Links})),("Show baseline",0xE9D2,()=>Configure(Plan.Settings with{Baseline=!Plan.Settings.Baseline})));
         Group(Formats,"Grid",("Columns",0xE8A1,Columns),("Default",0xE777,ResetFormat));
-        Group(Views,"Outline",("Expand all",0xE70D,()=>FoldAll(false)),("Collapse all",0xE70E,()=>FoldAll(true)),("Find",0xE721,FindTask));
+        Group(Views,"Outline",("Expand all",0xE70D,()=>FoldAll(false)),("Collapse all",0xE70E,()=>FoldAll(true)),("Show level",0xE8FD,()=>{var f=LevelForm(out var apply);f.ShowForm(apply);}),("Find",0xE721,FindTask));
         Group(HelpBar,"Language",("Български",0xE774,()=>LanguageSwitch(true)),("English",0xE774,()=>LanguageSwitch(false)));
         Group(HelpBar,"Updates",("Check for updates",0xE895,UpdateCheck),("Previous versions",0xE7A7,Previous),("About",0xE946,About));
         Group(DataPanel,"Copy and paste",("Copy",0xE8C8,CopyRows),("Paste",0xE77F,PasteRows),
@@ -112,6 +112,8 @@ public partial class MainWindow:Window
         buttons["Link chain"].IsEnabled=Selection().Count(r=>!r.Summary)>1;
         buttons["Fit schedule"].IsEnabled=buttons["Print"].IsEnabled=buttons["Export PDF"].IsEnabled=VisibleJobs().Any();
         buttons["Fit selection"].IsEnabled=Table.SelectedItems.Cast<Row>().Any(r=>r.Id>0);
+        buttons["Show level"].IsEnabled=buttons["Expand all"].IsEnabled=buttons["Collapse all"].IsEnabled=CanLimitOutline&&Plan.Rows.Any(r=>r.Summary);
+        if(!CanLimitOutline)buttons["Fold"].IsEnabled=false;
         if(query!=new Query())
             foreach(string k in new[]{"Move up","Move down","Indent","Outdent"})buttons[k].IsEnabled=false;
         if(Table.SelectedItems.Count>1){

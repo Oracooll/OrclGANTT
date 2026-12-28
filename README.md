@@ -484,3 +484,7 @@ Set individual text colours and bold formatting for summaries and milestones fro
 ## 1.0.84 · Conditional task text
 
 Highlight critical, overdue, delayed or completed tasks or missed deadlines in the table and printout. Other tasks remain visible and summaries keep their style.
+
+## 1.0.85 · Show outline level
+
+Choose the visible outline depth from View or the task menu and preview the row count. Sorting is preserved. Clear active filters to change the outline depth.
