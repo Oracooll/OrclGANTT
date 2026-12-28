@@ -15,13 +15,35 @@ public partial class MainWindow
         apply=()=>SaveNamedTable(name.Text);
         return f;
     }
-    internal void SaveNamedTable(string name)
+    internal Form ImportTableForm(string text,out Action apply)
+    {
+        var source=System.Text.Json.JsonSerializer.Deserialize<Prefs>(text)??throw new System.IO.InvalidDataException();
+        source.Validate();
+        var f=new Form(this,L.T("Import table from view","Внасяне на таблица от изглед"));
+        var keys=source.NamedTables.Keys.Order().ToArray();
+        var list=f.Field(L.T("Source table","Изходна таблица"),new ComboBox{ItemsSource=new[]{L.T("Current columns","Текущи колони")}.Concat(keys.Select(k=>"“"+k+"”")).ToArray(),SelectedIndex=0});
+        var preview=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
+        f.Add(preview);
+        var name=f.Text(L.T("Save as","Запази като"),"");
+        string Columns()=>list.SelectedIndex==0?source.Columns:source.NamedTables[keys[list.SelectedIndex-1]];
+        void Describe(){
+            name.Text=list.SelectedIndex==0?"":keys[list.SelectedIndex-1];
+            preview.Text=string.Join("  ·  ",Fields.Parse(Columns()).Select(c=>ColumnTitle(c.Key)+" ("+c.Width+")"));
+        }
+        Describe();list.SelectionChanged+=(_,_)=>Describe();
+        f.Hint(L.T("Imports only the column layout. Existing tables and the current view stay unchanged.",
+            "Внася само подредбата на колоните. Запазените таблици и текущият изглед остават без промяна."));
+        apply=()=>SaveNamedTable(name.Text,Columns());
+        return f;
+    }
+    internal void SaveNamedTable(string name)=>SaveNamedTable(name,Plan.Settings.Columns);
+    void SaveNamedTable(string name,string columns)
     {
         name=name.Trim();
         var s=Plan.Settings;
         if(s.NamedTables.Keys.Contains(name,StringComparer.OrdinalIgnoreCase))
             throw new FormatException(L.T("Table name already exists.","Името на таблицата вече съществува."));
-        var next=s with{NamedTables=new Dictionary<string,string>(s.NamedTables){[name]=s.Columns}};
+        var next=s with{NamedTables=new Dictionary<string,string>(s.NamedTables){[name]=columns}};
         next.Validate();Configure(next);
     }
     internal void LoadNamedTable(string name)

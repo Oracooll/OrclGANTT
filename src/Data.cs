@@ -326,18 +326,23 @@ public partial class MainWindow
     internal static Prefs LoadView(string text,Prefs s)
     {
         var loaded=JsonSerializer.Deserialize<Prefs>(text)??throw new InvalidDataException();
-        var result=loaded.KeepProject(s);
+        var result=loaded.KeepProject(s) with{NamedTables=s.NamedTables};
         result.Validate();return result;
     }
     internal static string SaveView(Prefs s)=>JsonSerializer.Serialize(s.KeepProject(new()));
-    void ViewTemplate(bool save)
+    void ViewTemplate(bool save,bool tablesOnly=false)
     {
         FileDialog dialog=save?new SaveFileDialog():new OpenFileDialog();
-        dialog.Filter="OrclGANTT view|*.ogview";dialog.DefaultExt=".ogview";
+        dialog.Filter=L.T("OrclGANTT view","Изглед на OrclGANTT")+"|*.ogview";dialog.DefaultExt=".ogview";
+        if(tablesOnly)dialog.Title=L.T("Import table from view","Внасяне на таблица от изглед");
         if(dialog.ShowDialog(this)!=true)return;
         if(!dialog.FileName.EndsWith(".ogview",StringComparison.OrdinalIgnoreCase))throw new FormatException(".ogview");
         var s=Plan.Settings;
         if(save)File.WriteAllText(dialog.FileName,SaveView(s));
+        else if(tablesOnly){
+            var f=ImportTableForm(File.ReadAllText(dialog.FileName),out var import);
+            f.ShowForm(import);
+        }
         else
         {
             Configure(LoadView(File.ReadAllText(dialog.FileName),s));

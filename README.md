@@ -424,3 +424,7 @@ Search distinct values from a column header and include or exclude one exact val
 ## 1.0.69 · Clear individual filters
 
 Remove only the date, status or value condition from the column header menu. Both sort keys and all other filters stay active.
+
+## 1.0.70 · Import a table from a view
+
+Copy a single column layout from an .ogview file under a new name. Loading a view preserves saved project tables.

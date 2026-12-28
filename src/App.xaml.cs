@@ -911,6 +911,22 @@ public partial class App:Application
             Check(!w.Plan.Settings.NamedTables.ContainsKey("First")&&w.Plan.Settings.Columns==beforeManage.Settings.Columns,"Remove layout without changing active columns");
             w.Plan.Back(false);
             Check(w.Plan.Settings.NamedTables.Count==2,"Undo table removal");
+            var localTables=w.Plan.Settings;
+            var oldTemplate=OrclGANTT.MainWindow.SaveView(meta);
+            Check(OrclGANTT.MainWindow.LoadView(oldTemplate,localTables).NamedTables==localTables.NamedTables,"Older view keeps local tables");
+            var sharedTemplate=OrclGANTT.MainWindow.SaveView(meta with{NamedTables=new(){["Shared"]="Name:140,Days:60"}});
+            Check(OrclGANTT.MainWindow.LoadView(sharedTemplate,localTables).NamedTables==localTables.NamedTables,"Foreign view does not replace tables");
+            var importForm=w.ImportTableForm(sharedTemplate,out var takeTable);
+            var picker=((StackPanel)((ScrollViewer)importForm.Content).Content).Children.OfType<DockPanel>().SelectMany(p=>p.Children.OfType<ComboBox>()).Single();
+            picker.SelectedIndex=1;takeTable();
+            Check(w.Plan.Settings.NamedTables["Shared"]=="Name:140,Days:60"&&w.Plan.Settings.Columns==localTables.Columns,"Copy named table alone");
+            try{takeTable();throw new Exception("Overwrote import");}catch(FormatException){Check(w.Plan.Settings.NamedTables.Count==3,"Block duplicate table import");}
+            importForm.Close();w.Plan.Back(false);
+            Check(w.Plan.Settings==localTables,"Undo table import");
+            var simpleForm=w.ImportTableForm(oldTemplate,out var importActive);
+            ((StackPanel)((ScrollViewer)simpleForm.Content).Content).Children.OfType<DockPanel>().SelectMany(p=>p.Children.OfType<TextBox>()).Single().Text="Active";
+            importActive();simpleForm.Close();
+            Check(w.Plan.Settings.NamedTables["Active"]==meta.Columns,"Import active layout from unnamed template");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

@@ -116,6 +116,7 @@ public partial class MainWindow
                 Add(title,()=>Preset(id),tables).IsChecked=Plan.Settings.Columns==PresetColumns(id);
             tables.Items.Add(new Separator());
             Add(L.T("Save current table…","Запази текущата таблица…"),()=>{var form=SaveTableForm(out var save);form.ShowForm(save);},tables);
+            Add(L.T("Import table from view…","Внеси таблица от изглед…"),()=>ViewTemplate(false,true),tables);
             Add(L.T("Manage tables…","Управление на таблици…"),()=>{var form=ManageTables(out var save);form.ShowForm(save);},tables,Plan.Settings.NamedTables.Count>0);
             foreach(var pair in Plan.Settings.NamedTables.OrderBy(p=>p.Key))
                 Add(pair.Key.Replace("_","__"),()=>LoadNamedTable(pair.Key),tables).IsChecked=pair.Value==Plan.Settings.Columns;
