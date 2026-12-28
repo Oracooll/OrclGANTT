@@ -58,12 +58,16 @@ public partial class Strip:FrameworkElement
         }
         return (Math.Ceiling(left),Math.Ceiling(right));
     }
+    internal static double RowHeight(Prefs s,Row[] rows)
+    {
+        bool above=s.Above!="None"||rows.Any(r=>r.Job.LabelsFor(s).Above!="None");
+        bool below=s.Below!="None"||rows.Any(r=>r.Job.LabelsFor(s).Below!="None");
+        return Math.Max(s.RowSize,s.Height+14+(above?24:0)+(below?24:0));
+    }
     public static void Layout(Prefs s,Row[] rows)
     {
         Settings=s;week=new(s);routes.Clear();spans.Clear();indices.Clear();brushes.Clear();
-        bool above=s.Above!="None"||rows.Any(r=>r.Job.LabelsFor(s).Above!="None");
-        bool below=s.Below!="None"||rows.Any(r=>r.Job.LabelsFor(s).Below!="None");
-        Size=Math.Max(s.RowSize,s.Height+14+(above?24:0)+(below?24:0));
+        Size=RowHeight(s,rows);
         if(!s.Links)return;
         var index=rows.Select((r,i)=>(r.Id,i)).ToDictionary(t=>t.Id,t=>t.i);
         foreach(var pair in index)indices[pair.Key]=pair.Value;

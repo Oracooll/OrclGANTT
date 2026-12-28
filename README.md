@@ -272,3 +272,7 @@ The chart heading shows the active period and row count. Hover for filter detail
 ## 1.0.31 · Print the filtered period
 
 Use filter dates in Page setup to copy the visible date range into print preview or PDF. Clearing the print dates leaves the current filter intact.
+
+## 1.0.32 · Print selected tasks
+
+Print or export just the selected rows in their current order with original task IDs. Page setup shows the selection count and disables this option when nothing is selected.

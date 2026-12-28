@@ -12,8 +12,19 @@ using Microsoft.Win32;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    internal Sheets Pages(PrintSettings? print=null)=>new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),VisibleJobs().ToArray(),
-        Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,Header(v.Key),v.Width)).ToArray(),Plan.Settings,print);
+    internal Sheets Pages(PrintSettings? print=null)
+    {
+        var visible=VisibleJobs().ToArray();
+        var rows=visible;
+        if(print?.SelectionOnly==true){
+            var ids=Selection().Select(r=>r.Id).ToHashSet();
+            rows=visible.Where(r=>ids.Contains(r.Id)).ToArray();
+        }
+        if(rows.Length==0)throw new FormatException(L.T("Select visible tasks to print.","Изберете видими задачи за печат."));
+        return new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),rows,
+            Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,Header(v.Key),v.Width)).ToArray(),Plan.Settings,print,
+            rows.Length==visible.Length?null:visible);
+    }
     void PreviewPages(Sheets pages)
     {
         int index=0;
@@ -46,9 +57,12 @@ public partial class MainWindow
         }else setup.Buttons((L.T("Clear dates","Изчисти датите"),clearDates));
         var width=setup.Text(L.T("Pages wide (0 = auto)","Страници по ширина (0 = авто)"),"0");
         var legend=setup.Check(L.T("Legend","Легенда"),true);
+        int count=Selection().Length;
+        var selected=setup.Check(L.T("Selected tasks only","Само избраните задачи")+$" ({count})",false);
+        selected.IsEnabled=count>0;
         setup.Hint(L.T("Leave dates blank for the whole chart. Task columns repeat on each page. The range clips the timeline only.",
             "Оставете датите празни за целия график. Колоните се повтарят на всяка страница. Периодът ограничава само диаграмата."));
-        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true));
+        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true,selected.IsChecked==true));
         setup.Buttons((L.T("Preview","Преглед"),()=>Run(()=>PreviewPages(Create()))));
         create=Create;
         return setup;
@@ -81,11 +95,13 @@ public partial class MainWindow
         }
     }
 }
-internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true);
+internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true,bool SelectionOnly=false);
 internal sealed class Sheets:DocumentPaginator
 {
     const int W=1200,H=848;
     readonly Row[] rows;
+    readonly Row[]? screen;
+    internal IEnumerable<int> TaskIds=>rows.Select(r=>r.Id);
     readonly string title;
     readonly (string Key,string Header,int Width)[] columns;
     readonly int across,perPage;
@@ -93,7 +109,7 @@ internal sealed class Sheets:DocumentPaginator
     readonly DateTime origin;
     readonly Prefs prefsForPrint;
     internal PrintSettings Settings {get;}
-    public Sheets(string title,Row[] rows,(string Key,string Header,int Width)[] columns,Prefs prefs,PrintSettings? settings=null)
+    public Sheets(string title,Row[] rows,(string Key,string Header,int Width)[] columns,Prefs prefs,PrintSettings? settings=null,Row[]? screen=null)
     {
         Settings=settings??new();prefsForPrint=prefs;
         if(Settings.Across is <0 or >100||Settings.From>Settings.To)
@@ -119,7 +135,8 @@ internal sealed class Sheets:DocumentPaginator
         if(span<=0)throw new FormatException(L.T("The period is outside the chart.","Периодът е извън диаграмата."));
         across=Settings.Across>0?Settings.Across:Math.Max(1,(int)Math.Ceiling(span/(available*1.35)));
         tileWidth=Settings.From!=null||Settings.To!=null||Settings.Across>0?span/across:Math.Max(available,Math.Ceiling(span/across));
-        perPage=(int)((H-186)/Strip.Size);
+        this.screen=screen;
+        perPage=(int)((H-186)/Strip.RowHeight(prefs,rows));
         PageCount=across*((rows.Length+perPage-1)/perPage);
         if(PageCount>500)throw new InvalidOperationException(L.T("Over 500 pages. Zoom out or filter first.","Над 500 страници. Намалете мащаба или филтрирайте."));
     }
@@ -130,6 +147,12 @@ internal sealed class Sheets:DocumentPaginator
     public override DocumentPage GetPage(int page)
     {
         if(page<0||page>=PageCount)return DocumentPage.Missing;
+        if(screen==null)return RenderPage(page);
+        try{Strip.Layout(prefsForPrint,rows);return RenderPage(page);}
+        finally{Strip.Layout(prefsForPrint,screen);}
+    }
+    DocumentPage RenderPage(int page)
+    {
         int top=page/across*perPage;
         double offset=start+(page%across)*tileWidth;
         var visual=new DrawingVisual();

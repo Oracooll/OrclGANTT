@@ -760,6 +760,23 @@ public partial class App:Application
         {
             var pdfStart=w.Plan.Rows.Min(r=>r.Start);
             var originalPlan=w.Plan.Current;
+            w.Table.SelectedItems.Clear();
+            try{w.Pages(new(SelectionOnly:true));throw new Exception("Printed empty selection");}
+            catch(FormatException){Log("PASS Empty print selection rejected");}
+            foreach(int i in new[]{5,2,1})w.Table.SelectedItems.Add(w.Plan.Rows[i]);
+            var selectedPrint=w.Pages(new(Across:1,SelectionOnly:true));
+            Check(selectedPrint.TaskIds.SequenceEqual(new[]{2,3,6}),"Print sparse selection in view order");
+            Check(w.Pages().TaskIds.Count()==demo.Length,"Default prints all visible rows");
+            double screenHeight=Strip.Size;
+            using(var previewSelection=selectedPrint.GetPage(0)){
+                var bitmapSelection=new RenderTargetBitmap(1200,848,96,96,PixelFormats.Pbgra32);
+                bitmapSelection.Render(previewSelection.Visual);
+                var encoderSelection=new PngBitmapEncoder();encoderSelection.Frames.Add(BitmapFrame.Create(bitmapSelection));
+                using var outputSelection=File.Create("selection-preview.png");encoderSelection.Save(outputSelection);
+            }
+            selectedPrint.WritePdf("schedule-selection.pdf");
+            Check(selectedPrint.PageCount==1&&new FileInfo("schedule-selection.pdf").Length>5000,"Selection PDF");
+            Check(Strip.Size==screenHeight&&w.Table.SelectedItems.Count==3&&ReferenceEquals(originalPlan,w.Plan.Current),"Selection print preserves grid and plan");
             var printPeriod=new Query(From:pdfStart,Through:pdfStart.AddDays(6));
             w.ApplyView(printPeriod);
             var setupWindow=w.PageSetup(out var createPrint,out var copyPeriod,out var clearPeriod);
