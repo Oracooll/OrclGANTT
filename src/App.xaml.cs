@@ -811,6 +811,19 @@ public partial class App:Application
                 Check(oneColumn.PageCount==bands&&oneColumn.Tile(bands-1)==(0,bands-1),"Single-column page order");
                 vertical.WritePdf("schedule-down.pdf");
                 Check(new FileInfo("schedule-down.pdf").Length>5000,"Down first multi-page PDF");
+                var interval=w.Pages(vertical.Settings with{Range=" 2 – 4 "});
+                Check(interval.PageCount==3&&interval.FirstPage==2&&interval.TotalPages==vertical.PageCount,"Inclusive print range with spaces");
+                Check(Enumerable.Range(0,3).All(i=>interval.Tile(i)==vertical.Tile(i+1)),"Page interval follows print direction");
+                Check(interval.GetPage(3)==System.Windows.Documents.DocumentPage.Missing,"Stop at end of page interval");
+                var singleSheet=w.Pages(horizontal.Settings with{Range=horizontal.PageCount.ToString()});
+                Check(singleSheet.PageCount==1&&singleSheet.Tile(0)==horizontal.Tile(horizontal.PageCount-1),"Print last page alone");
+                Check(w.Pages(horizontal.Settings with{Range=" "}).PageCount==horizontal.PageCount,"Blank page range prints all");
+                foreach(string invalid in new[]{"0","-1","1-","3-2","a","1-2-3","1-501","99999999999999"}){
+                    try{w.Pages(vertical.Settings with{Range=invalid});throw new Exception("Invalid page range accepted");}
+                    catch(FormatException){Log("PASS Invalid page range "+invalid);}
+                }
+                interval.WritePdf("schedule-range.pdf");
+                Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes("schedule-range.pdf")).Contains("/Pages /Count 3 "),"PDF contains requested pages only");
                 w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
             }
             a3Pages.WritePdf("schedule-a3.pdf");

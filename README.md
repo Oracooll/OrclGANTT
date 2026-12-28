@@ -280,3 +280,7 @@ Print or export just the selected rows in their current order with original task
 ## 1.0.33 · Choose print page order
 
 Print all task rows for each time period before moving to the next period, or keep the original horizontal order. Preview and PDF use the same page order as printing.
+
+## 1.0.34 · Print a page range
+
+Enter a page number or an inclusive range in Page setup for preview, printing and PDF. Original page numbers are preserved. Leave the field blank for all pages.

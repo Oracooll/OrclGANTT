@@ -37,7 +37,7 @@ public partial class MainWindow
             using var page=pages.GetPage(index);
             var bitmap=new RenderTargetBitmap(1200,848,96,96,PixelFormats.Pbgra32);
             bitmap.Render(page.Visual);image.Source=bitmap;
-            f.Title=L.T("Preview","Преглед")+$"   {index+1} / {pages.PageCount}";
+            f.Title=L.T("Preview","Преглед")+$"   {pages.FirstPage+index} / {pages.TotalPages}";
         }
         f.Buttons(("◀",()=>Draw(index-1)),("▶",()=>Draw(index+1)),(L.T("Close","Затвори"),f.Close));
         Draw(0);f.ShowDialog();
@@ -63,9 +63,10 @@ public partial class MainWindow
         var right=L.T("Across, then down","Надясно, после надолу");
         var down=L.T("Down, then across","Надолу, после надясно");
         var order=setup.Pick(L.T("Page order","Ред на страниците"),right,[right,down]);
+        var range=setup.Text(L.T("Pages (e.g. 2 or 3–5)","Страници (напр. 2 или 3–5)"),"");
         setup.Hint(L.T("Leave dates blank for the whole chart. Task columns repeat on each page. The range clips the timeline only.",
             "Оставете датите празни за целия график. Колоните се повтарят на всяка страница. Периодът ограничава само диаграмата."));
-        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true,selected.IsChecked==true,(string)order.SelectedValue==down));
+        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true,selected.IsChecked==true,(string)order.SelectedValue==down,range.Text));
         setup.Buttons((L.T("Preview","Преглед"),()=>Run(()=>PreviewPages(Create()))));
         create=Create;
         return setup;
@@ -98,7 +99,7 @@ public partial class MainWindow
         }
     }
 }
-internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true,bool SelectionOnly=false,bool DownFirst=false);
+internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true,bool SelectionOnly=false,bool DownFirst=false,string Range="");
 internal sealed class Sheets:DocumentPaginator
 {
     const int W=1200,H=848;
@@ -140,9 +141,20 @@ internal sealed class Sheets:DocumentPaginator
         tileWidth=Settings.From!=null||Settings.To!=null||Settings.Across>0?span/across:Math.Max(available,Math.Ceiling(span/across));
         this.screen=screen;
         perPage=(int)((H-186)/Strip.RowHeight(prefs,rows));
-        PageCount=across*((rows.Length+perPage-1)/perPage);
-        if(PageCount>500)throw new InvalidOperationException(L.T("Over 500 pages. Zoom out or filter first.","Над 500 страници. Намалете мащаба или филтрирайте."));
+        TotalPages=across*((rows.Length+perPage-1)/perPage);
+        if(TotalPages>500)throw new InvalidOperationException(L.T("Over 500 pages. Zoom out or filter first.","Над 500 страници. Намалете мащаба или филтрирайте."));
+        FirstPage=1;PageCount=TotalPages;
+        if(!string.IsNullOrWhiteSpace(Settings.Range)){
+            var parts=Settings.Range.Replace('–','-').Split('-',StringSplitOptions.TrimEntries);
+            if(parts.Length>2||!int.TryParse(parts[0],NumberStyles.None,CultureInfo.InvariantCulture,out int first)
+                ||!int.TryParse(parts[^1],NumberStyles.None,CultureInfo.InvariantCulture,out int last)
+                ||first<1||last<first||last>TotalPages)
+                throw new FormatException(L.T($"Enter a page or range between 1 and {TotalPages}.",$"Въведете страница или диапазон от 1 до {TotalPages}."));
+            FirstPage=first;PageCount=last-first+1;
+        }
     }
+    internal int FirstPage{get;}
+    internal int TotalPages{get;}
     public override bool IsPageCountValid=>true;
     public override int PageCount{get;}
     public override Size PageSize {get;set;}=new(W,H);
@@ -156,7 +168,8 @@ internal sealed class Sheets:DocumentPaginator
     }
     internal (int Column,int Band) Tile(int page)
     {
-        int bands=PageCount/across;
+        page+=FirstPage-1;
+        int bands=TotalPages/across;
         return Settings.DownFirst?(page/bands,page%bands):(page%across,page/across);
     }
     DocumentPage RenderPage(int page)
@@ -215,7 +228,7 @@ internal sealed class Sheets:DocumentPaginator
         }
         Line(null,80,69);
         for(int i=top;i<Math.Min(top+perPage,rows.Length);i++)Line(rows[i],149+(i-top)*Strip.Size,Strip.Size);
-        Text($"{page+1} / {PageCount}",1084,H-34,90);
+        Text($"{page+FirstPage} / {TotalPages}",1064,H-34,110);
         Text(L.T("Schedule","График")+"  •  "+DateTime.Today.ToString("dd.MM.yyyy"),32,H-34,700);
         dc.Pop();return new DocumentPage(visual,PageSize,new Rect(PageSize),new Rect(PageSize));
     }
