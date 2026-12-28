@@ -212,3 +212,7 @@ Recover unsaved work on startup and choose how to handle external edits. Replaci
 ## 1.0.16 · Large schedules and keyboard navigation
 
 Use Ctrl+Home and Ctrl+End for the first and last visible tasks, F5 to locate a bar and Ctrl plus or minus to zoom. The schedule limit is 10,000 tasks. Calendar calculations are optimized for links sharing a calendar. Display tests use simulated render scales.
+
+## 1.0.17 · Restore a backup
+
+Choose File → Restore backup to open a .bak or .recovered file as an unsaved project. Check the task count and save under a separate name.

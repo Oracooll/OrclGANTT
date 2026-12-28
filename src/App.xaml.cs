@@ -325,6 +325,24 @@ public partial class App:Application
             }
         }
         Capture("empty");
+        {
+            string backupPath=Directory.GetFiles(dir,"*.bak").Single();
+            var oldPlan=w.Plan.Current;
+            w.OpenBackup(backupPath,_=>false);
+            Check(ReferenceEquals(w.Plan.Current,oldPlan),"Cancel backup restore without switching");
+            string badCopy=Path.Combine(dir,"bad.bak");
+            File.WriteAllText(badCopy,"bad");
+            bool invalid=false;
+            try{w.OpenBackup(badCopy,_=>true);}catch(Microsoft.Data.Sqlite.SqliteException){invalid=true;}
+            Check(invalid&&ReferenceEquals(oldPlan,w.Plan.Current),"Damaged backup preserves project");
+            foreach(var source in new[]{backupPath,backupPath+".RECOVERED"}){
+                if(source!=backupPath)File.Copy(backupPath,source);
+                var fingerprint=Recovery.Stamp(source);
+                w.OpenBackup(source,_=>true);
+                Check(w.Plan.Jobs.Length==jobs.Length&&w.Title.Contains("Unsaved")&&w.Title.Contains("Untitled")&&Recovery.Stamp(source)==fingerprint,"Restore without overwriting "+Path.GetExtension(source));
+                w.Reset([],null,true,Prefs.Fresh());
+            }
+        }
         Check(w.Table.Items.Count>=30&&w.Plan.Jobs.Length==0&&w.Table.GridLinesVisibility==DataGridGridLinesVisibility.All,"Blank worksheet with grid lines");
         Check(((TabItem)w.Tools.Items[w.Tools.Items.Count-1]).Header.ToString()=="Help","Help is last");
         Check(w.Plan.Settings.BulgarianCalendar&&w.Plan.Settings.ExcludePublic&&!w.Plan.Settings.AllDays,"New project skips BG holidays by default");
@@ -613,6 +631,7 @@ public partial class App:Application
         bg.Tools.SelectedIndex=6;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         DpiAudit(bg,"bg-grid");
+        bg.Tools.SelectedIndex=0;DpiAudit(bg,"bg-file");bg.Tools.SelectedIndex=6;
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Reset(Enumerable.Range(1,34).Select(i=>new Job("Дейност "+i,friday.AddDays(i*3),3,50,[])).ToArray(),null,true,new Prefs{ScaleMode="Monthly",Zoom=5});
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");

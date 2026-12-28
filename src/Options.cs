@@ -66,6 +66,7 @@ public static class L
         ["Help"]="Помощ",
         ["New"]="Нов",
         ["Open"]="Отвори",
+        ["Restore backup"]="Възстанови копие",
         ["Save"]="Запиши",
         ["Save as"]="Запиши като",
         ["Sample"]="Пример",

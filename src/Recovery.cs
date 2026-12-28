@@ -28,6 +28,26 @@ internal sealed class Recovery:IDisposable
 public partial class MainWindow
 {
     string? diskStamp;
+    void RestoreBackup()
+    {
+        var picker=new Microsoft.Win32.OpenFileDialog{
+            Title=L.Tr("Restore backup"),
+            Filter=L.T("Project backups|*.bak;*.recovered","Резервни копия на проекти|*.bak;*.recovered")};
+        if(picker.ShowDialog(this)!=true)return;
+        OpenBackup(picker.FileName,p=>MessageBox.Show(this,
+            L.T("Open as an unsaved project?","Отваряне като незаписан проект?")+"\n"+
+            Path.GetFileName(picker.FileName)+"\n"+p.Settings.ProjectTitle+"\n"+
+            L.T("Tasks","Задачи")+" · "+p.Jobs.Length+"\n"+p.Jobs.FirstOrDefault()?.Name,
+            L.Tr("Restore backup"),MessageBoxButton.OKCancel,MessageBoxImage.Question)==MessageBoxResult.OK);
+    }
+    internal void OpenBackup(string file,Func<Project,bool> accept)
+    {
+        if(Path.GetExtension(file).ToLowerInvariant() is not (".bak" or ".recovered"))
+            throw new InvalidDataException(L.T("Select a .bak or .recovered file.","Изберете файл .bak или .recovered."));
+        var p=Store.Load(file);
+        if(!accept(p)||!Discard())return;
+        Reset(p.Jobs,null,false,p.Settings);
+    }
     Recovery? recovery;
     Project? captured;
     readonly DispatcherTimer autosave=new(){Interval=TimeSpan.FromSeconds(30)};

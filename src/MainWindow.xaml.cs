@@ -36,7 +36,7 @@ public partial class MainWindow:Window
     void BuildRibbon()
     {
         Group(Files,"Project",("New",0xE710,New),("Open",0xE8DA,Open),("Save",0xE74E,()=>Save(false)),("Save as",0xE792,()=>Save(true)));
-        Group(Files,"Exchange",("Export XML",0xEDE1,Export));
+        Group(Files,"Exchange",("Restore backup",0xE777,RestoreBackup),("Export XML",0xEDE1,Export));
         Group(Files,"Explore",("Sample",0xE8A5,Sample));
         Group(Tasks,"Insert",("Add task",0xE710,()=>EditJob(1)),("Milestone",0xE734,()=>EditJob(0)));
         Group(Tasks,"Selection",("Edit",0xE70F,()=>EditJob(-1)),("Delete",0xE74D,Delete));
