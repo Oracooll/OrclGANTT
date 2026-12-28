@@ -7,6 +7,7 @@ public partial class Strip:FrameworkElement
 {
     public static DateTime Origin;
     static readonly HashSet<int> criticalEnds=new();
+    static readonly Dictionary<(int From,int To),(Row Source,Row Target,Edge Edge)> linkInfo=new();
     internal static bool Highlight(int from,int to)=>criticalEnds.Contains(from)&&criticalEnds.Contains(to);
     internal static Pen LinkPen(Prefs s,bool head=false,bool highlight=false)
     {
@@ -86,6 +87,7 @@ public partial class Strip:FrameworkElement
         Settings=s;week=new(s);routes.Clear();spans.Clear();indices.Clear();brushes.Clear();
         Size=RowHeight(s,rows);
         criticalEnds.Clear();
+        linkInfo.Clear();
         if(!s.Links)return;
         if(s.Critical&&s.HighlightLinks)foreach(var row in rows)if(row.Critical)criticalEnds.Add(row.Id);
         var index=rows.Select((r,i)=>(r.Id,i)).ToDictionary(t=>t.Id,t=>t.i);
@@ -93,6 +95,7 @@ public partial class Strip:FrameworkElement
         for(int i=0;i<rows.Length;i++)foreach(var edge in rows[i].Job.Edges)
         {
             if(!index.TryGetValue(edge.Id,out int p))continue;
+            linkInfo[(edge.Id,rows[i].Id)]=(rows[p],rows[i],edge);
             int a=edge.Type[0]=='F'?1:-1,b=edge.Type[1]=='F'?1:-1;
             double x=a==1?End(rows[p]):Begin(rows[p]),y=b==1?End(rows[i]):Begin(rows[i]);
             int dir=i>p?1:-1;
@@ -150,6 +153,27 @@ public partial class Strip:FrameworkElement
         if(holiday!=null)lines.Add(holiday);
         return new(){Text=string.Join(Environment.NewLine,lines),TextWrapping=TextWrapping.Wrap,MaxWidth=390,MaxHeight=420,TextTrimming=TextTrimming.CharacterEllipsis};
     }
+    internal static string? LinkTip(IEnumerable<(int From,int To)> hits,string? holiday)
+    {
+        static string Name(Row r){
+            var name=r.Job.Name.Replace('\r',' ').Replace('\n',' ');
+            return $"#{r.Id} "+(name.Length>36?name[..35]+"…":name);
+        }
+        var lines=new List<string>();
+        int count=0;
+        foreach(var pair in hits.Distinct()){
+            if(!linkInfo.TryGetValue(pair,out var info))continue;
+            if(++count>5)continue;
+            var e=info.Edge;
+            var lag=e.Lag==0?"":" "+e.Lag.ToString("+0;-0")+(e.Percentage?"%":e.HourLag?L.T(" h"," ч"):L.T(" d"," д"));
+            lines.Add($"{Name(info.Source)}  →  {Name(info.Target)}   ·   {e.Type}{lag}");
+        }
+        if(count==0)return null;
+        if(count>5)lines.Add(L.T("More links","Още връзки")+" · "+(count-5));
+        if(holiday!=null)lines.Add(holiday);
+        lines.Add(L.T("Right-click to edit a link.","Десен бутон за редакция на връзка."));
+        return string.Join(Environment.NewLine,lines);
+    }
     Row? lastTipRow;
     string? lastHoliday;
     protected override void OnMouseMove(MouseEventArgs e)
@@ -163,7 +187,11 @@ public partial class Strip:FrameworkElement
             lastTipRow=row;lastHoliday=holiday;
         }else{
             lastTipRow=null;
-            ToolTip=holiday??(Item==null?L.T("Double-click to set the timescale. Ctrl + wheel to zoom.","Двоен клик за настройка. Ctrl + колелце за мащаб."):null);
+            var hint=Item!=null&&Settings.Links?LinkTip(HitLinks(pt),holiday):null;
+            if(hint!=null){
+                if(ToolTip is not System.Windows.Controls.TextBlock previous||previous.Text!=hint)
+                    ToolTip=new System.Windows.Controls.TextBlock{Text=hint,MaxWidth=470,TextWrapping=TextWrapping.Wrap};
+            }else ToolTip=holiday??(Item==null?L.T("Double-click to set the timescale. Ctrl + wheel to zoom.","Двоен клик за настройка. Ctrl + колелце за мащаб."):null);
         }
         Cursor=hit?(resize?Cursors.SizeWE:Cursors.SizeAll):Cursors.Arrow;
     }

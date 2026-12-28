@@ -368,3 +368,7 @@ Optionally use the critical path colour for arrows between two critical tasks. B
 ## 1.0.55 · Show task details on hover
 
 Hover over a task, summary or milestone to see dates, duration and progress, including times for hourly tasks. The tooltip also shows deadlines and public holidays when present.
+
+## 1.0.56 · Inspect dependency arrows
+
+Hover over an arrow to see the linked tasks, dependency type and lag, including overlapping links. Up to five links are listed at once. Bars take priority.

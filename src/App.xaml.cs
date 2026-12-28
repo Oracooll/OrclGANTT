@@ -1002,6 +1002,15 @@ public partial class App:Application
             var arrowRows=new[]{new Row(1,J("A",1),friday,friday),new Row(2,J("B",1),friday,friday,5),new Row(3,J("C",1,"1,2"),friday,friday)};
             Strip.Layout(criticalArrows,arrowRows);
             Check(Strip.Highlight(1,3)&&!Strip.Highlight(2,3),"Both arrow endpoints required");
+            var overlapping=Strip.LinkTip([(1,3),(1,3),(2,3)],"Holiday")!;
+            Check(overlapping.Count(c=>c=='→')==2&&overlapping.Contains("Holiday")&&overlapping.Contains("#3 C"),"Overlapping dependency tooltip removes duplicates");
+            var tipRows=Enumerable.Range(1,7).Select(i=>new Row(i,J("T"+i,1,i==7?"1SS-2,2,3,4,5,6":""),friday,friday)).ToArray();
+            Strip.Layout(criticalArrows,tipRows);
+            var manyTips=Strip.LinkTip(Enumerable.Range(1,6).Select(i=>(i,7)),null)!;
+            Check(manyTips.Contains("SS -2")&&manyTips.Count(c=>c=='→')==5&&manyTips.Contains("· 1"),"Limit dependency tips and preserve lag sign");
+            Strip.Layout(criticalArrows,tipRows[1..]);
+            Check(Strip.LinkTip([(1,7)],null)==null,"Hidden predecessor removed from tooltip");
+            Strip.Layout(criticalArrows,arrowRows);
             Check(Strip.LinkPen(criticalArrows,true,true).Brush.ToString()==Strip.LinkPen(criticalArrows,false,true).Brush.ToString(),"Arrow tip matches highlighted stem");
             Strip.Layout(criticalArrows with{Critical=false},arrowRows);
             Check(!Strip.Highlight(1,3),"Critical switch disables link highlights");
