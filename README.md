@@ -168,3 +168,7 @@ Right-click a heading to move the column or fit its width to the listed tasks. A
 ## 1.0.5 · Insert below, duplicate tasks and edit notes
 
 Right-click a task to edit its notes. Use Insert to duplicate a task or add a new one below an entire group. Use the default unsorted, unfiltered view with one local task selected. The duplicate keeps incoming links, planned cost, constraints and notes. Progress, actual dates, actual costs and baselines are cleared. Existing successors still point to the original.
+
+## 1.0.6 · Preview and paste Excel cells
+
+Select the top-left cell of an existing task and press Ctrl+Shift+V. Review the old and new values before applying the block. Undo restores all cells in one step. Use Data → Paste cells or the cell context menu. Ctrl+V still appends tasks. Copy a rectangular range without headers. The paste follows the listed rows and visible column order, including tasks outside the viewport. Blank source cells leave existing values unchanged. Nonempty cells over read-only fields, irregular rows or blocks outside the existing table are rejected. Use ISO dates or day-month-year dates. Start sets the earliest permitted date. Dependencies can shift the scheduled result.

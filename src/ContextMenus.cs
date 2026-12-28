@@ -130,6 +130,7 @@ public partial class MainWindow
         {
             if(Writable(row,key))Add(L.T("Edit cell","Редактиране на клетката"),()=>{SelectCell(Table.Items.IndexOf(row),key);BeginCell(null);});
             Add(L.T("Copy cell","Копиране на клетката"),()=>Clipboard.SetText(row.Text(key)));
+            Add(L.Tr("Paste cells")+"    Ctrl+Shift+V",()=>PasteCells(row,key));
             if(Writable(row,key))Add(L.T("Paste into cell","Поставяне в клетката"),()=>{
                 if(Clipboard.ContainsText())Commit(row.Id-1,key,Clipboard.GetText().TrimEnd('\r','\n'));
             });

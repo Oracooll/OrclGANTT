@@ -87,8 +87,11 @@ public partial class MainWindow
     }
     internal void Commit(int i,string field,string text)
     {
-        var j=Plan.Jobs[i];var r=Plan.Rows[i];
-        if(r.Summary&&field!="Name"&&field!="Notes"&&!Rules.Extra.Contains(field))return;
+        if(!Writable(Plan.Rows[i],field))return;
+        Plan.Change(i,CellValue(Plan.Jobs[i],Plan.Rows[i],field,text));Refresh(i);
+    }
+    Job CellValue(Job j,Row r,string field,string text)
+    {
         var cal=Schedule.Week(j,Plan.Settings);
         DateTime Date()=>DateTime.Parse(text,CultureInfo.GetCultureInfo("en-GB")).Date;
         int Duration(){var finish=Date();if(finish<r.Start||!cal.Working(finish))throw new FormatException(L.T("Choose a working day on or after start.","Изберете работен ден на или след началото."));return cal.Count(r.Start,finish)-j.Pauses.Sum(p=>p.Gap);}
@@ -98,7 +101,7 @@ public partial class MainWindow
             "Hours"=>Shifts.Assign(j,Rules.Numeric(text),j.ShiftStart,j.ShiftMinutes/60m,j.Elapsed),
             "Fixed cost"=>j with{Cost=Rules.Numeric(text)},"Actual cost"=>j with{Spent=string.IsNullOrWhiteSpace(text)?null:Rules.Numeric(text)},
             "Deadline"=>j with{Deadline=string.IsNullOrWhiteSpace(text)?null:Date()},"Start"=>j with{Earliest=Date()},"Finish"=>j with{Days=Duration()},"Links"=>j.Link(text),"Notes"=>j with{Notes=text},_=>j};
-        Plan.Change(i,j);Refresh(i);
+        return j;
     }
     internal void LinkRows(int from,int to)=>Run(()=>{
         if(from==to||to<0||to>=Plan.Rows.Length||Plan.Rows[to].Summary)return;

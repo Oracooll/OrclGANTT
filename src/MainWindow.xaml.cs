@@ -55,7 +55,8 @@ public partial class MainWindow:Window
         Group(Views,"Outline",("Expand all",0xE70D,()=>FoldAll(false)),("Collapse all",0xE70E,()=>FoldAll(true)),("Find",0xE721,FindTask));
         Group(HelpBar,"Language",("Български",0xE774,()=>LanguageSwitch(true)),("English",0xE774,()=>LanguageSwitch(false)));
         Group(HelpBar,"Updates",("Check for updates",0xE895,UpdateCheck),("Previous versions",0xE7A7,Previous),("About",0xE946,About));
-        Group(DataPanel,"Copy and paste",("Copy",0xE8C8,CopyRows),("Paste",0xE77F,PasteRows));
+        Group(DataPanel,"Copy and paste",("Copy",0xE8C8,CopyRows),("Paste",0xE77F,PasteRows),
+            ("Paste cells",0xE8B1,()=>PasteCells(Table.CurrentItem as Row,Table.CurrentColumn?.SortMemberPath)));
         Group(DataPanel,"Selection",("Bulk edit",0xE70F,Bulk),("Link chain",0xE71B,Chain));
         Group(DataPanel,"Rows",("Filter & sort",0xE71C,FilterDialog),("Clear view",0xE894,ClearView));
         Group(DataPanel,"Grid",("Custom fields",0xE8A1,FieldsDialog));
@@ -123,6 +124,7 @@ public partial class MainWindow:Window
         if(e.OriginalSource is TextBox)return;
         if(e.Key==Key.Enter && !Table.IsKeyboardFocusWithin)return;
         string? command=Keyboard.Modifiers switch{
+            ModifierKeys.Control|ModifierKeys.Shift when e.Key==Key.V&&Table.IsKeyboardFocusWithin=>"Paste cells",
             ModifierKeys.Control=>e.Key switch {Key.C=>"Copy",Key.V=>Table.IsKeyboardFocusWithin&&Table.CurrentItem is Row{Id:0}?null:"Paste",Key.P=>"Print",Key.N=>"New",Key.O=>"Open",Key.S=>"Save",Key.Z=>"Undo",Key.Y=>"Redo",Key.F=>"Find",_=>null},
             ModifierKeys.None=>e.Key switch{Key.Insert=>"Add task",Key.Delete=>"Delete",_=>null},_=>null};
         if(command!=null&&buttons[command].IsEnabled){e.Handled=true;buttons[command].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}

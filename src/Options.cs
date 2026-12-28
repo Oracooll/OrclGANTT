@@ -15,6 +15,7 @@ public static class L
         ["Data"]="Данни",
 ["Copy"]="Копирай",
 ["Paste"]="Постави",
+["Paste cells"]="Постави клетки",
 ["Bulk edit"]="Групова промяна",
 ["Filter & sort"]="Филтър и ред",
 ["Clear view"]="Изчисти",

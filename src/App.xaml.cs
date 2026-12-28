@@ -367,6 +367,37 @@ public partial class App:Application
         Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
         Check(Store.Load(db).Settings.Columns==w.Plan.Settings.Columns&&w.Table.Columns[1].SortMemberPath=="Days","Persist order and fitted widths");
         w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);
+        {
+            var a=(Row)w.Table.Items[0];
+            var beforeBlock=w.Plan.Current;
+            void RejectBlock(string field,string raw,string expected){
+                try{w.PrepareBlock(a,field,raw);throw new Exception("Accepted invalid paste");}
+                catch(FormatException ex){Check(ex.Message.Contains(expected,StringComparison.OrdinalIgnoreCase),"Reject paste "+expected);}
+            }
+            RejectBlock("Name","Changed\t2\nB\t-4","Row 2");
+            RejectBlock("Progress","101%","%");
+            RejectBlock("Links","1","Links");
+            RejectBlock("Name","A\t3\nB","Column count");
+            RejectBlock("Days","1\n2\n3\n4","existing");
+            Check(w.Plan.Current==beforeBlock&&!w.Plan.CanUndo,"Rejected paste leaves history intact");
+            var parsed=OrclGANTT.MainWindow.ReadBlock("\"A\tB\"\t\"one\r\ntwo\"\"!\"\r\n\t\r\n");
+            Check(parsed.Count==2&&parsed[0][1]=="one\r\ntwo\"!"&&parsed[1][1]=="","Excel quotes, line breaks and trailing blank fields");
+            var dialog=w.BlockPreview(a,"Name","Alpha\t5\r\nBeta\t\r\n",out var applyBlock);
+            dialog.Left=-10000;dialog.Top=-10000;dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.ShowInTaskbar=false;
+            dialog.Show();dialog.UpdateLayout();
+            Check(OrclGANTT.MainWindow.Find<DataGrid>(dialog)!.Items.Count==3&&w.Plan.Current==beforeBlock,"Paste preview is isolated");
+            Check(OrclGANTT.MainWindow.Find<DataGrid>(dialog)!.Columns.Skip(1).All(c=>c.ActualWidth>=140),"Paste preview readable column widths");
+            var picture=new RenderTargetBitmap((int)dialog.ActualWidth,(int)dialog.ActualHeight,96,96,PixelFormats.Pbgra32);
+            picture.Render(dialog);var previewEncoder=new PngBitmapEncoder();previewEncoder.Frames.Add(BitmapFrame.Create(picture));
+            using(var blockImageStream=File.Create("paste-preview.png"))previewEncoder.Save(blockImageStream);
+            dialog.Close();
+            Check(w.Plan.Current==beforeBlock,"Cancel paste preserves project");
+            applyBlock();
+            Check(w.Plan.Jobs[0].Name=="Alpha"&&w.Plan.Jobs[0].Days==5&&w.Plan.Jobs[1].Name=="Beta"&&w.Plan.Jobs[1].Days==2,"Paste block skips empty cells");
+            w.Plan.Back(false);
+            Check(w.Plan.Current==beforeBlock&&!w.Plan.CanUndo,"One undo for whole Excel block");
+            w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);
+        }
         w.UpdateLayout();w.UpdateLayout();
         Point BarPoint(){
             var strip=OrclGANTT.MainWindow.Find<Strip>((DataGridRow)w.Chart.ItemContainerGenerator.ContainerFromIndex(0))!;
