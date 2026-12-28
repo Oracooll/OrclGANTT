@@ -3,19 +3,23 @@ using System.Xml.Linq;
 namespace OrclGANTT;
 public static class Exchange
 {
-    public static Project ImportProject(string path)
+    public static Project ImportProject(string path)=>Review(path).Project;
+    internal static (Project Project,string Report) Review(string path)
     {
-        var jobs=Import(path);
-        return new(jobs,new Prefs{Hourly=jobs.Any(j=>j.TailMinutes>0||j.Edges.Any(e=>e.HourLag))});
+        var details=new List<string>();
+        var jobs=Import(path,details);
+        return (new(jobs,Options(jobs)),string.Join(Environment.NewLine,details));
     }
-    public static Job[] Import(string path)
+    static Prefs Options(Job[] jobs)=>new(){Hourly=jobs.Any(j=>j.TailMinutes>0||j.Edges.Any(e=>e.HourLag))};
+    public static Job[] Import(string path)=>Import(path,null);
+    static Job[] Import(string path,List<string>? report)
     {
         var file=new MPXJ.Net.UniversalProjectReader().Read(path);
         var list=file.Tasks.Where(t=>t.UniqueID>0&&!string.IsNullOrWhiteSpace(t.Name)).ToArray();
         if(list.Length==0) throw new InvalidDataException(L.T("No named tasks were found.","Няма задачи с име."));
         var ids=list.Select((t,i)=>(Id:Convert.ToInt32(t.UniqueID),Number:i+1)).ToDictionary(x=>x.Id,x=>x.Number);
         int previous=-1;
-        return list.Select(t=>{
+        var imported=list.Select(t=>{
             var links=t.Predecessors.Where(l=>t.Summary!=true&&l.PredecessorTask?.Summary==false).Select(l=>
                 new Edge(ids.GetValueOrDefault(Convert.ToInt32(l.PredecessorTask.UniqueID)),l.Type switch{
                     MPXJ.Net.RelationType.StartStart=>"SS",MPXJ.Net.RelationType.FinishFinish=>"FF",MPXJ.Net.RelationType.StartFinish=>"SF",_=>"FS"},
@@ -35,9 +39,41 @@ public static class Exchange
                 ActualFinish=t.ActualStart!=null&&Convert.ToInt32(t.PercentageComplete)==100?t.ActualFinish?.Date:null,
                 BaseStart=t.BaselineStart?.Date,BaseFinish=t.BaselineFinish?.Date,Notes=t.Notes?.ToString()??""}.Link(links);
         }).ToArray();
+        if(report!=null){
+            var rows=Calendar.Calculate(imported,Options(imported));
+            report.Add(L.T("Named tasks imported","Импортирани задачи с име")+" · "+rows.Length);
+            report.Add(L.T("Unnamed tasks skipped","Пропуснати задачи без име")+" · "+file.Tasks.Count(t=>t.UniqueID>0&&string.IsNullOrWhiteSpace(t.Name)));
+            report.Add(L.T("Links retained / source","Запазени връзки / общо")+" · "+imported.Sum(j=>j.Edges.Length)+" / "+file.Tasks.Sum(t=>t.Predecessors.Count()));
+            report.Add(L.T("Calendars replaced by Mon–Fri, 8 h/day","Календари, заменени с Пн–Пт, 8 ч/ден")+" · "+file.Calendars.Count());
+            report.Add(L.T("Custom fields, extra baselines, splits, resources and formatting are omitted. Lags are rounded. Check constraints and time of day.",
+                "Потребителски полета, допълнителни базови планове, прекъсвания, ресурси и оформление се пропускат. Отместванията се закръглят. Проверете ограниченията и часовете."));
+            var diff=new List<string>();
+            for(int i=0;i<rows.Length;i++){
+                var t=list[i];var r=rows[i];
+                if(t.Start?.Date!=r.Start.Date||t.Finish?.Date!=r.Finish.Date)
+                    diff.Add($"#{r.Id} {r.Job.Name}   {t.Start:dd.MM.yyyy} – {t.Finish:dd.MM.yyyy} → {r.Start:dd.MM.yyyy} – {r.Finish:dd.MM.yyyy}");
+            }
+            report.Add(L.T("Changed or missing dates","Променени или липсващи дати")+" · "+diff.Count);
+            report.AddRange(diff);
+        }
+        return imported;
+    }
+    internal static string ExportReport(Row[] rows,Prefs p)
+    {
+        var jobs=rows.Select(r=>r.Job).ToArray();
+        return string.Join(Environment.NewLine,
+            L.T("Tasks / links","Задачи / връзки")+" · "+rows.Length+" / "+jobs.Sum(j=>j.Edges.Length),
+            L.T("XML uses 8 h/day. Calendars and holidays are omitted.","XML използва 8 ч/ден. Календарите и празниците се пропускат."),
+            L.T("Project week (Mon–Sun)","Проектна седмица (Пн–Нд)")+" · "+(p.AllDays?"1111111":p.Week),
+            L.T("Tasks with working time overrides","Задачи със собствен режим на работа")+" · "+jobs.Count(j=>j.DayRule!="Project default"||j.Intervals!=""||j.Elapsed||j.ShiftStart!=480||j.ShiftMinutes!=480||j.StartOffset!=0),
+            L.T("Tasks with splits","Задачи с прекъсвания")+" · "+jobs.Count(j=>j.Pauses.Length>0),
+            L.T("Tasks with custom values","Задачи с потребителски стойности")+" · "+jobs.Count(j=>j.Text1!=""||j.Text2!=""||j.Text3!=""||j.Number!=0),
+            L.T("Splits, custom values, additional baselines, formulas and styles are omitted. Keep the .ogantt original.",
+                "Прекъсванията, потребителските стойности, допълнителните базови планове, формулите и стиловете се пропускат. Пазете оригинала .ogantt."));
     }
     public static void Export(string path,Row[] rows,string? projectName=null)
     {
+        if(path.EndsWith(".mpp",StringComparison.OrdinalIgnoreCase))throw new IOException(L.T("MPP is read-only.","MPP е само за четене."));
         XNamespace ns="http://schemas.microsoft.com/project";
         XElement E(string key,object value)=>new(ns+key,value);
         var root=new XElement(ns+"Project",E("SaveVersion",14),E("Name",projectName??Path.GetFileNameWithoutExtension(path)),

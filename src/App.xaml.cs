@@ -619,6 +619,13 @@ public partial class App:Application
         Exchange.Export(xml,Calendar.Calculate(net));
         var again=Exchange.Import(xml);
         Check(Calendar.Calculate(again).Select(x=>x.Links).SequenceEqual(Calendar.Calculate(net).Select(x=>x.Links)),"XML link types and lag");
+        var xmlReview=Exchange.Review(xml);
+        Check(xmlReview.Report.Length>100&&Calendar.Calculate(xmlReview.Project.Jobs).Select(r=>(r.Start,r.Finish)).SequenceEqual(Calendar.Calculate(net).Select(r=>(r.Start,r.Finish))),"XML report and dates");
+        Check(Exchange.ExportReport(Calendar.Calculate([task with{Text1="Cost"}]),new()).Contains(" · 1"),"XML custom field review");
+        var protectedFile=Path.Combine(dir,"protected.MPP");
+        File.WriteAllText(protectedFile,"original");
+        try{Exchange.Export(protectedFile,Calendar.Calculate(net));throw new Exception("MPP overwrite");}
+        catch(IOException){Check(File.ReadAllText(protectedFile)=="original","Prevent MPP overwrite");}
         Exchange.Export(xml,Calendar.Calculate(demo));Check(Calendar.Calculate(Exchange.Import(xml))[0].Summary,"XML outline");
         var xmlJob=task with{Cost=1800.75m,Deadline=friday.AddDays(10),BaseStart=friday,BaseFinish=friday.AddDays(4),Notes="Проверка"};
         Exchange.Export(xml,Calendar.Calculate([xmlJob]));var imported=Exchange.Import(xml).Single();
@@ -640,6 +647,11 @@ public partial class App:Application
         Check(reopened.Settings.Hourly&&Calendar.Calculate(reopened.Jobs,reopened.Settings)[1].ClockStart==friday.AddHours(12.5),"Hourly file round trip");
         Check(fixedDate.Rule=="Must finish on"&&fixedDate.Limit==friday.AddDays(7),"XML finish constraint");
         string? sample=Environment.GetEnvironmentVariable("ORCL_TEST_MPP");
-        if(sample!=null){var m=Exchange.Import(sample);Check(m.Length>0,"MPP "+m.Length+" tasks");}
+        if(sample!=null){
+            var originalMpp=File.ReadAllBytes(sample);
+            var m=Exchange.Review(sample);
+            Check(originalMpp.SequenceEqual(File.ReadAllBytes(sample))&&m.Report.Length>100,"Source unchanged and import report");
+            Check(m.Project.Jobs.Length>0,"MPP "+m.Project.Jobs.Length+" tasks");
+        }
     }
 }

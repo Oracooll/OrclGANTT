@@ -182,15 +182,25 @@ public partial class MainWindow:Window
             if(dialog.ShowDialog(this)!=true||!Discard())return;
             string file=dialog.FileName;
             bool native=file.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase);
-            if(!native&&MessageBox.Show(this,L.T("Import named tasks and hierarchy? Custom calendars, resources, summary links and advanced fields are omitted. Durations and lags use whole working days. Check dates.","Импорт на наименуваните задачи и структурата? Календари, ресурси, връзки към обобщения и допълнителни полета се пропускат. Сроковете и отместванията са в цели работни дни. Проверете датите."),L.T("Import a copy","Импортиране на копие"),MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
             busy=true;IsEnabled=false;Cursor=Cursors.Wait;Status.Text=L.T("Opening schedule…","Зареждане…");
-            var jobs=await System.Threading.Tasks.Task.Run(()=>native?Store.Load(file):Exchange.ImportProject(file));
+            var (jobs,report)=await System.Threading.Tasks.Task.Run(()=>native?(Store.Load(file),""):Exchange.Review(file));
+            IsEnabled=true;Cursor=null;
+            if(!native&&!ConfirmExchange(L.T("Import a copy","Импортиране на копие"),report))return;
             Reset(jobs.Jobs,native?file:null,native,jobs.Settings);
         }catch(Exception e){Error(e);}
         finally{busy=false;IsEnabled=true;Cursor=null;UpdateCaption();}
     }
+    bool ConfirmExchange(string title,string report)
+    {
+        var f=new Form(this,title){Width=Math.Min(740,SystemParameters.WorkArea.Width*.9)};
+        f.Add(new System.Windows.Controls.TextBox{Text=report,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
+            VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto,Height=Math.Min(330,SystemParameters.WorkArea.Height*.55),Padding=new Thickness(10)});
+        f.ShowForm(()=>{});
+        return f.DialogResult==true;
+    }
     void Export()
     {
+        if(!ConfirmExchange(L.T("Before XML export","Преди износ в XML"),Exchange.ExportReport(Plan.Rows,Plan.Settings)))return;
         var dialog=new SaveFileDialog{Filter=L.T("Project XML|*.xml","Проект XML|*.xml"),DefaultExt=".xml",FileName="Schedule.xml"};
         if(dialog.ShowDialog(this)!=true)return;
         if(!dialog.FileName.EndsWith(".xml",StringComparison.OrdinalIgnoreCase))throw new IOException(L.T("Use the .xml extension.","Използвайте разширение .xml."));

@@ -200,3 +200,7 @@ Set a status date to compare progress, add hourly variance columns and filter de
 ## 1.0.13 · Page setup and print preview
 
 Preview pages before printing or exporting to PDF. Choose A3 or A4, a date range, a legend and a horizontal page count. The date range clips the chart only. The PDF contains raster pages. Physical printer margins depend on the driver.
+
+## 1.0.14 · MPP and XML exchange reports
+
+Review recalculated dates, skipped links and calendar limitations before accepting an import or exporting XML. Only the interactive workflow shows the report. The comparison covers start and finish dates, not exact times. MPP is read-only.
