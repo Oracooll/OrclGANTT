@@ -1218,6 +1218,19 @@ public partial class App:Application
                 try{(gridPrefs with{RowLines=false,ColumnLines=false}).Validate();throw new Exception("Empty grid");}catch(FormatException){Log("PASS Empty grid selection rejected");}
                 w.Pages(new(Across:1)).WritePdf("schedule-grid-lines.pdf");
                 Check(new FileInfo("schedule-grid-lines.pdf").Length>5000,"Calendar-only lines PDF");
+                var isoPrefs=new Prefs{WeekLabels="Both",Zoom=28};
+                var yearEnd=new DateTime(2020,12,28);
+                string WeekText(Prefs s,DateTime date,int room)=>Strip.WeekLabel(s,date,room,CultureInfo.InvariantCulture);
+                Check(WeekText(isoPrefs,yearEnd,195)=="W53 · 28 Dec – 03 Jan","ISO week 53 over New Year");
+                Check(WeekText(isoPrefs,yearEnd.AddDays(7),65)=="W01","Narrow ISO week 1");
+                Check(WeekText(isoPrefs with{WeekLabels="Number"},yearEnd,195)=="W53","ISO number alone");
+                Check(WeekText(isoPrefs with{FirstDay=6},yearEnd.AddDays(-1),195)=="27 Dec – 02 Jan","Sunday weeks fall back to dates");
+                w.Reset(demo,null,true,isoPrefs);
+                var scaleForm=w.ScaleForm(out var applyScale);applyScale();scaleForm.Close();
+                Check(!w.Plan.CanUndo&&w.Plan.Settings.WeekLabels=="Both","Week label dialog no-op");
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                Check(Store.Load(db).Settings.WeekLabels=="Both","Week label file round trip");
+                Capture("iso-weeks");
             }
             Check(Strip.ProgressBounds("Full",4,15,30,20)==new Rect(4,5,30,20),"Full progress height");
             Check(Strip.ProgressBounds("Middle",4,15,30,20)==new Rect(4,12.5,30,5),"Middle progress stripe");

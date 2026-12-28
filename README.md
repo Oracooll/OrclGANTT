@@ -464,3 +464,7 @@ Show all deadline markers, only missed deadlines or none. Choose separate colour
 ## 1.0.79 · Grid settings
 
 Control row lines, table column dividers and calendar intervals separately. Choose a grid colour. Open grid settings from a column header or chart background.
+
+## 1.0.80 · ISO week numbers
+
+Show dates, ISO numbers or both on the middle week tier for Monday-based weeks. Narrow combined labels show only the number.

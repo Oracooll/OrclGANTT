@@ -423,7 +423,8 @@ public partial class MainWindow
             Configure(LoadView(File.ReadAllText(dialog.FileName),s));
         }
     }
-    void ScaleDialog()
+    void ScaleDialog(){var f=ScaleForm(out var apply);f.ShowForm(apply);}
+    internal Form ScaleForm(out Action apply)
     {
         var f=new Form(this,"Timescale");var s=Plan.Settings;
         var mode=f.Pick("Timescale",s.ScaleMode,["Auto","Daily","Weekly","Monthly","Hourly"]);
@@ -434,10 +435,19 @@ public partial class MainWindow
         f.Hint(L.T("0 = automatic. Ctrl + wheel restores automatic tiers. Shift + wheel scrolls horizontally.","0 = автоматично. Ctrl + колелце връща автоматичните редове. Shift + колелце превърта хоризонтално."));
         string[] days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
         var first=f.Pick("First day",days[s.FirstDay],days);
+        string[] labels=[L.T("Dates","Дати"),L.T("ISO week number","Номер по ISO"),L.T("Number and dates","Номер и дати")];
+        string[] keys=["Dates","Number","Both"];
+        var week=f.Pick(L.T("Week labels","Надписи за седмици"),labels[Array.IndexOf(keys,s.WeekLabels)],labels);
+        week.IsEnabled=first.SelectedIndex==0;
+        first.SelectionChanged+=(_,_)=>week.IsEnabled=first.SelectedIndex==0;
+        f.Hint(L.T("ISO numbers appear on the weekly middle tier when weeks start on Monday.",
+            "Номерата по ISO се виждат в средния ред със седмици, когато те започват в понеделник."));
         f.Hint(L.T("Hourly 360–720, otherwise 2–48 pixels/day. Minimum 22 for daily labels, 9 for weekly and 3 for monthly.","По часове 360–720, иначе 2–48 пиксела/ден. Минимум 22 за дневни, 9 за седмични и 3 за месечни надписи."));
-        f.ShowForm(()=>{
+        apply=()=>{
             var key=(string)mode.SelectedValue;
-            Configure(s with{ScaleMode=key,MiddleTier=(string)middle.SelectedValue,GroupDays=int.Parse(interval.Text),Shade=weekends.IsChecked==true,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex});
-        });
+            var next=s with{WeekLabels=keys[week.SelectedIndex],ScaleMode=key,MiddleTier=(string)middle.SelectedValue,GroupDays=int.Parse(interval.Text),Shade=weekends.IsChecked==true,Zoom=key=="Hourly"?Math.Clamp(int.Parse(pix.Text),360,720):Math.Max(Math.Min(48,int.Parse(pix.Text)),key switch{"Daily"=>22,"Weekly"=>9,"Monthly"=>3,_=>2}),FirstDay=first.SelectedIndex};
+            if(next!=s)Configure(next);
+        };
+        return f;
     }
 }

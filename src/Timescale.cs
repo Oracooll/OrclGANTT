@@ -30,6 +30,14 @@ public partial class Strip
         if(Weekend(date)||calendar.Public(date)!=null)return $"#{settings.ShadeAlpha:X2}{settings.WeekendColour[1..]}";
         return calendar.Working(date)?null:"#26DD912B";
     }
+    internal static string WeekLabel(Prefs s,DateTime period,double room,CultureInfo culture)
+    {
+        var last=period.AddDays(6);
+        string dates=period.ToString(period.Month==last.Month?"dd":"dd MMM",culture)+" – "+last.ToString("dd MMM",culture);
+        if(s.FirstDay!=0||s.WeekLabels=="Dates")return room<95?period.ToString("dd MMM",culture):dates;
+        var number=L.T("W","С")+ISOWeek.GetWeekOfYear(period).ToString("00");
+        return s.WeekLabels=="Number"||room<135?number:number+" · "+dates;
+    }
     void PaintCalendar(DrawingContext dc,CultureInfo culture,double dpi)
     {
         var s=Settings;var (step,tier)=Tiers(s);
@@ -66,14 +74,12 @@ public partial class Strip
             while(X(period)<to)
             {
                 var next=tier switch{"Quarter"=>period.AddMonths(3),"Month"=>period.AddMonths(1),"Week"=>period.AddDays(7),_=>period.AddDays(1)};
-                var last=next.AddDays(-1);
+                double room=Math.Min(to,X(next))-Math.Max(from,X(period));
                 string name=tier switch{
                     "Quarter"=>L.T("Q","Трим. ")+((period.Month-1)/3+1),
                     "Month"=>period.ToString("MMMM",culture),
-                    "Week"=>period.ToString(period.Month==last.Month?"dd":"dd MMM",culture)+" – "+last.ToString("dd MMM",culture),
+                    "Week"=>WeekLabel(s,period,room,culture),
                     _=>period.ToString("dddd, dd MMMM",culture)};
-                double room=Math.Min(to,X(next))-Math.Max(from,X(period));
-                if(room<95&&tier=="Week")name=period.ToString("dd MMM",culture);
                 if(room<95&&tier=="Month")name=period.ToString("MMM",culture);
                 Label(name,X(period),X(next),1);
                 if(X(period)>=from)dc.DrawRectangle(ColorOf("#B6C8D9"),null,new Rect(X(period),h,1,h));
