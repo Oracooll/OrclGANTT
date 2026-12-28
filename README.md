@@ -336,3 +336,7 @@ Select the current task and its direct and indirect predecessors, successors or 
 ## 1.0.47 · Colour selected bars
 
 Set a shared colour for selected task bars and milestones while preserving individual labels. Undo the group change in one step. Critical path highlighting takes priority.
+
+## 1.0.48 · Label selected bars
+
+Edit all five label positions for selected tasks together while preserving individual colours. Keep existing is the default for each position.

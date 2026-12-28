@@ -751,6 +751,16 @@ public partial class App:Application
             w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[0]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
             var colourForm=w.BulkColour(out var applyMixed);applyMixed();colourForm.Close();
             Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Color=="#112233","Unchanged mixed colours preserved");
+            var labelsForm=w.BulkLabels(out var keepLabels);keepLabels();labelsForm.Close();
+            Check(!w.Plan.CanUndo,"Keep mixed labels unchanged");
+            w.SetBarLabels([1,3],[null,"Progress",null,"Start","None"]);
+            Check(w.Plan.Jobs[0].Labels==customLabel with{Center="Progress",Above="Start",Below="None"}&&w.Plan.Jobs[0].Color=="#112233","Bulk labels preserve individual field and colour");
+            Check(w.Plan.Jobs[1].Labels==null&&w.Plan.Jobs[2].Labels?.Right=="Default","Bulk labels skip unselected task");
+            w.SetBarLabels([1,3],["Default","Default","Default","Default","Default"]);
+            Check(w.Plan.Jobs[0].Labels==null&&w.Plan.Jobs[2].Labels==null,"Reset bulk labels to project style");
+            w.Plan.Back(false);
+            Check(w.Plan.Jobs[2].Labels?.Center=="Progress","Undo all label resets together");
+            w.Plan.Back(false);
             try{w.SetBarColours([1,3],"Orange");throw new Exception("Bad colour accepted");}
             catch(FormatException){Check(!w.Plan.CanUndo,"Bad bulk colour rejected");}
             w.SetBarColours([1,3],"#CE6415");

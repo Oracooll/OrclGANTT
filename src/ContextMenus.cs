@@ -217,7 +217,10 @@ public partial class MainWindow
             }else Commands(menu,"Fold");
         }else Commands(menu,"Bulk edit","Link chain");
         if(single)Add(L.T("Format bar…","Формат на лентата…"),()=>BarColour(row));
-        else if(Selection().Length>1)Add(L.T("Colour selected bars…","Цвят на избраните ленти…"),()=>{var form=BulkColour(out var save);form.ShowForm(save);});
+        else if(Selection().Length>1){
+            Add(L.T("Colour selected bars…","Цвят на избраните ленти…"),()=>{var form=BulkColour(out var save);form.ShowForm(save);});
+            Add(L.T("Label selected bars…","Надписи на избраните ленти…"),()=>{var form=BulkLabels(out var save);form.ShowForm(save);});
+        }
         if(bar)Commands(menu,"Bar styles");
         else Commands(menu,"Go to task");
         Commands(menu,"Fit selection","Complete");
@@ -302,10 +305,40 @@ public partial class MainWindow
         colour=colour.Trim();
         if(colour!=""&&!System.Text.RegularExpressions.Regex.IsMatch(colour,"^#[a-fA-F0-9]{6}$"))
             throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
+        UpdateBars(ids,job=>job with{Color=colour});
+    }
+    internal Form BulkLabels(out Action apply)
+    {
+        var ids=Selection().Select(r=>r.Id).ToHashSet();
+        var f=new Form(this,L.T("Label selected bars","Надписи на избраните ленти"));
+        f.Hint(L.T("Selected tasks","Избрани задачи")+" · "+ids.Count);
+        var keep=L.T("Keep existing","Без промяна");
+        string[] fields=[keep,"Default","None","ID",..Fields.All];
+        var boxes=new[]{"Left","Center","Right","Above","Below"}.Select(label=>f.Pick(label,keep,fields)).ToArray();
+        f.Hint(L.T("Default uses the project style. None hides a label. Keep existing preserves each task’s setting.",
+            "По подразбиране следва стила на проекта. Без текст скрива надписа. Без промяна запазва настройката на всяка задача."));
+        f.Buttons((L.T("Project defaults","Стил на проекта"),()=>{foreach(var box in boxes)box.SelectedValue="Default";}),
+            (L.T("Hide all labels","Скрий всички надписи"),()=>{foreach(var box in boxes)box.SelectedValue="None";}));
+        apply=()=>SetBarLabels(ids,boxes.Select(b=>(string)b.SelectedValue==keep?null:(string)b.SelectedValue).ToArray());
+        return f;
+    }
+    internal void SetBarLabels(HashSet<int> ids,string?[] values)
+    {
+        if(values.All(v=>v==null))return;
+        UpdateBars(ids,job=>{
+            var old=job.Labels??BarLabels.Default;
+            var labels=new BarLabels(values[0]??old.Left,values[1]??old.Center,values[2]??old.Right,values[3]??old.Above,values[4]??old.Below);
+            return job with{Labels=labels==BarLabels.Default?null:labels};
+        });
+    }
+    void UpdateBars(HashSet<int> ids,Func<Job,Job> update)
+    {
         var jobs=(Job[])Plan.Jobs.Clone();
         bool changed=false;
-        foreach(int id in ids)if(jobs[id-1].Color!=colour){
-            jobs[id-1]=jobs[id-1] with{Color=colour};changed=true;
+        foreach(int id in ids){
+            var next=update(jobs[id-1]);
+            if(next==jobs[id-1])continue;
+            jobs[id-1]=next;changed=true;
         }
         if(!changed)return;
         int index=Index;
