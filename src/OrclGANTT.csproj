@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.0.56</Version><DebugType>none</DebugType><AssemblyName>OrclGANTT</AssemblyName>
+    <Version>1.0.57</Version><DebugType>none</DebugType><AssemblyName>OrclGANTT</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

@@ -261,6 +261,28 @@ public partial class MainWindow
         return menu;
     }
 
+    internal Form ArrowEditor(int from,int to,out Action apply)
+    {
+        var job=Plan.Jobs[to-1];
+        var edge=job.Edges.Single(e=>e.Id==from);
+        var form=new Form(this,L.T("Edit link","Промяна на връзка"));
+        form.Hint($"#{from}  {Plan.Jobs[from-1].Name}  →  #{to}  {job.Name}");
+        string[] types=["FS","SS","FF","SF"];
+        string[] names=[L.T("FS · Finish to start","FS · Край към начало"),L.T("SS · Start to start","SS · Начало към начало"),
+            L.T("FF · Finish to finish","FF · Край към край"),L.T("SF · Start to finish","SF · Начало към край")];
+        var type=form.Pick(L.T("Type","Тип"),names[Array.IndexOf(types,edge.Type)],names);
+        var lag=form.Text(L.T("Lag","Отместване"),edge.Lag.ToString());
+        var unit=form.Pick(L.T("Unit","Единица"),edge.Percentage?"%":edge.HourLag?"Hours":"Days",["Days","%","Hours"]);
+        form.Hint(L.T("Use a negative value for lead time. Percentages refer to the predecessor duration.",
+            "За изпреварване използвайте отрицателна стойност. Процентът е от продължителността на предшественика."));
+        form.Loaded+=(_,_)=>{lag.Focus();lag.SelectAll();};
+        apply=()=>{
+            var value=new LinkEntry{Id=from,Type=types[type.SelectedIndex],Offset=lag.Text,Unit=L.Tr((string)unit.SelectedValue)}.Value();
+            if(value==edge)return;
+            Plan.Change(to-1,job.Link(job.Edges.Select(e=>e.Id==from?value:e).ToArray()));Refresh(to-1);
+        };
+        return form;
+    }
     internal ContextMenu LinkMenu((int From,int To)[] links)
     {
         var menu=new ContextMenu();
@@ -269,21 +291,12 @@ public partial class MainWindow
             var job=Plan.Jobs[to-1];
             var edge=job.Edges.First(e=>e.Id==from);
             string title=$"{from} → {to}   {edge.Type}";
-            void Save(Edge? replacement)
-            {
-                var edges=replacement==null?job.Edges.Where(e=>e.Id!=from):job.Edges.Select(e=>e.Id==from?replacement:e);
-                Plan.Change(to-1,job.Link(edges.ToArray()));Refresh(to-1);
-            }
             var edit=new MenuItem{Header=L.T("Edit link","Промяна на връзка")+"   "+title};
             edit.Click+=(_,_)=>Run(()=>{
-                var form=new Form(this,"Link");
-                form.Hint(Plan.Jobs[from-1].Name+" → "+job.Name);
-                var value=form.Text("Links",edge.ToString());
-                form.Hint(L.T("Predecessor, type and lag, e.g. ","Предшественик, тип и закъснение, напр. ")+from+"FS+2");
-                form.ShowForm(()=>Save(Edge.Parse(value.Text)));
+                var form=ArrowEditor(from,to,out var save);form.ShowForm(save);
             });
             var remove=new MenuItem{Header=L.T("Remove link","Премахване на връзка")+"   "+title};
-            remove.Click+=(_,_)=>Run(()=>Save(null));
+            remove.Click+=(_,_)=>Run(()=>{Plan.Change(to-1,job.Link(job.Edges.Where(e=>e.Id!=from).ToArray()));Refresh(to-1);});
             menu.Items.Add(edit);menu.Items.Add(remove);
         }
         return menu;

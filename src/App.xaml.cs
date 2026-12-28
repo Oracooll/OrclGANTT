@@ -711,6 +711,24 @@ public partial class App:Application
         w.Reset([J("First",3),J("Second",2),J("Third",2).Link("1,2")],null,true);
         var linkMenu=w.LinkMenu([(1,3)]);
         {
+            var arrowForm=w.ArrowEditor(1,3,out var applyArrow);
+            applyArrow();
+            Check(!w.Plan.CanUndo,"Unchanged arrow skips history");
+            var arrowControls=Walk([arrowForm]).ToArray();
+            var lagBox=arrowControls.OfType<TextBox>().Single();
+            var picks=arrowControls.OfType<ComboBox>().ToArray();
+            lagBox.Text="x";
+            try{applyArrow();throw new Exception("Invalid lag accepted");}
+            catch(FormatException){Check(!w.Plan.CanUndo,"Reject arrow lag before changing plan");}
+            lagBox.Text="-20";picks[0].SelectedIndex=1;picks[1].SelectedValue="%";
+            applyArrow();arrowForm.Close();
+            Check(w.Plan.Jobs[2].Edges.SequenceEqual(new[]{new Edge(1,"SS",-20,true),new Edge(2)}),"Edit arrow percentage without changing sibling");
+            w.Plan.Back(false);
+            var cancelArrow=w.ArrowEditor(1,3,out _);cancelArrow.Close();
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs[2].Edges[0].Type=="FS","Cancel arrow and undo");
+            w.Reset([J("First",3),J("Second",2),J("Third",2).Link("1,2")],null,true);
+        }
+        {
             var beforeJump=w.Plan.Current;
             MenuItem[] Targets(Row source,bool bar)=>w.BuildMenu(bar,false,bar?w.Timeline:nameCol,source,bar,0).Items.OfType<MenuItem>()
                 .Single(m=>Equals(m.Header,L.T("Go to linked task","Към свързана задача"))).Items.OfType<MenuItem>().ToArray();

@@ -372,3 +372,7 @@ Hover over a task, summary or milestone to see dates, duration and progress, inc
 ## 1.0.56 · Inspect dependency arrows
 
 Hover over an arrow to see the linked tasks, dependency type and lag, including overlapping links. Up to five links are listed at once. Bars take priority.
+
+## 1.0.57 · Edit arrow type and lag
+
+Right-click an arrow to choose its dependency type, lag and unit while keeping both task IDs fixed. Use the predecessor table to change the linked tasks.
