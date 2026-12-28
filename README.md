@@ -384,3 +384,7 @@ Right-click a dependency arrow to select its predecessor or successor and reveal
 ## 1.0.59 · Link parallel tasks
 
 Connect the first selected task to all others or all others to the last task by ID. Existing links keep their types and lags. Summary tasks are skipped.
+
+## 1.0.60 · Unlink selected tasks
+
+Remove dependencies between selected tasks in one step and keep links to all other tasks. The command shows the number of affected links before you use it.

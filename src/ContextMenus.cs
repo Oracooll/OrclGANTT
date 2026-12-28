@@ -235,6 +235,9 @@ public partial class MainWindow
                 var parallel=Sub(L.T("Link parallel tasks","Свързване на паралелни задачи"));
                 Add($"#{group[0].Id} → "+L.T("all others","всички останали"),()=>LinkGroup(1),parallel);
                 Add(L.T("All others","Всички останали")+$" → #{group[^1].Id}",()=>LinkGroup(-1),parallel);
+                int count=InternalLinks(false);
+                Add(L.T("Unlink selected tasks","Премахни връзките в избора")+$" ({count})",()=>InternalLinks(true),null,count>0)
+                    .ToolTip=L.T("Only removes links with both tasks selected.","Премахва само връзки между две избрани задачи.");
                 parallel.ToolTip=L.T("By task ID. Adds finish-to-start links and keeps existing links.","По номер на задача. Добавя връзки край към начало и запазва съществуващите.");
             }
         }

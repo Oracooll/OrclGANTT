@@ -142,6 +142,24 @@ public partial class MainWindow
         Plan.Set(Plan.Jobs.Where((_,k)=>!deleted[k]).Select(j=>j.Link(j.Edges.Where(e=>map[e.Id]!=0).Select(e=>e with{Id=map[e.Id]}).ToArray())).ToArray());
     }
     void Chain()=>LinkGroup(0);
+    internal int InternalLinks(bool remove)
+    {
+        var ids=Selection().Where(r=>!r.Summary).Select(r=>r.Id).ToHashSet();
+        if(ids.Count<2)return 0;
+        var jobs=remove?(Job[])Plan.Jobs.Clone():Plan.Jobs;
+        int count=0;
+        foreach(var id in ids){
+            var job=jobs[id-1];
+            int matches=job.Edges.Count(e=>ids.Contains(e.Id));
+            count+=matches;
+            if(remove&&matches>0)jobs[id-1]=job.Link(job.Edges.Where(e=>!ids.Contains(e.Id)).ToArray());
+        }
+        if(remove&&count>0){
+            var index=Index;
+            Plan.Set(jobs);Refresh(index);
+        }
+        return count;
+    }
     internal void LinkGroup(int direction)
     {
         var rows=Selection().Where(x=>!x.Summary).ToArray();

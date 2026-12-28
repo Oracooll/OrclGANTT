@@ -793,6 +793,16 @@ public partial class App:Application
             PickParallel();
             try{w.LinkGroup(1);throw new Exception("Cycle accepted");}
             catch(InvalidDataException){Check(!w.Plan.CanUndo&&w.Plan.Jobs[1].After.Length==0,"Group cycle rejected atomically");}
+            w.Reset([J("Start",1),J("Task",2,"1"),J("Other",1,"2"),J("End",0,"1,2,3FS+2")],null,true);
+            PickParallel();
+            Check(w.InternalLinks(false)==3&&!w.Plan.CanUndo,"Count internal dependencies without edits");
+            Check(w.InternalLinks(true)==3&&w.Plan.Jobs[1].Edges.Length==0,"Remove selected internal links");
+            Check(w.Plan.Jobs[2].Edges.Single()==new Edge(2)&&w.Plan.Jobs[3].Edges.Single()==new Edge(3,"FS",2),"Preserve external successor and predecessor lag");
+            PickParallel();
+            var unlinkedPlan=w.Plan.Current;
+            Check(w.InternalLinks(true)==0&&ReferenceEquals(unlinkedPlan,w.Plan.Current),"Repeated unlink skips history");
+            w.Plan.Back(false);
+            Check(!w.Plan.CanUndo&&w.Plan.Jobs[3].Edges.Length==3&&w.Plan.Jobs[1].After.Length==1,"Undo all internal links in one step");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {
