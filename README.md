@@ -208,3 +208,7 @@ Review recalculated dates, skipped links and calendar limitations before accepti
 ## 1.0.15 · Recovery and save conflicts
 
 Recover unsaved work on startup and choose how to handle external edits. Replacing an existing project keeps a backup. Local snapshots run every 30 seconds for committed edits in %LOCALAPPDATA%/OrclGANTT/Recovery. Restore a backup by copying the adjacent .bak file to a new .ogantt name. Backups and recovered copies are retained until manually removed.
+
+## 1.0.16 · Large schedules and keyboard navigation
+
+Use Ctrl+Home and Ctrl+End for the first and last visible tasks, F5 to locate a bar and Ctrl plus or minus to zoom. The schedule limit is 10,000 tasks. Calendar calculations are optimized for links sharing a calendar. Display tests use simulated render scales.

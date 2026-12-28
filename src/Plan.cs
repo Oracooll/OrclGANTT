@@ -119,7 +119,7 @@ public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] Afte
     public Pause[] Pauses {get;init;}=[];
     public Snapshot?[] Plans {get;init;}=new Snapshot?[11];
     [System.Text.Json.Serialization.JsonIgnore]
-    public int Span=>Days+Pauses.Sum(p=>p.Gap);
+    public int Span=>Pauses.Length==0?Days:Days+Pauses.Sum(p=>p.Gap);
     public int Level {get;init;}
     public bool Fold {get;init;}
     public Edge[]? Relations {get;init;}
@@ -134,7 +134,7 @@ public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] Afte
     public string Notes {get;init;}="";
     public string Color {get;init;}="";
     [System.Text.Json.Serialization.JsonIgnore]
-    public Edge[] Edges=>Relations??After.Select(i=>new Edge(i)).ToArray();
+    public Edge[] Edges=>Relations??(After.Length==0?[]:After.Length==1?[new Edge(After[0])]:After.Select(i=>new Edge(i)).ToArray());
     public Job Link(Edge[] edges)=>this with {After=edges.Select(e=>e.Id).ToArray(),Relations=edges.All(e=>e.Type=="FS"&&e.Lag==0)?null:edges};
     public Job Link(string text)=>Link(string.IsNullOrWhiteSpace(text)?[]:text.Split(',', ';').Select(Edge.Parse).ToArray());
 }

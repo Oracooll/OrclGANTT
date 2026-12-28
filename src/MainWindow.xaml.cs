@@ -122,9 +122,23 @@ public partial class MainWindow:Window
         foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Hourly",Plan.Settings.ScaleMode=="Hourly"),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
             buttons[key].Background=on?Brushes.AliceBlue:Brushes.Transparent;
     }
+    internal void JumpBoundary(bool last)
+    {
+        int pos=last?Table.Items.Count-1:0;
+        while(pos>0&&Table.Items[pos] is Row{Id:0})pos--;
+        SelectCell(pos,Table.CurrentColumn?.SortMemberPath??"Name");
+        GoToTask();
+    }
     void KeyDownHandler(object sender,KeyEventArgs e)
     {
         if(e.OriginalSource is TextBox)return;
+        if(Keyboard.Modifiers==ModifierKeys.Control&&editing==null&&!busy){
+            if(e.Key is Key.Home or Key.End){e.Handled=true;Run(()=>JumpBoundary(e.Key==Key.End));return;}
+            if(e.Key is Key.Add or Key.Subtract or Key.OemPlus or Key.OemMinus){
+                e.Handled=true;Run(()=>WheelZoom(e.Key is Key.Add or Key.OemPlus?1:-1,Chart.ActualWidth/2));return;
+            }
+        }
+        if(e.Key==Key.F5&&Keyboard.Modifiers==ModifierKeys.None){e.Handled=true;Run(GoToTask);return;}
         if(e.Key==Key.Enter && !Table.IsKeyboardFocusWithin)return;
         string? command=Keyboard.Modifiers switch{
             ModifierKeys.Control|ModifierKeys.Shift when e.Key==Key.V&&Table.IsKeyboardFocusWithin=>"Paste cells",

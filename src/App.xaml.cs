@@ -313,6 +313,17 @@ public partial class App:Application
             img.Render(w);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(img));
             using var stream=File.Create(name+".png");encoder.Save(stream);
         }
+        void DpiAudit(MainWindow window,string prefix)
+        {
+            window.UpdateLayout();
+            foreach(int dpi in new[]{96,144,192}){
+                var screen=new RenderTargetBitmap((int)(window.ActualWidth*dpi/96),(int)(window.ActualHeight*dpi/96),dpi,dpi,PixelFormats.Pbgra32);
+                screen.Render(window);
+                var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(screen));
+                using var output=File.Create(prefix+"-"+dpi+".png");png.Save(output);
+                Check(output.Length>5000&&window.Table.ActualWidth>50&&window.Chart.ActualWidth>50,prefix+" render at "+dpi);
+            }
+        }
         Capture("empty");
         Check(w.Table.Items.Count>=30&&w.Plan.Jobs.Length==0&&w.Table.GridLinesVisibility==DataGridGridLinesVisibility.All,"Blank worksheet with grid lines");
         Check(((TabItem)w.Tools.Items[w.Tools.Items.Count-1]).Header.ToString()=="Help","Help is last");
@@ -357,6 +368,9 @@ public partial class App:Application
         Store.Write(db,w.Plan.Jobs,w.Plan.Settings);Check(Store.Read(db).Length==2,"Ignore blank rows in file");
         w.Table.SelectAll();w.ApplySelection(j=>j with{Progress=20});Check(w.Plan.Jobs.Length==2&&w.Plan.Jobs.All(x=>x.Progress==20),"Ignore blank rows in select all");
         w.Reset(jobs,null,true);Capture("preview");w.Width=960;w.Zoom(10);w.Tools.SelectedIndex=2;Capture("compact");
+        DpiAudit(w,"en-grid");
+        w.JumpBoundary(true);Check(w.Table.SelectedItem is Row lastRow&&lastRow.Id==jobs.Length,"Skip blank rows at end");
+        w.JumpBoundary(false);Check(w.Table.SelectedItem is Row firstRow&&firstRow.Id==1,"First visible task");
         w.Zoom(4);w.Tools.SelectedIndex=0;Capture("file-tab");Check(w.Table.Items.Cast<Row>().Count(x=>x.Id>0)==8,"Grid row count");
         var viewer=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Chart)!;
         var leftPane=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!;
@@ -598,6 +612,7 @@ public partial class App:Application
         Check(((TabItem)bg.Tools.Items[bg.Tools.Items.Count-1]).Header.ToString()==L.Tr("Help"),"BG Help is last");
         bg.Tools.SelectedIndex=6;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
+        DpiAudit(bg,"bg-grid");
         bg.Reset(OrclGANTT.MainWindow.Example(),null,true,new Prefs{Zoom=10,Critical=true});
         bg.Reset(Enumerable.Range(1,34).Select(i=>new Job("Дейност "+i,friday.AddDays(i*3),3,50,[])).ToArray(),null,true,new Prefs{ScaleMode="Monthly",Zoom=5});
         var pages=bg.Pages();pages.WritePdf("schedule-bg.pdf");Check(pages.PageCount>1,"Multi-page BG print");
@@ -629,6 +644,13 @@ public partial class App:Application
         catch(InvalidDataException){Check(!Directory.Exists(output),"Reject incorrect digest");}
         OrclGANTT.MainWindow.Unpack(archive,"sha256:"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive))),output);
         Check(File.Exists(Path.Combine(output,"OrclGANTT.dll")),"Update staging");
+        foreach(int count in new[]{1000,10000}){
+            var large=Enumerable.Range(1,count).Select(i=>new Job("Task "+i,friday,1,0,(i-1)%200==0?[]:[i-1])).ToArray();
+            w.Reset(large,null,true);w.UpdateLayout();w.JumpBoundary(true);w.UpdateLayout();
+            Check(w.Table.SelectedItem is Row bottom&&bottom.Id==count&&w.Plan.Rows[^1].Depth==199,"Scroll to last task "+count);
+            w.WheelZoom(1,100);w.UpdateLayout();
+            Check(w.Plan.Settings.Zoom>28&&w.Plan.Rows.Length==count,"Zoom large project "+count);
+        }
         w.Reset([],null,true);w.Close();Log("PASS Render");
         Exchange.Export(xml,Calendar.Calculate(jobs));
         var read=Exchange.Import(xml);

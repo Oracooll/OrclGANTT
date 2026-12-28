@@ -64,11 +64,11 @@ public static class Calendar
                 Math.Abs(((j.Deadline??j.Earliest)-j.Earliest).Days)>36525||j.Spent is <0 or >1000000000000m||j.Cost is <0 or >1000000000000m||
                 j.Pattern!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Pattern,"^[01]{7}$")||j.Pattern=="0000000"||
                 j.Pauses.Length>100||j.Pauses.Any(p=>p.After<1||p.After>=j.Days||p.Gap is <1 or >10000)||
-                !j.Pauses.Select(p=>p.After).SequenceEqual(j.Pauses.Select(p=>p.After).Distinct().Order()))
+                j.Pauses.Length>1&&!j.Pauses.Select(p=>p.After).SequenceEqual(j.Pauses.Select(p=>p.After).Distinct().Order()))
                 throw new InvalidDataException(L.T("Check tracking, calendar and splits on task ","Проверете отчета, календара и прекъсванията на задача ")+(i+1));
             if(j.Labels is {IsValid:false}||string.IsNullOrWhiteSpace(j.Name)||j.Days is <0 or >10000||j.Progress is <0 or >100||j.Level is <0 or >30||
-               j.Level>(i==0?0:jobs[i-1].Level+1)||j.Earliest.Year is <1900 or >9800||j.BaseStart?.Year is <1900 or >9800||j.BaseFinish?.Year is <1900 or >9800||j.BaseStart>j.BaseFinish||Math.Abs(((j.BaseStart??j.Earliest)-j.Earliest).Days)>36525||Math.Abs(((j.BaseFinish??j.Earliest)-j.Earliest).Days)>36525||j.After.Distinct().Count()!=j.After.Length||
-               !j.Edges.Select(e=>e.Id).SequenceEqual(j.After)||j.Color!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Color,"^#[0-9a-fA-F]{6}$"))
+               j.Level>(i==0?0:jobs[i-1].Level+1)||j.Earliest.Year is <1900 or >9800||j.BaseStart?.Year is <1900 or >9800||j.BaseFinish?.Year is <1900 or >9800||j.BaseStart>j.BaseFinish||Math.Abs(((j.BaseStart??j.Earliest)-j.Earliest).Days)>36525||Math.Abs(((j.BaseFinish??j.Earliest)-j.Earliest).Days)>36525||j.After.Length>1&&j.After.Distinct().Count()!=j.After.Length||
+               j.Relations!=null&&!j.Relations.Select(e=>e.Id).SequenceEqual(j.After)||j.Color!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Color,"^#[0-9a-fA-F]{6}$"))
                 throw new InvalidDataException(L.T("Invalid task ","Невалидна задача ")+(i+1));
             if(Group(jobs,i)&&j.After.Length!=0)throw new InvalidDataException(L.T("Remove summary links first.","Първо премахнете връзките на обобщаващата задача."));
             if(Group(jobs,i))continue;
@@ -96,7 +96,7 @@ public static class Calendar
             }
             if((degree[i]=j.After.Length)==0)ready.Enqueue(i);
         }
-        if(prefs.Hourly||jobs.Any(j=>j.Intervals!=""||j.StartOffset!=0||j.Edges.Any(e=>e.HourLag)))
+        if(prefs.Hourly||jobs.Any(j=>j.Intervals!=""||j.StartOffset!=0||j.Relations?.Any(e=>e.HourLag)==true))
             MinutePlan.Solve(jobs,prefs,clocks,degree,next,ready,rows);
         else
         {
@@ -105,8 +105,10 @@ public static class Calendar
         {
             var pred=jobs[i];var dest=jobs[target];var axis=clocks[target];
             bool finish=e.Type[0]=='F'&&pred.Days>0;
-            DateTime d=clocks[i].At(start+(finish?pred.Span-1:0));
             int lag=e.Percentage?(int)Math.Round(e.Lag*pred.Days/100d,MidpointRounding.AwayFromZero):e.Lag;
+            // On a shared calendar each extra working day shifts both events by one index.
+            if(axis==clocks[i])return start+(finish?pred.Span:0)+lag-(e.Type[1]=='F'?dest.Span:0);
+            DateTime d=clocks[i].At(start+(finish?pred.Span-1:0));
             int k=axis.Index(d.AddDays(finish?1:0));
             if(finish&&e.Type[1]=='F'&&dest.Days>0&&!axis.Working(d))k++;
             return k+lag-(e.Type[1]=='F'?dest.Span:0);
@@ -132,6 +134,10 @@ public static class Calendar
             foreach(var (target,e) in next[i])
             {
                 if(hi<=lo)break;
+                if(clocks[i]==clocks[target]){
+                    hi=Math.Max(lo,Math.Min(hi,bounds[target]-Required(i,0,target,e)));
+                    continue;
+                }
                 int left=lo;
                 while(left<hi)
                 {
@@ -178,9 +184,10 @@ public static class Calendar
             int p=(int)Math.Round(weight==0?leaves.Average(r=>r.Job.Progress):leaves.Sum(r=>(double)r.Job.Days*r.Job.Progress)/weight);
             rows[i]=new(i+1,jobs[i] with{Progress=p,Days=cal.Count(s,f),Spent=leaves.All(x=>x.Job.Spent.HasValue)?leaves.Sum(x=>x.Job.Spent):null,Cost=leaves.Sum(x=>x.Job.Cost)},s,f,0,true){ClockStart=leaves.Min(x=>x.ClockStart),ClockFinish=leaves.Max(x=>x.ClockFinish)};
         }
-        foreach(var i in Enumerable.Range(0,n))rows[i]=rows[i] with{ReferenceCost=jobs[i].Plans[prefs.Slot]?.Cost,Reference=jobs[i].Plans[prefs.Slot]};
+        for(int i=0;i<n;i++)if(jobs[i].Plans[prefs.Slot] is Snapshot baseline)
+            rows[i]=rows[i] with{ReferenceCost=baseline.Cost,Reference=baseline};
         int[] levels=new int[32];
-        foreach(var r in rows){int l=r.Job.Level;levels[l]++;Array.Clear(levels,l+1,31-l);r.Wbs=string.Join(".",levels.Take(l+1));}
+        foreach(var r in rows){int l=r.Job.Level;levels[l]++;Array.Clear(levels,l+1,31-l);r.Wbs=l==0?levels[0].ToString():string.Join(".",levels.Take(l+1));}
         var expression=Calculation.Parse(prefs);
         foreach(var row in rows)Calculation.Apply(row,prefs,expression);
         return rows;
