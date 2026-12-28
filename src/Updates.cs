@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    internal const string VersionText="1.0.20";
+    internal const string VersionText="1.0.21";
     const string Repo="https://github.com/Oracooll/OrclGANTT";
     static string Releases=>Path.Combine(L.Home,"Releases");
     static string Active=>Path.Combine(L.Home,"active.txt");
@@ -37,6 +37,39 @@ public partial class MainWindow
         var pick=f.Pick("OrclGANTT",L.Tr("Default"),[L.Tr("Default"),..list]);
         f.ShowForm(()=>{var choice=(string)pick.SelectedValue;File.WriteAllText(Active,Version.TryParse(choice,out var v)?v.ToString():"");});
     }
+    internal static string ReleaseDescription(JsonElement root)
+    {
+        string? text=root.TryGetProperty("body",out var body)&&body.ValueKind==JsonValueKind.String?body.GetString()?.Trim():null;
+        if(string.IsNullOrEmpty(text))return L.T("No release notes were provided.","Няма описание за тази версия.");
+        if(text.Length<=6000)return text;
+        int end=char.IsHighSurrogate(text[5999])?5999:6000;
+        return text[..end]+L.T("\n… See GitHub for the complete notes.","\n… Пълното описание е в GitHub.");
+    }
+    internal static (string Url,string Hash,long Size) ReleaseAsset(JsonElement root,Version version)
+    {
+        string name=$"OrclGANTT-{version}-win-x64.zip";
+        string url=Repo+"/releases/download/v"+version+"/"+name;
+        var asset=root.GetProperty("assets").EnumerateArray().Single(a=>a.GetProperty("name").GetString()==name);
+        var digest=asset.GetProperty("digest").GetString();
+        long size=asset.GetProperty("size").GetInt64();
+        if(size<=0||asset.GetProperty("browser_download_url").GetString()!=url||digest==null||
+            !digest.StartsWith("sha256:",StringComparison.Ordinal)||digest.Length!=71||!digest.Skip(7).All(Uri.IsHexDigit))
+            throw new InvalidDataException(L.T("Invalid release package.","Невалиден пакет за обновяване."));
+        return (url,digest,size);
+    }
+    internal Form UpdateForm(Version version,long size,string description)
+    {
+        var f=new Form(this,"Updates"){Width=Math.Min(620,SystemParameters.WorkArea.Width*.92)};
+        f.Hint(L.T("Installed","Инсталирана")+"   "+VersionText+"     →     "+L.T("Available","Налична")+"   "+version+
+            $"     ·     {size/1048576d:0.0} MiB");
+        f.Add(new System.Windows.Controls.TextBox{Text=description,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
+            VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto,Padding=new Thickness(10),
+            Height=Math.Min(235,SystemParameters.WorkArea.Height*.36)});
+        f.Hint(Repo);
+        f.Buttons((L.Tr("Cancel"),f.Close),(L.T("Update to ","Обнови до ")+version,()=>f.DialogResult=true));
+        f.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;f.Close();}};
+        return f;
+    }
     async void UpdateCheck()
     {
         if(busy)return;
@@ -50,21 +83,20 @@ public partial class MainWindow
             using var data=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var root=data.RootElement;var v=Version.Parse(root.GetProperty("tag_name").GetString()!.TrimStart('v'));
             if(v<=Version.Parse(VersionText)){MessageBox.Show(this,L.T("You have the latest version.","Използвате най-новата версия.")+" "+VersionText);return;}
-            if(MessageBox.Show(this,L.T("Download and switch to ","Изтегляне и преминаване към ")+v+"?\n"+Repo,L.Tr("Updates"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            var (url,digest,size)=ReleaseAsset(root,v);
+            if(UpdateForm(v,size,ReleaseDescription(root)).ShowDialog()!=true)return;
             if(!Installed(v))
             {
-                string name=$"OrclGANTT-{v}-win-x64.zip";
-                var asset=root.GetProperty("assets").EnumerateArray().Single(a=>a.GetProperty("name").GetString()==name);
-                var digest=asset.GetProperty("digest").GetString()??throw new InvalidDataException();
-                string url=Repo+"/releases/download/v"+v+"/"+name;
-                if(asset.GetProperty("browser_download_url").GetString()!=url)throw new InvalidDataException();
                 Directory.CreateDirectory(Releases);
                 string temp=Path.Combine(Releases,Guid.NewGuid().ToString("N"));
                 try
                 {
                     Status.Text=L.T("Downloading ","Изтегляне ")+v;
                     await using(var stream=await Client.GetStreamAsync(url))
-                    await using(var dest=File.Create(temp))await stream.CopyToAsync(dest);
+                    await using(var dest=File.Create(temp)){
+                        await stream.CopyToAsync(dest);
+                        if(dest.Length!=size)throw new InvalidDataException(L.T("Unexpected download size.","Неочакван размер на изтегления файл."));
+                    }
                     await System.Threading.Tasks.Task.Run(()=>Unpack(temp,digest,Folder(v)));
                 }
                 finally{if(File.Exists(temp))File.Delete(temp);}

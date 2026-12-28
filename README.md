@@ -228,3 +228,7 @@ Use Ctrl+F to search visible tasks or the entire project. F3 repeats the search 
 ## 1.0.20 · Go to date
 
 Choose View → Go to date or right-click the timescale to center a day in the chart. Only dates in the chart range can be selected.
+
+## 1.0.21 · Preview updates
+
+Check the installed version, release notes and download size before confirming an update. Close or press Escape to cancel.

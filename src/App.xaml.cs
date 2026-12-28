@@ -326,6 +326,37 @@ public partial class App:Application
         }
         Capture("empty");
         {
+            var testVersion=new Version(1,0,100);
+            var fakeDigest="sha256:"+new string('a',64);
+            var expectedUrl="https://github.com/Oracooll/OrclGANTT/releases/download/v1.0.100/OrclGANTT-1.0.100-win-x64.zip";
+            System.Text.Json.JsonElement Package(string link,string hash,long bytes)=>System.Text.Json.JsonSerializer.SerializeToElement(new{
+                assets=new[]{new{name="OrclGANTT-1.0.100-win-x64.zip",browser_download_url=link,digest=hash,size=bytes}}});
+            var validPackage=Package(expectedUrl,fakeDigest,57000000);
+            Check(OrclGANTT.MainWindow.ReleaseAsset(validPackage,testVersion).Size==57000000,"Update package size");
+            Check(OrclGANTT.MainWindow.ReleaseDescription(validPackage).Length>5,"Missing release notes");
+            var longBody=System.Text.Json.JsonSerializer.SerializeToElement(new{body=new string('Я',7000)});
+            Check(OrclGANTT.MainWindow.ReleaseDescription(longBody).Length<6100,"Long release notes bounded");
+            foreach(var badAsset in new[]{Package(expectedUrl+"x",fakeDigest,5),Package(expectedUrl,"sha256:0",5),Package(expectedUrl,fakeDigest,0)}){
+                try{OrclGANTT.MainWindow.ReleaseAsset(badAsset,testVersion);throw new Exception("Invalid release accepted");}
+                catch(InvalidDataException){Log("PASS Invalid release rejected");}
+            }
+            foreach(bool language in new[]{false,true}){
+                L.Bg=language;
+                var dialog=w.UpdateForm(testVersion,57000000,L.T("New navigation commands","Нови команди за навигация"));
+                dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.Left=-10000;dialog.Top=-10000;dialog.ShowInTaskbar=false;
+                dialog.Loaded+=(_,_)=>dialog.Dispatcher.BeginInvoke(new Action(()=>{
+                    dialog.UpdateLayout();
+                    var shot=new RenderTargetBitmap((int)dialog.ActualWidth,(int)dialog.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    shot.Render(dialog);
+                    var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));
+                    using var output=File.Create(language?"update-bg.png":"update-en.png");png.Save(output);
+                    dialog.Close();
+                }));
+                Check(dialog.ShowDialog()!=true,"Closing update preview cancels "+language);
+            }
+            L.Bg=false;
+        }
+        {
             string backupPath=Directory.GetFiles(dir,"*.bak").Single();
             var oldPlan=w.Plan.Current;
             w.OpenBackup(backupPath,_=>false);
