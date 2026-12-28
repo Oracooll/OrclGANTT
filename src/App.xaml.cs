@@ -532,6 +532,20 @@ public partial class App:Application
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
         w.Pages().WritePdf("schedule-test.pdf");
         Check(File.ReadAllBytes("schedule-test.pdf").Length>5000,"PDF export");
+        {
+            var pdfStart=w.Plan.Rows.Min(r=>r.Start);
+            var a3Pages=w.Pages(new PrintSettings(true,pdfStart,pdfStart.AddDays(28),2));
+            Check(a3Pages.PageCount>=2&&a3Pages.PageCount%2==0,"A3 two pages wide");
+            a3Pages.WritePdf("schedule-a3.pdf");
+            Check(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes("schedule-a3.pdf")).Contains("/MediaBox [0 0 1191 842]"),"Landscape A3 media box");
+            using var pagePreview=a3Pages.GetPage(0);
+            var pageImage=new RenderTargetBitmap(1200,848,96,96,PixelFormats.Pbgra32);
+            pageImage.Render(pagePreview.Visual);
+            var pageEncoder=new PngBitmapEncoder();pageEncoder.Frames.Add(BitmapFrame.Create(pageImage));
+            using(var pageFile=File.Create("a3-preview.png"))pageEncoder.Save(pageFile);
+            try{w.Pages(new PrintSettings(false,pdfStart,pdfStart.AddDays(-1)));throw new Exception("Reversed range accepted");}
+            catch(FormatException){Log("PASS Invalid print period rejected");}
+        }
         w.Zoom(4);Capture("quarters");w.Zoom(10);Capture("months");w.Zoom(28);Capture("days");
         w.Reset(demo,null,true,Prefs.Fresh() with{Zoom=28,Critical=true});
         w.Tools.SelectedIndex=2;Capture("project-grid");

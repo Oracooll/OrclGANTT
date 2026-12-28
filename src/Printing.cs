@@ -12,12 +12,40 @@ using Microsoft.Win32;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    internal Sheets Pages()=>new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),VisibleJobs().ToArray(),
-        Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,Header(v.Key),v.Width)).ToArray(),Plan.Settings);
+    internal Sheets Pages(PrintSettings? print=null)=>new(path==null?L.Tr("Gantt Chart"):Path.GetFileNameWithoutExtension(path),VisibleJobs().ToArray(),
+        Fields.Parse(Plan.Settings.Columns).Select(v=>(v.Key,Header(v.Key),v.Width)).ToArray(),Plan.Settings,print);
+    void PreviewPages(Sheets pages)
+    {
+        int index=0;
+        var f=new Form(this,L.T("Print preview","Преглед преди печат")){Width=Math.Min(970,SystemParameters.WorkArea.Width*.92)};
+        var image=new Image{Height=Math.Min(580,SystemParameters.WorkArea.Height*.68),Stretch=Stretch.Uniform};
+        f.Add(image);
+        void Draw(int next)
+        {
+            index=Math.Clamp(next,0,pages.PageCount-1);
+            using var page=pages.GetPage(index);
+            var bitmap=new RenderTargetBitmap(1200,848,96,96,PixelFormats.Pbgra32);
+            bitmap.Render(page.Visual);image.Source=bitmap;
+            f.Title=L.T("Preview","Преглед")+$"   {index+1} / {pages.PageCount}";
+        }
+        f.Buttons(("◀",()=>Draw(index-1)),("▶",()=>Draw(index+1)),(L.T("Close","Затвори"),f.Close));
+        Draw(0);f.ShowDialog();
+    }
     void Output(bool pdf)
     {
         if(!VisibleJobs().Any())return;
-        var pages=Pages();
+        var setup=new Form(this,L.T("Page setup","Настройка на страницата"));
+        var paper=setup.Pick(L.T("Paper","Хартия"),"A4",["A4","A3"]);
+        var from=setup.Field(L.T("From","От"),new DatePicker());
+        var to=setup.Field(L.T("Through","До включително"),new DatePicker());
+        var width=setup.Text(L.T("Pages wide (0 = auto)","Страници по ширина (0 = авто)"),"0");
+        var legend=setup.Check(L.T("Legend","Легенда"),true);
+        setup.Hint(L.T("Leave dates blank for the whole chart. Task columns repeat on each page. The range clips the timeline only.",
+            "Оставете датите празни за целия график. Колоните се повтарят на всяка страница. Периодът ограничава само диаграмата."));
+        Sheets Create()=>Pages(new PrintSettings((string)paper.SelectedValue=="A3",from.SelectedDate,to.SelectedDate,int.Parse(width.Text),legend.IsChecked==true));
+        setup.Buttons((L.T("Preview","Преглед"),()=>Run(()=>PreviewPages(Create()))));
+        Sheets? pages=null;setup.ShowForm(()=>pages=Create());
+        if(setup.DialogResult!=true||pages==null)return;
         if(pages.PageCount>20&&MessageBox.Show(this,pages.PageCount+L.T(" pages at current scale. Continue?"," страници в текущия мащаб. Продължаване?"),L.Tr("Output"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         if(pdf)
         {
@@ -30,13 +58,17 @@ public partial class MainWindow
         else
         {
             var dialog=new PrintDialog();
-            if(dialog.PrintQueue!=null)dialog.PrintTicket.PageOrientation=System.Printing.PageOrientation.Landscape;
+            if(dialog.PrintQueue!=null){
+                dialog.PrintTicket.PageOrientation=System.Printing.PageOrientation.Landscape;
+                dialog.PrintTicket.PageMediaSize=new System.Printing.PageMediaSize(pages.Settings.A3?System.Printing.PageMediaSizeName.ISOA3:System.Printing.PageMediaSizeName.ISOA4);
+            }
             if(dialog.ShowDialog()!=true)return;
             pages.PageSize=new Size(dialog.PrintableAreaWidth,dialog.PrintableAreaHeight);
             dialog.PrintDocument(pages,"OrclGANTT");
         }
     }
 }
+internal record PrintSettings(bool A3=false,DateTime? From=null,DateTime? To=null,int Across=0,bool Legend=true);
 internal sealed class Sheets:DocumentPaginator
 {
     const int W=1200,H=848;
@@ -46,8 +78,13 @@ internal sealed class Sheets:DocumentPaginator
     readonly int across,perPage;
     readonly double gridWidth,scale,tileWidth,start;
     readonly DateTime origin;
-    public Sheets(string title,Row[] rows,(string Key,string Header,int Width)[] columns,Prefs prefs)
+    readonly Prefs prefsForPrint;
+    internal PrintSettings Settings {get;}
+    public Sheets(string title,Row[] rows,(string Key,string Header,int Width)[] columns,Prefs prefs,PrintSettings? settings=null)
     {
+        Settings=settings??new();prefsForPrint=prefs;
+        if(Settings.Across is <0 or >100||Settings.From>Settings.To)
+            throw new FormatException(L.T("Check date order and page width (0–100).","Проверете реда на датите и броя страници (0–100)."));
         this.title=title;this.rows=rows;this.columns=columns;
         origin=Strip.Origin;
         gridWidth=columns.Sum(c=>c.Width)+44;
@@ -63,9 +100,12 @@ internal sealed class Sheets:DocumentPaginator
             start=Math.Floor(start/(tick*prefs.Zoom))*tick*prefs.Zoom;
         }
         double end=(rows.Max(Schedule.Last)-origin).Days*prefs.Zoom+prefs.Zoom+(prefs.Right=="None"?20:220);
+        if(Settings.From is DateTime from)start=Math.Max(0,(from.Date-origin).TotalDays*prefs.Zoom);
+        if(Settings.To is DateTime to)end=((to.Date-origin).TotalDays+1)*prefs.Zoom;
         double span=end-start;
-        across=Math.Max(1,(int)Math.Ceiling(span/(available*1.35)));
-        tileWidth=Math.Max(available,Math.Ceiling(span/across));
+        if(span<=0)throw new FormatException(L.T("The period is outside the chart.","Периодът е извън диаграмата."));
+        across=Settings.Across>0?Settings.Across:Math.Max(1,(int)Math.Ceiling(span/(available*1.35)));
+        tileWidth=Settings.From!=null||Settings.To!=null||Settings.Across>0?span/across:Math.Max(available,Math.Ceiling(span/across));
         perPage=(int)((H-186)/Strip.Size);
         PageCount=across*((rows.Length+perPage-1)/perPage);
         if(PageCount>500)throw new InvalidOperationException(L.T("Over 500 pages. Zoom out or filter first.","Над 500 страници. Намалете мащаба или филтрирайте."));
@@ -94,7 +134,16 @@ internal sealed class Sheets:DocumentPaginator
             dc.DrawText(ft,new Point(x,y));
         }
         Text(title,32,24,790,23,true);Text("OrclGANTT  /  "+MainWindow.VersionText,985,28,185,16,true);
-        Text(rows.Min(r=>r.Start).ToString("dd.MM.yyyy")+" – "+rows.Max(r=>r.Finish).ToString("dd.MM.yyyy"),32,55,600);
+        Text((Settings.From??rows.Min(r=>r.Start)).ToString("dd.MM.yyyy")+" – "+(Settings.To??rows.Max(r=>r.Finish)).ToString("dd.MM.yyyy"),32,55,420);
+        if(Settings.Legend){
+            void Key(double x,Brush colour,string label){
+                dc.DrawRectangle(colour,null,new Rect(x,56,24,9));Text(label,x+30,52,135);
+            }
+            Key(480,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Bar)),L.Tr("Bar"));
+            Key(650,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Done)),L.Tr("Progress"));
+            Key(820,new SolidColorBrush((Color)ColorConverter.ConvertFromString(prefsForPrint.Diamond)),L.Tr("Milestone"));
+            Key(990,Brushes.SlateGray,L.Tr("Baseline"));
+        }
         double boundary=32+gridWidth*scale,available=W-32-boundary;
         void Line(Row? row,double y,double h)
         {
@@ -109,9 +158,9 @@ internal sealed class Sheets:DocumentPaginator
                 x+=c.Width;
             }
             dc.Pop();dc.Pop();
-            dc.PushClip(new RectangleGeometry(new Rect(boundary,y,available,h)));
+            dc.PushClip(new RectangleGeometry(new Rect(boundary,y,Math.Min(available,tileWidth),h)));
             dc.PushTransform(new TranslateTransform(boundary,y));
-            dc.PushTransform(new ScaleTransform(available/tileWidth,1));
+            dc.PushTransform(new ScaleTransform(Math.Min(1,available/tileWidth),1));
             dc.PushTransform(new TranslateTransform(-offset,0));
             var strip=new Strip{Item=row,PrintOffset=offset};
             strip.Measure(new Size(offset+tileWidth,h));strip.Arrange(new Rect(0,0,offset+tileWidth,h));
@@ -147,10 +196,11 @@ internal sealed class Sheets:DocumentPaginator
                     var raw=new byte[W*H*12];rgb.CopyPixels(raw,6*W,0);
                     using var buffer=new MemoryStream();
                     using(var z=new ZLibStream(buffer,CompressionLevel.Fastest,true))z.Write(raw);
-                    Obj();Put($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im {4+3*i} 0 R >> >> /Contents {5+3*i} 0 R >>\nendobj\n");
+                    int pw=Settings.A3?1191:842,ph=Settings.A3?842:595;
+                    Obj();Put($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw} {ph}] /Resources << /XObject << /Im {4+3*i} 0 R >> >> /Contents {5+3*i} 0 R >>\nendobj\n");
                     Obj();Put($"<< /Type /XObject /Subtype /Image /Width {W*2} /Height {H*2} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {buffer.Length} >>\nstream\n");
                     buffer.Position=0;buffer.CopyTo(file);Put("\nendstream\nendobj\n");
-                    const string draw="q 842 0 0 595 0 0 cm /Im Do Q\n";
+                    string draw=$"q {pw} 0 0 {ph} 0 0 cm /Im Do Q\n";
                     Obj();Put($"<< /Length {draw.Length} >>\nstream\n"+draw+"endstream\nendobj\n");
                 }
                 long xref=file.Position;

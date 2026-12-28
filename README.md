@@ -196,3 +196,7 @@ Use Working time to define several intervals per day. Weekday rules and date exc
 ## 1.0.12 · Progress lines and hourly variance
 
 Set a status date to compare progress, add hourly variance columns and filter delayed tasks. Time variance is elapsed clock time and needs an hourly baseline. New clock baselines and variance columns require 1.0.12 or newer.
+
+## 1.0.13 · Page setup and print preview
+
+Preview pages before printing or exporting to PDF. Choose A3 or A4, a date range, a legend and a horizontal page count. The date range clips the chart only. The PDF contains raster pages. Physical printer margins depend on the driver.
