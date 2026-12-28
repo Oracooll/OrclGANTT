@@ -115,9 +115,14 @@ public partial class MainWindow
         if(f.DialogResult==true)RevealMatch(result());
     }
     string columnKey="";
+    sealed class StyleRule(Prefs settings):IValueConverter
+    {
+        public object Convert(object value,Type type,object parameter,CultureInfo culture)=>value is Row r?settings.StyleKey(r):"";
+        public object ConvertBack(object value,Type type,object parameter,CultureInfo culture)=>Binding.DoNothing;
+    }
     void SetupColumns()
     {
-        var key=System.Text.Json.JsonSerializer.Serialize(new{Plan.Settings.Columns,Plan.Settings.Titles,Plan.Settings.ColumnTitles,Plan.Settings.Alignments,Plan.Settings.SummaryText,Plan.Settings.MilestoneText});
+        var key=System.Text.Json.JsonSerializer.Serialize(new{Plan.Settings.Columns,Plan.Settings.Titles,Plan.Settings.ColumnTitles,Plan.Settings.Alignments,Plan.Settings.SummaryText,Plan.Settings.MilestoneText,Plan.Settings.Emphasis,Plan.Settings.HighlightText});
         if(columnKey==key)return;
         columnKey=key;
         Table.FrozenColumnCount=0;
@@ -128,8 +133,9 @@ public partial class MainWindow
             var c=new DataGridTextColumn{Header=ColumnTitle(field.Key),SortMemberPath=field.Key,Binding=new Binding("["+field.Key+"]"){Mode=BindingMode.OneWay},Width=field.Width,MinWidth=36,MaxWidth=600};
             var style=new Style(typeof(TextBlock),Table.TryFindResource(typeof(TextBlock)) as Style);
             style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,Enum.Parse<TextAlignment>(Plan.Settings.Alignment(field.Key))));
-            foreach(var (kind,format) in new[]{("Summary",Plan.Settings.SummaryText),("Milestone",Plan.Settings.MilestoneText)}){
-                var trigger=new DataTrigger{Binding=new Binding(nameof(Row.TextKind)),Value=kind};
+            var rule=new Binding{Converter=new StyleRule(Plan.Settings)};
+            foreach(var (kind,format) in new[]{("Summary",Plan.Settings.SummaryText),("Milestone",Plan.Settings.MilestoneText),("Highlight",Plan.Settings.HighlightText)}){
+                var trigger=new DataTrigger{Binding=rule,Value=kind};
                 trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,(Brush)new BrushConverter().ConvertFromString(format.Colour)!));
                 if(format.Bold)trigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.SemiBold));
                 style.Triggers.Add(trigger);

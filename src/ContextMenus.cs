@@ -431,10 +431,16 @@ public partial class MainWindow
         var bold=f.Check(L.T("Bold summaries","Удебелени обобщения"),s.SummaryText.Bold);
         var milestone=f.Text("Milestone",s.MilestoneText.Colour);
         var strong=f.Check(L.T("Bold milestones","Удебелени етапи"),s.MilestoneText.Bold);
+        string[] labels=[L.T("Off","Изключено"),L.T("Critical tasks","Критични задачи"),L.Tr("Missed deadline"),L.Tr("Overdue"),L.Tr("Delayed"),L.T("Completed tasks","Завършени задачи")];
+        var condition=f.Pick(L.T("Highlight","Открояване"),labels[Array.IndexOf(Prefs.EmphasisRules,s.Emphasis)],labels);
+        var accent=f.Text(L.T("Highlight colour","Цвят за открояване"),s.HighlightText.Colour);
+        var thick=f.Check(L.T("Bold highlights","Удебелено открояване"),s.HighlightText.Bold);
+        f.Hint(L.T("Highlighting overrides milestone text and skips summaries.","Открояването замества стила на етапите и пропуска обобщенията."));
         f.Hint(L.T("Use #RRGGBB text colours for the table and printout. Bar labels are separate.",
             "Цветове на текста в таблицата и при печат във формат #RRGGBB. Надписите по лентите се настройват отделно."));
         apply=()=>{
-            var next=s with{SummaryText=new(summary.Text.Trim(),bold.IsChecked==true),MilestoneText=new(milestone.Text.Trim(),strong.IsChecked==true)};
+            var next=s with{SummaryText=new(summary.Text.Trim(),bold.IsChecked==true),MilestoneText=new(milestone.Text.Trim(),strong.IsChecked==true),
+                Emphasis=Prefs.EmphasisRules[condition.SelectedIndex],HighlightText=new(accent.Text.Trim(),thick.IsChecked==true)};
             next.Validate();if(next!=s)Configure(next);
         };
         return f;

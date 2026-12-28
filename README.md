@@ -480,3 +480,7 @@ Adjust the centre label automatically for light and dark bar fills or force blac
 ## 1.0.83 · Task text styles
 
 Set individual text colours and bold formatting for summaries and milestones from a column header. Printing and automatic column sizing use the selected styles.
+
+## 1.0.84 · Conditional task text
+
+Highlight critical, overdue, delayed or completed tasks or missed deadlines in the table and printout. Other tasks remain visible and summaries keep their style.

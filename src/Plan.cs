@@ -88,7 +88,18 @@ public record Prefs
     public string GridColour {get;init;}="#CBD6E1";
     public TaskTextStyle SummaryText {get;init;}=new("#183350",true);
     public TaskTextStyle MilestoneText {get;init;}=new();
-    internal TaskTextStyle? RowStyle(Row row)=>row.TextKind switch{"Summary"=>SummaryText,"Milestone"=>MilestoneText,_=>null};
+    public string Emphasis {get;init;}="Off";
+    public TaskTextStyle HighlightText {get;init;}=new("#AA2844",true);
+    internal static readonly string[] EmphasisRules=["Off","Critical","Missed deadline","Overdue","Delayed","Complete"];
+    internal string StyleKey(Row row)
+    {
+        if(row.Id==0||row.Summary)return row.TextKind;
+        var highlight=Emphasis switch{
+            "Critical"=>row.Critical,"Missed deadline"=>row.Missed,"Overdue"=>row.State=="Overdue",
+            "Delayed"=>row.Delayed,"Complete"=>row.Job.Progress==100,_=>false};
+        return highlight?"Highlight":row.TextKind;
+    }
+    internal TaskTextStyle? RowStyle(Row row)=>StyleKey(row) switch{"Summary"=>SummaryText,"Milestone"=>MilestoneText,"Highlight"=>HighlightText,_=>null};
     public int Height {get;init;}=18;
     public int RowSize {get;init;}=38;
     public int Zoom {get;init;}=28;
@@ -133,7 +144,9 @@ public record Prefs
         if(BaselineHeight is <1 or >5)throw new FormatException(L.T("Baseline thickness must be 1–5 px.","Дебелината на базовия план трябва да е 1–5 px."));
         if(DeadlineMarkers is not ("All" or "Missed" or "Hidden"))throw new FormatException(L.T("Invalid deadline markers.","Невалидни маркери за срокове."));
         if(!RowLines&&!ColumnLines&&!CalendarLines)throw new FormatException(L.T("Select a line type or turn off grid lines.","Изберете вид линия или изключете мрежата."));
-        if(SummaryText==null||MilestoneText==null)throw new FormatException(L.T("Invalid text style.","Невалиден стил на текста."));
+        if(SummaryText==null||MilestoneText==null||!EmphasisRules.Contains(Emphasis)||HighlightText?.Colour==null||
+            !System.Text.RegularExpressions.Regex.IsMatch(HighlightText.Colour,"^#[a-fA-F0-9]{6}$"))
+            throw new FormatException(L.T("Invalid text style.","Невалиден стил на текста."));
         foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour,TodayColour,ProgressColour,BaselineColour,DeadlineColour,MissedColour,GridColour,SummaryText.Colour,MilestoneText.Colour})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
         if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))

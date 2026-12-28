@@ -1225,6 +1225,19 @@ public partial class App:Application
                 Capture("grid-styles");
                 w.Pages(new(Across:1)).WritePdf("schedule-grid-styles.pdf");
                 Check(new FileInfo("schedule-grid-styles.pdf").Length>5000,"Styled table PDF");
+                var conditional=w.TaskTextForm(out var applyRule);
+                Walk([conditional]).OfType<ComboBox>().Single().SelectedIndex=5;applyRule();conditional.Close();
+                var highlighted=w.Plan.Settings;
+                Check(highlighted.Emphasis=="Complete"&&highlighted.RowStyle(w.Plan.Rows[1])==highlighted.HighlightText,"Completed task emphasis");
+                Check(highlighted.RowStyle(w.Plan.Rows[0])==highlighted.SummaryText&&highlighted.RowStyle(w.Plan.Rows[4])==highlighted.MilestoneText,"Preserve other task styles");
+                var lateMarker=w.Plan.Rows[4] with{Job=w.Plan.Jobs[4] with{Deadline=w.Plan.Rows[4].Finish.AddDays(-1)}};
+                Check((highlighted with{Emphasis="Missed deadline"}).StyleKey(lateMarker)=="Highlight","Missed milestone takes priority");
+                Check(highlighted.StyleKey((Row)w.Table.Items[demo.Length])=="","Skip blank input when highlighting");
+                Capture("grid-emphasis");
+                Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+                Check(Store.Load(db).Settings.Emphasis=="Complete","Conditional formatting persists");
+                w.Commit(1,"Progress","25");
+                Check(highlighted.StyleKey(w.Plan.Rows[1])=="","Emphasis follows progress edit");
                 w.Reset(demo,null,true,new Prefs{RowLines=false,ColumnLines=false});
                 Check(w.Table.GridLinesVisibility==DataGridGridLinesVisibility.None&&w.Chart.GridLinesVisibility==DataGridGridLinesVisibility.Vertical,"Calendar intervals alone");
                 try{(gridPrefs with{RowLines=false,ColumnLines=false}).Validate();throw new Exception("Empty grid");}catch(FormatException){Log("PASS Empty grid selection rejected");}
