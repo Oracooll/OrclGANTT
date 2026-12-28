@@ -317,7 +317,8 @@ sealed class Store(string path,bool create) : DbContext
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
-    public static void Write(string path,Job[] jobs,Prefs? settings=null)
+    public static void Write(string path,Job[] jobs,Prefs? settings=null)=>WriteChecked(path,jobs,settings,false,null);
+    internal static void WriteChecked(string path,Job[] jobs,Prefs? settings,bool protect,string? expected)
     {
         settings??=new(); Calendar.Calculate(jobs,settings);
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -331,7 +332,13 @@ sealed class Store(string path,bool create) : DbContext
                 db.SaveChanges();
             }
             Read(temp);
-            File.Move(temp,path,true);
+            if(!protect)File.Move(temp,path,true);
+            else if(expected==null)File.Move(temp,path,false);
+            else{
+                if(Recovery.Stamp(path)!=expected)throw new IOException(L.T("File changed during save. Please retry.","Файлът се промени по време на записа. Опитайте отново."));
+                var backup=path+"."+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"."+Guid.NewGuid().ToString("N")[..8]+".bak";
+                File.Replace(temp,path,backup);
+            }
         }
         finally {if(File.Exists(temp))File.Delete(temp);}
     }

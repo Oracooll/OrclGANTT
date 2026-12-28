@@ -161,10 +161,12 @@ public partial class MainWindow:Window
     }
     internal void Reset(Job[] jobs,string? file,bool clean,Prefs? prefs=null)
     {
-        Plan.Set(jobs,true,prefs);query=new();path=file;saved=clean?Plan.Current:null;Tools.SelectedIndex=1;Refresh(0);if(jobs.Length==0)Scroll((DefaultStart-Strip.Origin).Days*Strip.Zoom-20);else Scroll((Plan.Rows.Min(r=>r.Start)-Strip.Origin).Days*Strip.Zoom-(Plan.Settings.Left switch{"None"=>Strip.Zoom==10?70:Strip.Zoom==28?28:40,"ID"=>70,_=>180}));
+        Plan.Set(jobs,true,prefs);ClearRecovery();diskStamp=null;
+        query=new();path=file;saved=clean?Plan.Current:null;Tools.SelectedIndex=1;Refresh(0);if(jobs.Length==0)Scroll((DefaultStart-Strip.Origin).Days*Strip.Zoom-20);else Scroll((Plan.Rows.Min(r=>r.Start)-Strip.Origin).Days*Strip.Zoom-(Plan.Settings.Left switch{"None"=>Strip.Zoom==10?70:Strip.Zoom==28?28:40,"ID"=>70,_=>180}));
     }
     bool Save(bool copy)
     {
+        while(true){
         string? dest=path;
         if(copy||dest==null)
         {
@@ -173,7 +175,17 @@ public partial class MainWindow:Window
             dest=dialog.FileName;
         }
         if(!dest.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase))throw new IOException(L.T("Use the .ogantt extension.","Използвайте разширение .ogantt."));
-        Store.Write(dest,Plan.Jobs,Plan.Settings);path=dest;saved=Plan.Current;UpdateCaption();return true;
+        var stamp=Recovery.Stamp(dest);
+        if(string.Equals(path,dest,StringComparison.OrdinalIgnoreCase)&&diskStamp!=stamp){
+            var answer=MessageBox.Show(this,L.T("File changed outside this window. Yes saves a separate copy. No replaces the file with a backup. Cancel keeps editing.",
+                "Файлът е променен извън този прозорец. „Да“ записва отделно копие. „Не“ заменя файла с резервно копие на предходния. „Отказ“ връща към редактиране."),
+                L.T("Save conflict","Конфликт при запис"),MessageBoxButton.YesNoCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel);
+            if(answer==MessageBoxResult.Cancel)return false;
+            if(answer==MessageBoxResult.Yes){copy=true;continue;}
+        }
+        Store.WriteChecked(dest,Plan.Jobs,Plan.Settings,true,stamp);path=dest;diskStamp=Recovery.Stamp(dest);
+        saved=Plan.Current;ClearRecovery();UpdateCaption();return true;
+        }
     }
     async void Open()
     {
@@ -183,10 +195,12 @@ public partial class MainWindow:Window
             string file=dialog.FileName;
             bool native=file.EndsWith(".ogantt",StringComparison.OrdinalIgnoreCase);
             busy=true;IsEnabled=false;Cursor=Cursors.Wait;Status.Text=L.T("Opening schedule…","Зареждане…");
+            var openedStamp=native?Recovery.Stamp(file):null;
             var (jobs,report)=await System.Threading.Tasks.Task.Run(()=>native?(Store.Load(file),""):Exchange.Review(file));
             IsEnabled=true;Cursor=null;
             if(!native&&!ConfirmExchange(L.T("Import a copy","Импортиране на копие"),report))return;
             Reset(jobs.Jobs,native?file:null,native,jobs.Settings);
+            diskStamp=openedStamp;
         }catch(Exception e){Error(e);}
         finally{busy=false;IsEnabled=true;Cursor=null;UpdateCaption();}
     }

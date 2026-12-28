@@ -204,3 +204,7 @@ Preview pages before printing or exporting to PDF. Choose A3 or A4, a date range
 ## 1.0.14 · MPP and XML exchange reports
 
 Review recalculated dates, skipped links and calendar limitations before accepting an import or exporting XML. Only the interactive workflow shows the report. The comparison covers start and finish dates, not exact times. MPP is read-only.
+
+## 1.0.15 · Recovery and save conflicts
+
+Recover unsaved work on startup and choose how to handle external edits. Replacing an existing project keeps a backup. Local snapshots run every 30 seconds for committed edits in %LOCALAPPDATA%/OrclGANTT/Recovery. Restore a backup by copying the adjacent .bak file to a new .ogantt name. Backups and recovered copies are retained until manually removed.

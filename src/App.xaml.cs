@@ -22,7 +22,7 @@ public partial class App:Application
         }
         if(!e.Args.Contains("--audit")){
             try{if(!e.Args.Contains("--selected")&&OrclGANTT.MainWindow.Forward()){Shutdown();return;}}catch(Exception ex){MessageBox.Show(ex.Message);}
-            new MainWindow().Show();return;
+            var window=new MainWindow();window.Show();window.EnableRecovery();return;
         }
         L.Bg=false;
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
@@ -174,6 +174,24 @@ public partial class App:Application
         p.Delete(2);Check(p.Rows[2].Links=="2","Renumber");p.Back(false);Check(p.Jobs==jobs,"Undo");p.Back(true);Check(p.Rows.Length==7,"Redo");
         string dir=Directory.CreateTempSubdirectory("OrclAudit").FullName;
         string db=Path.Combine(dir,"test.ogantt"),xml=Path.Combine(dir,"test.xml");
+        {
+            string recoveryFile;
+            using(var session=new Recovery(dir)){
+                session.Capture(new(jobs,new()));recoveryFile=session.FileName;
+                try{using var collision=Recovery.Lock(recoveryFile);throw new Exception("Recovery not locked");}
+                catch(IOException){Log("PASS Live recovery excluded");}
+            }
+            using var next=Recovery.Lock(recoveryFile);
+            Check(Store.Load(recoveryFile).Jobs.Length==jobs.Length,"Restore interrupted work");
+            string? stamp=Recovery.Stamp(recoveryFile);
+            Store.WriteChecked(recoveryFile,[],new(),true,stamp);
+            Check(Recovery.Stamp(Directory.GetFiles(dir,"*.bak").Single())==stamp,"Backup previous bytes");
+            try{Store.WriteChecked(recoveryFile,jobs,new(),true,stamp);throw new Exception("Conflict ignored");}
+            catch(IOException){Check(Store.Read(recoveryFile).Length==0,"External change protected");}
+            string damaged=Path.Combine(dir,"damaged.ogantt");File.WriteAllText(damaged,"corrupt");
+            bool rejected=false;try{Store.Load(damaged);}catch{rejected=true;}
+            Check(rejected&&File.ReadAllText(damaged)=="corrupt","Corrupt recovery retained");
+        }
         Store.Write(db,[]);Store.Write(db,jobs);
         {
             var exportCsv=Path.Combine(dir,"report.csv");
