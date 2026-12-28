@@ -400,3 +400,7 @@ Set or explicitly remove a deadline on selected tasks without moving scheduled d
 ## 1.0.63 · Compare finish dates with deadlines
 
 Show calendar days early or late using the actual finish when available and the scheduled finish otherwise. Projects using Deadline variance require version 1.0.63 or later.
+
+## 1.0.64 · Review deadlines in a dedicated table
+
+Choose the deadline table in Reports or the column menu to compare deadlines, variance, finish dates and progress. Saving with this table requires version 1.0.63 or later to reopen the project.

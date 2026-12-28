@@ -110,7 +110,7 @@ public partial class MainWindow
         void GridMenu()
         {
             Commands(menu,"Columns","Custom fields","Filter & sort","Clear view");
-            Commands(Sub(L.T("Tables","Таблици")),"Schedule table","Tracking table","Cost table");
+            Commands(Sub(L.T("Tables","Таблици")),"Schedule table","Tracking table","Deadline table","Cost table");
         }
         var key=column?.SortMemberPath??"";
         if(heading&&!chart)

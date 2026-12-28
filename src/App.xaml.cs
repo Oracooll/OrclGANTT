@@ -844,6 +844,16 @@ public partial class App:Application
             Capture("deadline-column");
             w.Pages(new(Across:1)).WritePdf("schedule-deadlines.pdf");
             Check(new FileInfo("schedule-deadlines.pdf").Length>5000,"Deadline column PDF");
+            w.ApplyView(new(Status:"Missed deadline"));
+            var beforeTable=w.Plan.Current;
+            var tablesMenu=w.BuildMenu(false,true,w.Table.Columns[1],null,false,0).Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.T("Tables","Таблици")));
+            var deadlinePreset=tablesMenu.Items.OfType<MenuItem>().Single(m=>Equals(m.Header,L.Tr("Deadline table")));
+            deadlinePreset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(w.Table.Columns.Skip(1).Select(c=>c.SortMemberPath).SequenceEqual(new[]{"Name","Deadline","Deadline variance","Finish","Actual finish","Progress"}),"Deadline table field order");
+            Check(w.Table.Items.Count==1&&ReferenceEquals(w.Plan.Jobs,beforeTable.Jobs),"Deadline table preserves filter and task data");
+            deadlinePreset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            w.Plan.Back(false);
+            Check(ReferenceEquals(beforeTable,w.Plan.Current),"Undo deadline table and skip duplicate preset");
         }
         w.Reset(Enumerable.Range(1,80).Select(i=>J(i==80?new string('Ж',120):"Test",1)).ToArray(),null,true);
         {

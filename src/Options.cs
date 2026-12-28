@@ -267,6 +267,7 @@ public static class L
         ["Details"]="Детайли",
         ["Update tasks"]="Обнови задачи",
         ["Schedule table"]="Срокове",
+        ["Deadline table"]="Крайни срокове",
         ["Tracking table"]="Изпълнение",
         ["Cost table"]="Разходи",
         ["Tables"]="Таблици",

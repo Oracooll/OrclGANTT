@@ -65,7 +65,7 @@ public partial class MainWindow
         Group(Tracking,"Schedule",("Working time",0xE823,WorkingTime));
         Group(Projects,"Automation",("Check project",0xE73E,InspectPlan));
         Group(Reports,"Report",("Statistics",0xE9D2,Stats),("Group by",0xE8A1,Grouped),("Network",0xE8CE,Network),("Calendar view",0xE787,MonthView));
-        Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Cost table",0xE8A1,()=>Preset(2)));
+        Group(Reports,"Tables",("Tracking table",0xE9D5,()=>Preset(0)),("Schedule table",0xE823,()=>Preset(1)),("Deadline table",0xE787,()=>Preset(3)),("Cost table",0xE8A1,()=>Preset(2)));
         Group(Files,"Templates",("Save template",0xE74E,()=>ProjectTemplate(true)),("From template",0xE8DA,()=>ProjectTemplate(false)),("Copy project",0xE8C8,Append));
     }
     DateTime DefaultStart=>Plan.Settings.ProjectStart??(Plan.Rows.Length==0?DateTime.Today:Plan.Rows.Min(r=>r.Start));
@@ -174,8 +174,9 @@ public partial class MainWindow
         string columns=id switch{
             0=>"Name:164,Progress:50,Expected:86,Status:104,Remaining:90,Actual start:112,Actual finish:112",
             1=>"Name:164,Start:85,Finish:85,Slack:64,Free slack:110,Late start:96,Late finish:96,Deadline:99,Successors:125",
+            3=>"Name:152,Deadline:106,Deadline variance:162,Finish:86,Actual finish:128,Progress:56",
             _=>"Name:196,Fixed cost:126,Actual cost:126,Baseline cost:126,Cost variance:126,Progress:54"};
-        Configure(Plan.Settings with{Columns=columns});
+        if(Plan.Settings.Columns!=columns)Configure(Plan.Settings with{Columns=columns});
     }
     void ProjectTemplate(bool save)
     {
