@@ -24,6 +24,12 @@ public partial class Strip
             3=>(21,"Quarter"),_=>(28,"Quarter")};
     }
     internal static bool Weekend(DateTime d)=>d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    internal static string? DayShade(Prefs settings,WorkWeek calendar,DateTime date,int step)
+    {
+        if(step!=1||!settings.Shade||settings.ShadeAlpha==0)return null;
+        if(Weekend(date)||calendar.Public(date)!=null)return $"#{settings.ShadeAlpha:X2}{settings.WeekendColour[1..]}";
+        return calendar.Working(date)?null:"#26DD912B";
+    }
     void PaintCalendar(DrawingContext dc,CultureInfo culture,double dpi)
     {
         var s=Settings;var (step,tier)=Tiers(s);
@@ -79,8 +85,8 @@ public partial class Strip
         {
             var date=Origin.AddDays(i);int days=step==0?DateTime.DaysInMonth(date.Year,date.Month)-date.Day+1:step;
             double x=i*Zoom,end=x+days*Zoom;
-            if(step==1&&s.Shade&&(Weekend(date)||week.Public(date)!=null||!week.Working(date)))
-                dc.DrawRectangle(ColorOf(Weekend(date)||week.Public(date)!=null?"#305D8FB7":"#26DD912B"),null,new Rect(x,lower,Zoom,ActualHeight-lower));
+            if(DayShade(s,week,date,step) is string tint)
+                dc.DrawRectangle(ColorOf(tint),null,new Rect(x,lower,Zoom,ActualHeight-lower));
             if(head&&!hour){
                 string title=step==0?date.ToString("MMM",culture):days==1?date.ToString("dd"):tier=="Quarter"||date.Month!=date.AddDays(days-1).Month?date.ToString("dd.MM"):date.ToString("dd")+"–"+date.AddDays(days-1).ToString("dd");
                 Label(title,x,end,2);

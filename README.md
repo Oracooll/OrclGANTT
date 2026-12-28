@@ -348,3 +348,7 @@ Copy the individual colour and labels from a task and paste them onto one or mor
 ## 1.0.50 · Choose milestone symbols
 
 Choose diamonds, circles or squares for project milestones in Bar styles. The print legend follows the symbol. Existing projects default to diamonds. Older versions can discard this setting on save.
+
+## 1.0.51 · Set weekend and holiday shading
+
+Set the colour and intensity of weekends and public holidays in the daily Gantt view. The setting is saved in each project. Older versions can discard it on save.

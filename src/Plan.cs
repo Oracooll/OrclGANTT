@@ -62,6 +62,8 @@ public record Prefs
     public bool Links {get;init;}=true;
     public bool Baseline {get;init;}=true;
     public bool Shade {get;init;}=true;
+    public string WeekendColour {get;init;}="#5D8FB7";
+    public int ShadeAlpha {get;init;}=48;
     public bool Grid {get;init;}=true;
     public int Height {get;init;}=18;
     public int RowSize {get;init;}=38;
@@ -83,7 +85,8 @@ public record Prefs
         if(GroupDays is <0 or >31||MiddleTier is not ("Auto" or "Week" or "Month" or "Quarter")||Slot is <0 or >10||Threshold is <0 or >1000||StatusDate?.Year is <1900 or >9800||Target?.Year is <1900 or >9800||Week.Length!=7||!Week.Contains('1')||Week.Any(x=>x!='1'&&x!='0')||Zoom is <2 or >720||ScaleMode=="Hourly"&&Zoom<360||ScaleMode!="Hourly"&&Zoom>48||FirstDay is <0 or >6||Titles.Length!=4||Titles.Any(string.IsNullOrWhiteSpace)||Titles.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4||ScaleMode is not ("Auto" or "Monthly" or "Weekly" or "Daily" or "Hourly")
            ||Height is <10 or >30||RowSize<Height+14||RowSize>80||Holidays.Length>10000)
             throw new InvalidDataException(L.T("Invalid calendar or dimensions.","Невалиден календар или размери."));
-        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond})
+        if(ShadeAlpha is <0 or >128)throw new FormatException(L.T("Use shading intensity 0–128.","Задайте наситеност от 0 до 128."));
+        foreach(string value in new[]{Bar,Done,Arrow,Summary,CriticalColor,Diamond,WeekendColour})
             if(!System.Text.RegularExpressions.Regex.IsMatch(value,"^#[a-fA-F0-9]{6}$"))throw new FormatException(L.T("Use #RRGGBB colours.","Използвайте цветове #RRGGBB."));
         if(Shape is not ("Square" or "Rounded")||new[]{Left,Right,Above,Below,Center}.Any(k=>k!="None"&&k!="ID"&&!Fields.All.Contains(k)))
             throw new InvalidDataException(L.T("Invalid view template.","Невалиден шаблон."));

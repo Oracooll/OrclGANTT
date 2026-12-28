@@ -368,6 +368,8 @@ public partial class MainWindow
         f.Hint(L.T("Colours in #RRGGBB, e.g. #287DC4","Цветове в #RRGGBB, напр. #287DC4"));
         var bar=f.Text("Bar",s.Bar);var done=f.Text("Progress",s.Done);var critical=f.Text("Critical",s.CriticalColor);
         var summary=f.Text("Summary",s.Summary);var diamond=f.Text("Milestone",s.Diamond);var arrow=f.Text("Links",s.Arrow);
+        var weekend=f.Text(L.T("Weekends and holidays","Уикенди и празници"),s.WeekendColour);
+        var intensity=f.Text(L.T("Shade intensity (0–128)","Наситеност (0–128)"),s.ShadeAlpha.ToString());
         var shape=f.Pick("Shape",s.Shape,["Rounded","Square"]);
         string[] symbols=[L.T("◆  Diamond","◆  Ромб"),L.T("●  Circle","●  Кръг"),L.T("■  Square","■  Квадрат")];
         string[] keys=["Diamond","Circle","Square"];
@@ -379,6 +381,7 @@ public partial class MainWindow
         apply=()=>Configure(s with{MilestoneShape=keys[symbol.SelectedIndex],Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
             Above=(string)above.SelectedValue,Below=(string)below.SelectedValue,Bar=bar.Text.Trim(),Done=done.Text.Trim(),CriticalColor=critical.Text.Trim(),
             Summary=summary.Text.Trim(),Diamond=diamond.Text.Trim(),Arrow=arrow.Text.Trim(),Shape=(string)shape.SelectedValue,
+            WeekendColour=weekend.Text.Trim(),ShadeAlpha=int.Parse(intensity.Text),
             Height=int.Parse(height.Text),RowSize=Math.Max(int.Parse(size.Text),int.Parse(height.Text)+14),Links=links.IsChecked==true,
             Baseline=baseline.IsChecked==true,Shade=shade.IsChecked==true,Grid=grid.IsChecked==true,Today=today.IsChecked==true});
         return f;

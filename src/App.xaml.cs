@@ -960,8 +960,18 @@ public partial class App:Application
             Check(w.Plan.Settings.MilestoneShape=="Circle","Symbol style dialog");
             Capture("circle-milestones");
             Check(w.Legend.Text.Contains("●")&&!w.Legend.Text.Contains("◆"),"Screen legend matches milestone symbol");
-            w.Pages(new(Across:1)).WritePdf("circle-milestones.pdf");
-            Check(new FileInfo("circle-milestones.pdf").Length>5000,"PDF with milestone symbols");
+            w.Pages(new(Across:1)).WritePdf("schedule-circle-milestones.pdf");
+            Check(new FileInfo("schedule-circle-milestones.pdf").Length>5000,"PDF with milestone symbols");
+            var shadeSettings=new Prefs{Zoom=28,WeekendColour="#327D60",ShadeAlpha=80,PublicDays=[new(friday,"Test","Тест")]};
+            var shadeWeek=new WorkWeek(shadeSettings);
+            Check(Enumerable.Range(0,3).All(i=>Strip.DayShade(shadeSettings,shadeWeek,friday.AddDays(i),1)=="#50327D60"),"Holiday and weekend use project shade");
+            Check(Strip.DayShade(shadeSettings,shadeWeek,friday,7)==null&&Strip.DayShade(shadeSettings with{Shade=false},shadeWeek,friday,1)==null,"Grouped and disabled shading");
+            Check(Strip.DayShade(new Prefs(),shadeWeek,friday.AddDays(1),1)=="#305D8FB7","Legacy shade colour");
+            try{(shadeSettings with{ShadeAlpha=129}).Validate();throw new Exception("Invalid intensity accepted");}
+            catch(FormatException){Log("PASS Invalid shade intensity rejected");}
+            Store.Write(db,w.Plan.Jobs,shadeSettings);
+            Check(Store.Load(db).Settings.WeekendColour=="#327D60"&&Store.Load(db).Settings.ShadeAlpha==80,"Project shade persists");
+            w.Reset(demo,null,true,shadeSettings);Capture("weekend-shade");
             w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
         }
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
