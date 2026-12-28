@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    internal const string VersionText="1.0.25";
+    internal const string VersionText="1.0.26";
     const string Repo="https://github.com/Oracooll/OrclGANTT";
     static string Releases=>Path.Combine(L.Home,"Releases");
     static string Active=>Path.Combine(L.Home,"active.txt");
@@ -113,6 +113,23 @@ public partial class MainWindow
         stream.Position=0;string staging=output+"-"+Guid.NewGuid().ToString("N");
         ZipFile.ExtractToDirectory(stream,staging);
         if(!File.Exists(Path.Combine(staging,"OrclGANTT.exe"))||!File.Exists(Path.Combine(staging,"OrclGANTT.dll")))throw new InvalidDataException();
-        Directory.Move(staging,output);
+        FinishInstall(staging,output,Directory.Move,System.Threading.Thread.Sleep);
+    }
+    internal static void FinishInstall(string staging,string output,Action<string,string> move,Action<int> wait)
+    {
+        int[] delays=[150,350,750,1500];
+        for(int attempt=0;;attempt++){
+            if(Directory.Exists(output)||File.Exists(output))
+                throw new IOException(L.T("Installation folder already exists. Nothing was replaced.",
+                    "Папката за инсталиране вече съществува. Нищо не е заменено."));
+            try{move(staging,output);return;}
+            catch(Exception e)when(e is UnauthorizedAccessException||e is IOException&&
+                    (e.HResult&0xffff) is 5 or 32 or 33){
+                if(attempt==delays.Length||!Directory.Exists(staging))
+                    throw new IOException(L.T("Windows blocked the update. Close programs using the installation folder and retry. The current version is unchanged.",
+                        "Windows блокира обновяването. Затворете програмите, които използват папката, и опитайте отново. Текущата версия е запазена."));
+                wait(delays[attempt]);
+            }
+        }
     }
 }

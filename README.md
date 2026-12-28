@@ -248,3 +248,7 @@ Fit schedule now reserves space for side labels and progress outside short bars.
 ## 1.0.25 · Fit selected tasks
 
 Use View → Fit selection or the context menu to zoom to a single task or several selected rows. Other rows stay visible.
+
+## 1.0.26 · Retry temporary update locks
+
+When Windows briefly locks an extracted update, the installer retries the final folder move up to four times. This applies to subsequent updates initiated from this version.

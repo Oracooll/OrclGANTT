@@ -796,6 +796,31 @@ public partial class App:Application
         var payload=Directory.CreateDirectory(Path.Combine(dir,"payload")).FullName;
         foreach(string file in new[]{"OrclGANTT.exe","OrclGANTT.dll"})File.WriteAllText(Path.Combine(payload,file),"test");
         string archive=Path.Combine(dir,"release.zip"),output=Path.Combine(dir,"extracted");
+        {
+            string staged=Directory.CreateDirectory(Path.Combine(dir,"retry-stage")).FullName;
+            string destination=Path.Combine(dir,"retry-target");
+            int calls=0,waited=0;
+            OrclGANTT.MainWindow.FinishInstall(staged,destination,(from,to)=>{
+                if(++calls==1)throw new UnauthorizedAccessException();
+                if(calls==2)throw new IOException("Sharing violation",unchecked((int)0x80070020));
+                Directory.Move(from,to);
+            },ms=>waited+=ms);
+            Check(calls==3&&waited==500&&Directory.Exists(destination),"Temporary install lock recovered");
+            try{
+                OrclGANTT.MainWindow.FinishInstall(destination,destination,(_,_)=>calls++,_=>waited++);
+                throw new Exception("Occupied folder accepted");
+            }catch(IOException){Check(calls==3&&waited==500,"Existing installation left intact");}
+            calls=0;waited=0;
+            try{
+                OrclGANTT.MainWindow.FinishInstall(destination,staged,(_,_)=>{calls++;throw new UnauthorizedAccessException();},ms=>waited+=ms);
+                throw new Exception("Permanent lock ignored");
+            }catch(IOException){Check(calls==5&&waited==2750&&Directory.Exists(destination)&&!Directory.Exists(staged),"Bounded install retries");}
+            calls=0;
+            try{
+                OrclGANTT.MainWindow.FinishInstall(destination,staged,(_,_)=>{calls++;throw new IOException("Unrelated failure");},_=>throw new Exception("Unexpected wait"));
+                throw new Exception("Unrelated failure ignored");
+            }catch(IOException){Check(calls==1,"Unrelated errors fail immediately");}
+        }
         System.IO.Compression.ZipFile.CreateFromDirectory(payload,archive);
         try{OrclGANTT.MainWindow.Unpack(archive,"sha256:0000",output);throw new Exception("Hash not checked");}
         catch(InvalidDataException){Check(!Directory.Exists(output),"Reject incorrect digest");}
