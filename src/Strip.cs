@@ -6,6 +6,15 @@ namespace OrclGANTT;
 public partial class Strip:FrameworkElement
 {
     public static DateTime Origin;
+    internal static void DrawMilestone(DrawingContext dc,Brush fill,string symbol,double x,double y)
+    {
+        if(symbol=="Circle")dc.DrawEllipse(fill,null,new Point(x,y),6,6);
+        else if(symbol=="Square")dc.DrawRectangle(fill,null,new Rect(x-6,y-6,12,12));
+        else{
+            dc.PushTransform(new RotateTransform(45,x,y));
+            dc.DrawRectangle(fill,null,new Rect(x-5,y-5,10,10));dc.Pop();
+        }
+    }
     public static int Zoom=>Settings.Zoom;
     static Prefs Settings=new();
     static WorkWeek week=new(Settings);
@@ -185,8 +194,7 @@ public partial class Strip:FrameworkElement
         }
         else if(r.Job.Days==0)
         {
-            dc.PushTransform(new RotateTransform(45,center,mid));
-            dc.DrawRectangle(fill,null,new Rect(center-5,mid-5,10,10));dc.Pop();
+            DrawMilestone(dc,fill,s.MilestoneShape,center,mid);
         }
         else
         {

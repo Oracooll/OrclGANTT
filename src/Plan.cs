@@ -67,9 +67,12 @@ public record Prefs
     public int RowSize {get;init;}=38;
     public int Zoom {get;init;}=28;
     public string Shape {get;init;}="Rounded";
+    public string MilestoneShape {get;init;}="Diamond";
     public string Columns {get;init;}="Name:176,Days:50,Start:86,Finish:86,Progress:58,Links:90";
     public void Validate()
     {
+        if(MilestoneShape is not ("Diamond" or "Circle" or "Square"))
+            throw new FormatException(L.T("Invalid milestone symbol.","Невалиден символ за етап."));
         if(Alignments==null||Alignments.Any(p=>!Fields.All.Contains(p.Key)||p.Value is not ("Left" or "Center" or "Right")))
             throw new FormatException(L.T("Invalid column alignment.","Невалидно подравняване на колона."));
         if(ColumnTitles==null||ColumnTitles.Any(p=>!Fields.All.Contains(p.Key)||string.IsNullOrWhiteSpace(p.Value)||p.Value.Length>80||p.Value.Any(char.IsControl)))

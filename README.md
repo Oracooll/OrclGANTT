@@ -344,3 +344,7 @@ Edit all five label positions for selected tasks together while preserving indiv
 ## 1.0.49 · Copy and paste bar formatting
 
 Copy the individual colour and labels from a task and paste them onto one or more bars in the same project. The system clipboard and schedule data stay unchanged.
+
+## 1.0.50 · Choose milestone symbols
+
+Choose diamonds, circles or squares for project milestones in Bar styles. The print legend follows the symbol. Existing projects default to diamonds. Older versions can discard this setting on save.

@@ -944,6 +944,26 @@ public partial class App:Application
         w.Table.SelectedItems.Add(w.Plan.Rows[3]);w.DeleteSelection();
         Check(w.Plan.Rows.Length==7&&w.Plan.Rows[2].Links=="2","Multi-row delete and link repair");
         w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});w.Width=1320;w.Height=790;Capture("overview");
+        {
+            Check(w.Plan.Settings.MilestoneShape=="Diamond","Default milestone diamond");
+            try{(new Prefs{MilestoneShape="Unknown"}).Validate();throw new Exception("Bad symbol accepted");}
+            catch(FormatException){Log("PASS Invalid milestone symbol rejected");}
+            foreach(var symbol in new[]{"Diamond","Circle","Square"}){
+                var testSymbol=new DrawingVisual();
+                using(var drawSymbol=testSymbol.RenderOpen())Strip.DrawMilestone(drawSymbol,Brushes.Black,symbol,10,10);
+                Check(testSymbol.ContentBounds.Width is >=12 and <15&&testSymbol.ContentBounds.Height is >=12 and <15,"Milestone bounds "+symbol);
+            }
+            w.Reset(demo,null,true,new Prefs{Zoom=10,MilestoneShape="Circle"});
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Settings.MilestoneShape=="Circle","Milestone symbol persists");
+            var styleForm=w.StylesForm(out var applyStyle);applyStyle();styleForm.Close();
+            Check(w.Plan.Settings.MilestoneShape=="Circle","Symbol style dialog");
+            Capture("circle-milestones");
+            Check(w.Legend.Text.Contains("●")&&!w.Legend.Text.Contains("◆"),"Screen legend matches milestone symbol");
+            w.Pages(new(Across:1)).WritePdf("circle-milestones.pdf");
+            Check(new FileInfo("circle-milestones.pdf").Length>5000,"PDF with milestone symbols");
+            w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
+        }
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);
         w.Pages().WritePdf("schedule-test.pdf");
         Check(File.ReadAllBytes("schedule-test.pdf").Length>5000,"PDF export");

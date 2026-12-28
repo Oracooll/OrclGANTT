@@ -358,7 +358,8 @@ public class Form:Window
 }
 public partial class MainWindow
 {
-    void Styles()
+    void Styles(){var f=StylesForm(out var apply);f.ShowForm(apply);}
+    internal Form StylesForm(out Action apply)
     {
         var s=Plan.Settings;var f=new Form(this,"Bar styles");
         string[] labels=["None","ID",..Fields.All];
@@ -368,15 +369,19 @@ public partial class MainWindow
         var bar=f.Text("Bar",s.Bar);var done=f.Text("Progress",s.Done);var critical=f.Text("Critical",s.CriticalColor);
         var summary=f.Text("Summary",s.Summary);var diamond=f.Text("Milestone",s.Diamond);var arrow=f.Text("Links",s.Arrow);
         var shape=f.Pick("Shape",s.Shape,["Rounded","Square"]);
+        string[] symbols=[L.T("◆  Diamond","◆  Ромб"),L.T("●  Circle","●  Кръг"),L.T("■  Square","■  Квадрат")];
+        string[] keys=["Diamond","Circle","Square"];
+        var symbol=f.Pick(L.T("Milestone symbol","Символ за етап"),symbols[Array.IndexOf(keys,s.MilestoneShape)],symbols);
         var height=f.Text("Bar height",s.Height.ToString());var size=f.Text("Row height",s.RowSize.ToString());
         var links=f.Check("Show links",s.Links);var baseline=f.Check("Show baseline",s.Baseline);
         var shade=f.Check("Weekends",s.Shade);var grid=f.Check("Grid lines",s.Grid);var today=f.Check("Today line",s.Today);
         f.Hint(L.T("Bar 10–30 px. Row up to 80 px. Extra space for labels is added automatically.","Лента 10–30 px. Ред до 80 px. Пространството за надписи се добавя автоматично."));
-        f.ShowForm(()=>Configure(s with{Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
+        apply=()=>Configure(s with{MilestoneShape=keys[symbol.SelectedIndex],Left=(string)left.SelectedValue,Center=(string)mid.SelectedValue,Right=(string)right.SelectedValue,
             Above=(string)above.SelectedValue,Below=(string)below.SelectedValue,Bar=bar.Text.Trim(),Done=done.Text.Trim(),CriticalColor=critical.Text.Trim(),
             Summary=summary.Text.Trim(),Diamond=diamond.Text.Trim(),Arrow=arrow.Text.Trim(),Shape=(string)shape.SelectedValue,
             Height=int.Parse(height.Text),RowSize=Math.Max(int.Parse(size.Text),int.Parse(height.Text)+14),Links=links.IsChecked==true,
-            Baseline=baseline.IsChecked==true,Shade=shade.IsChecked==true,Grid=grid.IsChecked==true,Today=today.IsChecked==true}));
+            Baseline=baseline.IsChecked==true,Shade=shade.IsChecked==true,Grid=grid.IsChecked==true,Today=today.IsChecked==true});
+        return f;
     }
     void WorkCalendar()
     {
