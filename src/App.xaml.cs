@@ -469,6 +469,16 @@ public partial class App:Application
                 var testRows=new[]{new Row(1,J("AA",2),friday,friday),new Row(2,J("AAA",12) with{Notes="X"},friday,friday)};
                 var exactDays=new Query(Field:"Days",Term:"2",From:friday,Sort:"Name",Desc:true){Exact=true};
                 var twoKeys=new Query(Sort:"Start"){Then="Days",ThenDesc=true};
+                var january=new DateTime(2026,1,31);
+                var numericRows=new[]{
+                    testRows[0] with{LateStart=january,LateFinish=january,ReferenceCost=2m,SlackMinutes=120,FreeMinutes=120,Job=testRows[0].Job with{Cost=4m,BaseStart=friday.AddDays(2)}},
+                    testRows[1] with{LateStart=january.AddDays(1),LateFinish=january.AddDays(1),ReferenceCost=12m,SlackMinutes=720,FreeMinutes=720,Job=testRows[1].Job with{Cost=24m,BaseStart=friday.AddDays(12)}}};
+                foreach(string sortKey in new[]{"Remaining","Late start","Late finish","Baseline cost","Cost variance","Hours","Free hours","Slack hours","Start variance"}){
+                    int firstId=sortKey=="Start variance"?2:1;
+                    Check(new Query(Sort:sortKey).Show(numericRows.Reverse().ToArray()).First().Id==firstId&&
+                        (twoKeys with{Then=sortKey}).Show(numericRows).Last().Id==firstId,"Typed sorting "+sortKey);
+                }
+                Check(new Query(Sort:"Baseline cost").Show([numericRows[0],testRows[1]]).First().Id==2,"Missing baseline stays blank");
                 Check(twoKeys.Show(testRows).First().Id==2,"Sort ties numerically descending");
                 Check((twoKeys with{ThenDesc=false}).Show(testRows).First().Id==1,"Independent secondary direction");
                 Check(twoKeys.WithoutSort()==new Query()&&(twoKeys with{Term="AA"}).WithoutFilters()==twoKeys,"Clear two sort keys independently of filters");

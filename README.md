@@ -316,3 +316,7 @@ Keep the current task order when clearing filters, or restore ID order without l
 ## 1.0.42 · Sort tasks by two fields
 
 Choose a second field and direction to break ties within each summary task. For example, sort by start date and then by duration in descending order.
+
+## 1.0.43 · Correct date and number sorting
+
+Remaining days, late dates, costs, hours and variances now sort by their values in both sort fields. For example, 2 remaining days precede 12 in ascending order.

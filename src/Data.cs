@@ -44,7 +44,14 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
             "Delayed"=>r.Delayed,"Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
         object? key(Row r,string field)=>field switch{"ID" or "WBS"=>r.Id,"Days"=>r.Job.Days,"Start"=>r.Start,"Finish"=>r.Finish,
-            "Deadline"=>r.Job.Deadline,"Fixed cost"=>r.Job.Cost,"Expected"=>r.Expected,"Free slack"=>r.FreeSlack,"Actual start"=>r.Job.ActualStart,"Actual finish"=>r.Job.ActualFinish,"Progress"=>r.Job.Progress,"Number"=>r.Job.Number,"Slack"=>r.Slack,"Baseline start"=>r.Job.BaseStart,
+            "Deadline"=>r.Job.Deadline,"Fixed cost"=>r.Job.Cost,"Expected"=>r.Summary?null:r.Expected,"Free slack"=>r.Summary?null:r.FreeSlack,"Actual start"=>r.Job.ActualStart,"Actual finish"=>r.Job.ActualFinish,"Progress"=>r.Job.Progress,"Number"=>r.Job.Number,"Slack"=>r.Summary?null:r.Slack,"Baseline start"=>r.Job.BaseStart,
+            "Late start"=>r.Summary?null:r.LateStart,"Late finish"=>r.Summary?null:r.LateFinish,
+            "Remaining"=>r.Summary?null:Math.Ceiling(r.Job.Days*(100-r.Job.Progress)/100d),
+            "Hours"=>r.Summary?null:Shifts.Hours(r.Job),
+            "Free hours"=>r.Summary?null:r.FreeMinutes??r.FreeSlack*r.Job.ShiftMinutes,
+            "Slack hours"=>r.Summary?null:r.SlackMinutes??r.Slack*r.Job.ShiftMinutes,
+            "Baseline cost"=>r.ReferenceCost,"Cost variance"=>r.Job.Cost-r.ReferenceCost,
+            "Start variance"=>(r.Start-r.Job.BaseStart)?.Days,
             "Start variance (h)"=>r.StartDelta,"Finish variance (h)"=>r.FinishDelta,
             "Baseline finish"=>r.Job.BaseFinish,"Variance"=>(r.Finish-r.Job.BaseFinish)?.Days,"Constraint date"=>r.Job.Limit,_=>r.Text(field)};
         var parent=new int[32];var children=new Dictionary<int,List<Row>>();
