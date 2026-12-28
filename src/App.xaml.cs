@@ -972,6 +972,21 @@ public partial class App:Application
             Store.Write(db,w.Plan.Jobs,shadeSettings);
             Check(Store.Load(db).Settings.WeekendColour=="#327D60"&&Store.Load(db).Settings.ShadeAlpha==80,"Project shade persists");
             w.Reset(demo,null,true,shadeSettings);Capture("weekend-shade");
+            var lineForm=w.DateLines(out var sameLines);sameLines();lineForm.Close();
+            Check(!w.Plan.CanUndo&&w.Plan.Settings.StatusDate==null,"Date lines keep unset status date");
+            var lineSettings=new Prefs{TodayColour="#114488",ProgressColour="#C64016",CurrentDate=w.Plan.Rows[1].Start,StatusDate=w.Plan.Rows[1].Start.AddDays(6)};
+            w.Reset(demo,null,true,lineSettings);
+            var lineDefaults=w.DateLines(out var resetLines);
+            var resetButton=Walk(new[]{(StackPanel)((ScrollViewer)lineDefaults.Content).Content}).OfType<Button>().Single();
+            resetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));resetLines();lineDefaults.Close();
+            Check(w.Plan.Settings.TodayColour=="#FF7F50"&&w.Plan.Settings.ProgressColour=="#800080","Default date line colours");
+            w.Plan.Back(false);
+            Check(w.Plan.Settings.ProgressColour=="#C64016"&&w.Plan.Settings.TodayColour=="#114488","Undo line style");
+            try{(lineSettings with{TodayColour="bad"}).Validate();throw new Exception("Invalid date line colour");}
+            catch(FormatException){Log("PASS Invalid date line colour rejected");}
+            Store.Write(db,w.Plan.Jobs,lineSettings);
+            Check(Store.Load(db).Settings.ProgressColour=="#C64016","Progress colour persists");
+            w.Reset(demo,null,true,lineSettings);Capture("date-line-styles");
             w.Reset(demo,null,true,new Prefs{Zoom=10,Critical=true});
         }
         w.Tools.SelectedIndex=4;w.Table.SelectedItems.Clear();w.Table.SelectedItems.Add(w.Plan.Rows[1]);w.Table.SelectedItems.Add(w.Plan.Rows[2]);

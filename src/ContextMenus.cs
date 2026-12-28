@@ -161,6 +161,7 @@ public partial class MainWindow
                 Add(L.Tr("Grid lines"),()=>Configure(Plan.Settings with{Grid=!Plan.Settings.Grid})).IsChecked=Plan.Settings.Grid;
                 Add(L.Tr("Weekends"),()=>Configure(Plan.Settings with{Shade=!Plan.Settings.Shade})).IsChecked=Plan.Settings.Shade;
                 Add(L.Tr("Today line"),()=>Configure(Plan.Settings with{Today=!Plan.Settings.Today})).IsChecked=Plan.Settings.Today;
+                Add(L.T("Date line styles…","Стил на линиите за дати…"),()=>{var form=DateLines(out var save);form.ShowForm(save);});
                 Commands(menu,"Show links","Show baseline","Critical path");
                 Line();Commands(menu,"Project start","Go to date","Go to task","Add task","Milestone");
             }
@@ -297,6 +298,24 @@ public partial class MainWindow
         form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Pauses=Schedule.ParseBreaks(breaks.Text)});Refresh(row.Id-1);});
     }
 
+    internal Form DateLines(out Action apply)
+    {
+        var s=Plan.Settings;
+        var f=new Form(this,L.T("Date line styles","Стил на линиите за дати"));
+        f.Hint(L.T("Current date","Текуща дата")+" · "+(s.CurrentDate??DateTime.Today).ToString("dd.MM.yyyy"));
+        var today=f.Check("Today line",s.Today);
+        var first=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),s.TodayColour);
+        f.Hint(L.Tr("Status date")+" · "+(s.StatusDate?.ToString("dd.MM.yyyy")??L.T("Not set","Не е зададена")));
+        var progress=f.Check("Progress line",s.ProgressLine);
+        var second=f.Text(L.T("Colour (#RRGGBB)","Цвят (#RRGGBB)"),s.ProgressColour);
+        if(s.StatusDate==null)f.Hint(L.T("Set a status date to display the progress line.","Задайте дата на отчета, за да се вижда отчетната линия."));
+        f.Buttons((L.T("Default colours","Стандартни цветове"),()=>{var defaults=new Prefs();first.Text=defaults.TodayColour;second.Text=defaults.ProgressColour;}));
+        apply=()=>{
+            var next=s with{Today=today.IsChecked==true,ProgressLine=progress.IsChecked==true,TodayColour=first.Text.Trim(),ProgressColour=second.Text.Trim()};
+            next.Validate();if(next!=s)Configure(next);
+        };
+        return f;
+    }
     internal Form BulkColour(out Action apply)
     {
         var selected=Selection();

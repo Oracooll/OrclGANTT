@@ -352,3 +352,7 @@ Choose diamonds, circles or squares for project milestones in Bar styles. The pr
 ## 1.0.51 · Set weekend and holiday shading
 
 Set the colour and intensity of weekends and public holidays in the daily Gantt view. The setting is saved in each project. Older versions can discard it on save.
+
+## 1.0.52 · Style date lines
+
+Right-click the chart background to set visibility and colours for the current date and progress lines. The progress line requires a status date. Older versions can discard custom colours on save.

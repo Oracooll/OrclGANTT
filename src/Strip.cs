@@ -145,11 +145,11 @@ public partial class Strip:FrameworkElement
         PaintCalendar(dc,culture,dpi);
         if(Item==null)return;
         double today=X(s.CurrentDate??DateTime.Today);
-        if(s.Today&&today>=0&&today<ActualWidth)dc.DrawRectangle(Brushes.Coral,null,new Rect(today,0,2,ActualHeight));
+        if(s.Today&&today>=0&&today<ActualWidth)dc.DrawRectangle(ColorOf(s.TodayColour),null,new Rect(today,0,2,ActualHeight));
         if(s.ProgressLine&&s.StatusDate is DateTime asOf&&X(asOf)>=0&&X(asOf)<ActualWidth)
         {
             double statusX=X(asOf)+Zoom;
-            var pen=new Pen(Brushes.Purple,1.5);
+            var pen=new Pen(ColorOf(s.ProgressColour),1.5);
             if(Item is Row {Id:>0,Summary:false} point&&point.Job.Progress<100&&point.Job.Progress!=point.Expected)
             {
                 double actual=point.ProgressAt is DateTime clock?X(clock):Begin(point)+(End(point)-Begin(point))*point.Job.Progress/100;
