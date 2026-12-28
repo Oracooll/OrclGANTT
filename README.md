@@ -176,3 +176,7 @@ Select the top-left cell of an existing task and press Ctrl+Shift+V. Review the 
 ## 1.0.7 · Move adjacent tasks and groups together
 
 Select adjacent tasks at the same outline level and drag a selected task name or bar vertically. Move up and Move down also move entire groups, keeping dependencies attached. Use Shift in the table or Ctrl to select. Clear filters and sorting first. Disjoint selections and drops inside a selected group are ignored. One Undo reverses the entire move.
+
+## 1.0.8 · Individual bar labels and colours
+
+Right-click a task and choose Format bar. Choose each of the five labels independently or restore the project style. Choose Default to follow the project setting or None to hide a label. Short bars move the centre label beside the bar. Projects with task-specific labels require 1.0.8 or later. Keep a backup for older versions.

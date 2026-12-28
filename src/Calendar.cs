@@ -51,7 +51,7 @@ public static class Calendar
                 j.Pauses.Length>100||j.Pauses.Any(p=>p.After<1||p.After>=j.Days||p.Gap is <1 or >10000)||
                 !j.Pauses.Select(p=>p.After).SequenceEqual(j.Pauses.Select(p=>p.After).Distinct().Order()))
                 throw new InvalidDataException(L.T("Check tracking, calendar and splits on task ","Проверете отчета, календара и прекъсванията на задача ")+(i+1));
-            if(string.IsNullOrWhiteSpace(j.Name)||j.Days is <0 or >10000||j.Progress is <0 or >100||j.Level is <0 or >30||
+            if(j.Labels is {IsValid:false}||string.IsNullOrWhiteSpace(j.Name)||j.Days is <0 or >10000||j.Progress is <0 or >100||j.Level is <0 or >30||
                j.Level>(i==0?0:jobs[i-1].Level+1)||j.Earliest.Year is <1900 or >9800||j.BaseStart?.Year is <1900 or >9800||j.BaseFinish?.Year is <1900 or >9800||j.BaseStart>j.BaseFinish||Math.Abs(((j.BaseStart??j.Earliest)-j.Earliest).Days)>36525||Math.Abs(((j.BaseFinish??j.Earliest)-j.Earliest).Days)>36525||j.After.Distinct().Count()!=j.After.Length||
                !j.Edges.Select(e=>e.Id).SequenceEqual(j.After)||j.Color!=""&&!System.Text.RegularExpressions.Regex.IsMatch(j.Color,"^#[0-9a-fA-F]{6}$"))
                 throw new InvalidDataException(L.T("Invalid task ","Невалидна задача ")+(i+1));

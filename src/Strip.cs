@@ -25,10 +25,13 @@ public partial class Strip:FrameworkElement
     static DateTime? DisplayEnd(Row r)=>r.ClockFinish??(Settings.ScaleMode=="Hourly"&&!r.Summary?r.Finish.AddMinutes(r.Job.ShiftStart+(r.Job.TailMinutes==0?r.Job.ShiftMinutes:r.Job.TailMinutes)):null);
     static double Begin(Row r)=>DisplayStart(r) is DateTime start?X(start)+(r.Job.Days==0?-7:0):X(r.Start)+(r.Job.Days==0?Zoom*.5-7:1);
     static double End(Row r)=>r.Job.Days==0?Begin(r)+14:DisplayEnd(r) is DateTime finish?Math.Max(Begin(r)+3,X(finish)):X(r.Finish)+Zoom-1;
-    public static double Size=>Math.Max(Settings.RowSize,Settings.Height+14+(Settings.Above!="None"?24:0)+(Settings.Below!="None"?24:0));
+    public static double Size {get;private set;}=38;
     public static void Layout(Prefs s,Row[] rows)
     {
         Settings=s;week=new(s);routes.Clear();spans.Clear();indices.Clear();brushes.Clear();
+        bool above=s.Above!="None"||rows.Any(r=>r.Job.LabelsFor(s).Above!="None");
+        bool below=s.Below!="None"||rows.Any(r=>r.Job.LabelsFor(s).Below!="None");
+        Size=Math.Max(s.RowSize,s.Height+14+(above?24:0)+(below?24:0));
         if(!s.Links)return;
         var index=rows.Select((r,i)=>(r.Id,i)).ToDictionary(t=>t.Id,t=>t.i);
         foreach(var pair in index)indices[pair.Key]=pair.Value;
@@ -121,7 +124,9 @@ public partial class Strip:FrameworkElement
             dc.DrawRectangle(Brushes.SlateGray,null,new Rect(X(bs),mid+h/2+2,Math.Max(3,X(bf)+Zoom-X(bs)),3));
 
         double width=Math.Max(3,right-left),center=left+width/2;
-        var fill=ColorOf(r.Summary?s.Summary:s.Critical&&r.Critical?s.CriticalColor:r.Job.Color!=""?r.Job.Color:r.Job.Days==0?s.Diamond:s.Bar);
+        var labels=r.Job.LabelsFor(s);
+        var fill=ColorOf(!r.Summary&&s.Critical&&r.Critical?s.CriticalColor:r.Job.Color!=""?r.Job.Color:r.Summary?s.Summary:r.Job.Days==0?s.Diamond:s.Bar);
+        bool outside=r.Summary||r.Job.Days==0;
         if(r.Summary)
         {
             dc.DrawRectangle(fill,null,new Rect(left,mid-3,width,6));
@@ -159,7 +164,9 @@ public partial class Strip:FrameworkElement
                 dc.DrawLine(new Pen(fill,2){DashStyle=DashStyles.Dot},new(x,mid),new(to,mid));
             }
             if(r.Breaks.Length>0){width=X(r.Breaks[0].From)-left;center=left+width/2;}
-            if(width>=26)Label(r.Text(s.Center),center,mid,1,Brushes.White,width-1);
+            var inside=r.Text(labels.Center);
+            outside=width<Math.Max(34,inside.Length*6+5);
+            if(!outside)Label(inside,center,mid,1,Brushes.White,width-1);
         }
         if(r.Job.Deadline is DateTime due)
         {
@@ -167,7 +174,10 @@ public partial class Strip:FrameworkElement
             dc.DrawLine(new Pen(marker,1.5),new(x,1),new(x,mid-h/2));
             dc.DrawLine(new Pen(marker,2),new(x-4,2),new(x,7));dc.DrawLine(new Pen(marker,2),new(x+4,2),new(x,7));
         }
-        Label(r.Text(s.Left),left-12,mid,2,mask:true);Label(r.Text(s.Right),right+12,mid,mask:true);
-        Label(r.Text(s.Above),center,mid-h/2-9,1,mask:true);Label(r.Text(s.Below),center,mid+h/2+12,1,mask:true);
+        string suffix=r.Text(labels.Right),middle=r.Text(labels.Center);
+        if(outside&&middle!=""&&middle!=suffix&&(!r.Summary&&r.Job.Days>0||r.Job.Labels?.Center is not (null or "Default")))
+            suffix=suffix==""?middle:middle+"  ·  "+suffix;
+        Label(r.Text(labels.Left),left-12,mid,2,mask:true);Label(suffix,right+12,mid,mask:true);
+        Label(r.Text(labels.Above),center,mid-h/2-9,1,mask:true);Label(r.Text(labels.Below),center,mid+h/2+12,1,mask:true);
     }
 }

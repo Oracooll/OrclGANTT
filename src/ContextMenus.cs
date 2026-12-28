@@ -147,9 +147,9 @@ public partial class MainWindow
             {
                 Commands(menu,"Details","Working time");
                 Add(L.T("Split task…","Разделяне на задача…"),()=>SplitTask(row),null,row.Job.Days>1);
-                if(bar)Add(L.T("Bar colour…","Цвят на лентата…"),()=>BarColour(row));
             }else Commands(menu,"Fold");
         }else Commands(menu,"Bulk edit","Link chain");
+        if(single)Add(L.T("Format bar…","Формат на лентата…"),()=>BarColour(row));
         if(bar)Commands(menu,"Bar styles");
         else Commands(menu,"Go to task");
         Commands(menu,"Complete");
@@ -212,9 +212,27 @@ public partial class MainWindow
 
     void BarColour(Row row)
     {
-        var form=new Form(this,L.T("Bar colour","Цвят на лентата"));
+        var form=new Form(this,L.T("Format bar","Формат на лентата"));
+        var labels=row.Job.Labels??BarLabels.Default;
+        string[] fields=["Default","None","ID",..Fields.All];
+        form.Hint(row.Job.Name);
+        var left=form.Pick("Left",labels.Left,fields);
+        var center=form.Pick("Center",labels.Center,fields);
+        var right=form.Pick("Right",labels.Right,fields);
+        var above=form.Pick("Above",labels.Above,fields);
+        var below=form.Pick("Below",labels.Below,fields);
+        form.Hint(L.T("Default follows the project style. None hides a label. Text that cannot fit inside moves to the right.","„По подразбиране“ следва стила на проекта. „Без текст“ скрива надписа. Ако текстът не се побира в лентата, се показва вдясно."));
         var colour=form.Text(L.T("Colour (#RRGGBB), blank for default","Цвят (#RRGGBB), празно за стандартния"),row.Job.Color);
         if(Plan.Settings.Critical&&row.Critical)form.Hint(L.T("Critical path colour takes priority.","Цветът на критичния път е с предимство."));
-        form.ShowForm(()=>{Plan.Change(row.Id-1,row.Job with{Color=colour.Text.Trim()});Refresh(row.Id-1);});
+        form.Buttons((L.T("Reset bar","Върни общия стил"),()=>{
+            foreach(var field in new[]{left,center,right,above,below})field.SelectedValue="Default";
+            colour.Text="";
+        }));
+        form.ShowForm(()=>{
+            var selected=new BarLabels((string)left.SelectedValue,(string)center.SelectedValue,(string)right.SelectedValue,
+                (string)above.SelectedValue,(string)below.SelectedValue);
+            var changed=row.Job with{Color=colour.Text.Trim(),Labels=selected==BarLabels.Default?null:selected};
+            if(row.Job!=changed){Plan.Change(row.Id-1,changed);Refresh(row.Id-1);}
+        });
     }
 }

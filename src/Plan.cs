@@ -90,8 +90,18 @@ public record Edge(int Id,string Type="FS",int Lag=0,bool Percentage=false,bool 
         return new(int.Parse(m.Groups[1].Value),m.Groups[2].Success?m.Groups[2].Value:"FS",m.Groups[3].Success?int.Parse(m.Groups[3].Value):0,m.Groups[4].Value=="%",m.Groups[4].Value=="H");
     }
 }
+public record BarLabels(string Left,string Center,string Right,string Above,string Below)
+{
+    public static bool Valid(string? key)=>key is "Default" or "None" or "ID"||Fields.All.Contains(key);
+    public bool IsValid=>new[]{Left,Center,Right,Above,Below}.All(Valid);
+    public static readonly BarLabels Default=new("Default","Default","Default","Default","Default");
+    public BarLabels Resolve(Prefs s)=>new(Left=="Default"?s.Left:Left,Center=="Default"?s.Center:Center,
+        Right=="Default"?s.Right:Right,Above=="Default"?s.Above:Above,Below=="Default"?s.Below:Below);
+}
 public record Job(string Name,DateTime Earliest,int Days,int Progress,int[] After)
 {
+    public BarLabels? Labels {get;init;}
+    public BarLabels LabelsFor(Prefs settings)=>(Labels??BarLabels.Default).Resolve(settings);
     public DateTime? Deadline {get;init;}
     public DateTime? ActualStart {get;init;}
     public DateTime? ActualFinish {get;init;}
@@ -296,7 +306,7 @@ sealed class Store(string path,bool create) : DbContext
     {
         using var db=new Store(path,false);
         var data=db.Schedule.AsNoTracking().Single();
-        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=12=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
+        Project? p=data.Id switch{1=>new(JsonSerializer.Deserialize<Job[]>(data.Payload)!,new()),>=2 and <=13=>JsonSerializer.Deserialize<Project>(data.Payload),_=>null};
         if(p==null)throw new InvalidDataException(L.T("Unknown project version.","Непозната версия на проекта."));
         Calendar.Calculate(p.Jobs,p.Settings);return p;
     }
@@ -310,7 +320,7 @@ sealed class Store(string path,bool create) : DbContext
             {
                 db.Database.EnsureCreated();
                 db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE;");
-                db.Schedule.Add(new Entry{Id=12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
+                db.Schedule.Add(new Entry{Id=jobs.Any(j=>j.Labels!=null)?13:12,Payload=JsonSerializer.Serialize(new Project(jobs,settings))});
                 db.SaveChanges();
             }
             Read(temp);

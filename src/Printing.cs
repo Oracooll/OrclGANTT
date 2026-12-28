@@ -53,7 +53,7 @@ internal sealed class Sheets:DocumentPaginator
         gridWidth=columns.Sum(c=>c.Width)+44;
         scale=Math.Min(1,690/gridWidth);
         double available=W-64-gridWidth*scale;
-        int pad=prefs.Left=="None"?18:180;
+        int pad=rows.Any(r=>r.Job.Labels is {Left:not ("Default" or "None")})?250:prefs.Left=="None"?18:180;
         start=Math.Max(0,(rows.Min(Schedule.First)-origin).Days*prefs.Zoom-pad);
         var firstDate=origin.AddDays(Math.Floor(start/prefs.Zoom));
         if(prefs.ScaleMode=="Monthly")start=Math.Max(0,(new DateTime(firstDate.Year,firstDate.Month,1)-origin).Days*prefs.Zoom);

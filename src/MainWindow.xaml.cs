@@ -225,7 +225,8 @@ public partial class MainWindow:Window
         ChartTitle.Text=L.Tr("Gantt Chart")+(s.Hourly||rows.Any(r=>r.ClockStart!=null)?"  ·  "+L.Tr("Hourly"):"")+(query!=new Query()?$"  ·  {shown.Length}/{rows.Length}   "+L.Tr("Filter & sort"):"");
 
         var start=rows.Length==0?Plan.Settings.ProjectStart??DateTime.Today:rows.Min(Schedule.First);
-        Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6-s.FirstDay)%7-7*Math.Ceiling((s.Left switch{"None"=>18,"ID"=>70,_=>180})/(7d*s.Zoom)));
+        int pad=shown.Any(r=>r.Job.Labels is {Left:not ("Default" or "None")})?250:s.Left switch{"None"=>18,"ID"=>70,_=>180};
+        Strip.Origin=start.AddDays(-((int)start.DayOfWeek+6-s.FirstDay)%7-7*Math.Ceiling(pad/(7d*s.Zoom)));
         Strip.Layout(s,shown);
         int days=rows.Length==0?0:(rows.Max(Schedule.Last)-Strip.Origin).Days;
         double width=Math.Max(2000,(days+40)*Strip.Zoom+250);

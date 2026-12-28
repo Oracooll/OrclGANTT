@@ -330,7 +330,7 @@ public partial class App:Application
         var idMenu=w.BuildMenu(false,false,w.Table.Columns[0],targetRow,false,0);
         Check(!HasMenu(idMenu,"Edit cell")&&HasMenu(idMenu,"Delete"),"Row number menu");
         var barMenu=w.BuildMenu(true,false,w.Timeline,targetRow,true,90);
-        Check(HasMenu(barMenu,"Bar colour…")&&HasMenu(barMenu,"Bar styles"),"Bar menu");
+        Check(HasMenu(barMenu,"Format bar…")&&HasMenu(barMenu,"Bar styles"),"Bar menu");
         var fieldMenu=w.BuildMenu(true,false,w.Timeline,targetRow,false,90);
         Check(HasMenu(fieldMenu,"Grid lines")&&!HasMenu(fieldMenu,"Delete"),"Chart background menu");
         Check(HasMenu(w.BuildMenu(true,true,w.Timeline,null,false,90),"Timescale"),"Timescale menu");
@@ -410,6 +410,19 @@ public partial class App:Application
         Check(Strip.Tiers(new Prefs{Zoom=4})==(14,"Quarter")&&Strip.Tiers(new Prefs{Zoom=10})==(7,"Month")&&Strip.Tiers(new Prefs{Zoom=28})==(1,"Week"),"Year, quarter, month, week and day levels");
         Check(Strip.Weekend(friday.AddDays(1))&&Strip.Weekend(friday.AddDays(2))&&!Strip.Weekend(friday),"Weekend shading");
         Check(w.Chart.ColumnHeaderHeight==69&&w.Table.ColumnHeaderHeight==69,"Three header tiers aligned");
+        {
+            var specialLabels=new BarLabels("ID","Progress","Name","Start","Finish");
+            var labelled=J("Custom labels",1) with{Labels=specialLabels,Progress=45,Color="#17678A"};
+            w.Reset([J("Phase",1) with{Labels=BarLabels.Default with{Above="Name"}},labelled with{Level=1},J("Review",0) with{Labels=specialLabels}],null,true);
+            w.UpdateLayout();w.UpdateLayout();
+            Check(w.Table.RowHeight==w.Chart.RowHeight&&w.Chart.RowHeight>=w.Plan.Settings.Height+62,"Task labels keep rows aligned");
+            Check(w.Plan.Jobs[0].LabelsFor(w.Plan.Settings).Right==w.Plan.Settings.Right&&w.Plan.Jobs[1].LabelsFor(w.Plan.Settings).Right=="Name","Per-task style fallback");
+            Store.Write(db,w.Plan.Jobs,w.Plan.Settings);
+            Check(Store.Load(db).Jobs[1].Labels==specialLabels,"Five label positions survive save and reopen");
+            Capture("bar-labels");
+            w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);w.UpdateLayout();w.UpdateLayout();
+            Check(w.Table.RowHeight==w.Plan.Settings.RowSize,"Reset label spacing");
+        }
         {
             w.Reset([J("Group",1),J("Child",1) with{Level=1},J("B",2),J("C",1,"2SS+1")],null,true);
             w.Table.SelectedItems.Add(w.Table.Items[2]);
