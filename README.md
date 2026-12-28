@@ -320,3 +320,7 @@ Choose a second field and direction to break ties within each summary task. For 
 ## 1.0.43 · Correct date and number sorting
 
 Remaining days, late dates, costs, hours and variances now sort by their values in both sort fields. For example, 2 remaining days precede 12 in ascending order.
+
+## 1.0.44 · Find tasks with missing links
+
+Filter tasks without predecessors, without successors or without any dependencies. Links to tasks hidden by other filters still count.

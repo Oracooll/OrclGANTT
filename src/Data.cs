@@ -40,6 +40,9 @@ public record Query(string Status="All",string Field="Name",string Term="",strin
             _=>(From==null||r.Finish.Date>=From.Value.Date)&&(Through==null||r.Start.Date<=Through.Value.Date)});
         bool match(Row r)=>Period(r)&&
             Matches(r.Text(Field))&&(Status switch{
+            "No predecessors"=>!r.Summary&&r.Job.Edges.Length==0,
+            "No successors"=>!r.Summary&&r.Successors.Length==0,
+            "No dependencies"=>!r.Summary&&r.Job.Edges.Length==0&&r.Successors.Length==0,
             "Milestone"=>r.Job.Days==0,"Critical"=>r.Critical,"Complete"=>r.Job.Progress==100,
             "Incomplete"=>r.Job.Progress!=100,"In progress"=>r.Job.Progress is >0 and <100,
             "Delayed"=>r.Delayed,"Missed deadline"=>r.Missed,"Behind"=>r.State=="Behind","Overdue"=>r.State=="Overdue",_=>true});
@@ -197,7 +200,7 @@ public partial class MainWindow
     internal Form FilterForm(out Action apply)
     {
         var f=new Form(this,"Filter & sort");
-        var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline"]);
+        var state=f.Pick("Status",query.Status,["All","Incomplete","In progress","Complete","Milestone","Critical","Overdue","Behind","Delayed","Missed deadline","No predecessors","No successors","No dependencies"]);
         var field=f.Pick("Field",query.Field,["ID",..Fields.All]);var term=f.Text(L.T("Value","Стойност"),query.Term);
         var exact=f.Check(L.T("Exact match","Точно съвпадение"),query.Exact);
         var exclude=f.Check(L.T("Exclude matches","Изключи съвпаденията"),query.Exclude);
@@ -221,16 +224,17 @@ public partial class MainWindow
             (L.T("This month","Този месец"),()=>SetPeriod("This month")),
             (L.T("Clear dates","Изчисти датите"),()=>{from.SelectedDate=null;until.SelectedDate=null;}));
         var sort=f.Pick("Sort by",query.Sort,["ID",..Fields.All]);var desc=f.Check("Descending",query.Desc);
-        var then=f.Pick(L.T("Then by","След това по"),query.Then,["None","ID",..Fields.All]);
+        var noSort=L.T("No secondary sort","Без второ сортиране");
+        var then=f.Pick(L.T("Then by","След това по"),query.Then=="None"?noSort:query.Then,[noSort,"ID",..Fields.All]);
         var thenDesc=f.Check("Descending",query.ThenDesc);
         thenDesc.IsEnabled=query.Then!="None";
-        then.SelectionChanged+=(_,_)=>thenDesc.IsEnabled=(string)then.SelectedValue!="None";
+        then.SelectionChanged+=(_,_)=>thenDesc.IsEnabled=(string)then.SelectedValue!=noSort;
         f.Hint(L.T("Sort within each summary. Task IDs remain unchanged.","Сортирането е в рамките на всяка група. Номерата се запазват."));
         apply=()=>{
             var next=new Query((string)state.SelectedValue,(string)field.SelectedValue,term.Text,(string)sort.SelectedValue,desc.IsChecked==true,from.SelectedDate,until.SelectedDate);
             string by=(string)datesBy.SelectedValue;
             ApplyView(next with{Exact=exact.IsChecked==true,Exclude=exclude.IsChecked==true,
-                Then=(string)then.SelectedValue,ThenDesc=thenDesc.IsEnabled&&thenDesc.IsChecked==true,
+                Then=(string)then.SelectedValue==noSort?"None":(string)then.SelectedValue,ThenDesc=thenDesc.IsEnabled&&thenDesc.IsChecked==true,
                 DateField=by==overlap||next.From==null&&next.Through==null?"Overlap":by});
         };
         return f;

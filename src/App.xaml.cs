@@ -469,6 +469,18 @@ public partial class App:Application
                 var testRows=new[]{new Row(1,J("AA",2),friday,friday),new Row(2,J("AAA",12) with{Notes="X"},friday,friday)};
                 var exactDays=new Query(Field:"Days",Term:"2",From:friday,Sort:"Name",Desc:true){Exact=true};
                 var twoKeys=new Query(Sort:"Start"){Then="Days",ThenDesc=true};
+                var networkRows=Calendar.Calculate([J("First",1),J("Middle",1,"1"),J("End",0,"2"),J("Alone",1)]);
+                var isolated=new Query(Status:"No dependencies");
+                Check(isolated.Show(networkRows).Single().Id==4,"Isolated task");
+                Check((isolated with{Status="No successors"}).Show(networkRows).Select(r=>r.Id).SequenceEqual(new[]{3,4}),"Terminal tasks include milestone");
+                Check((isolated with{Status="No predecessors"}).Show(networkRows).Select(r=>r.Id).SequenceEqual(new[]{1,4}),"Starting tasks");
+                Check((isolated with{Term="Middle"}).Show(networkRows).Length==0,"Hidden neighbors remain linked");
+                Check((isolated with{From=friday.AddDays(4)}).Show(networkRows).Length==0,"Isolated filter respects period");
+                var isolatedTree=Calendar.Calculate([J("Group",1) with{Fold=true},J("Child",1) with{Level=1}]);
+                Check(isolated.Show(isolatedTree).Length==2&&(isolated with{Term="Group"}).Show(isolatedTree).Length==0,"Parents only shown as context");
+                w.ApplyView(isolated);
+                var isolatedForm=w.FilterForm(out var applyIsolated);applyIsolated();isolatedForm.Close();
+                Check(w.ChartTitle.ToolTip is TextBlock networkTip&&networkTip.Text.Contains(L.Tr("No dependencies")),"Dependency filter dialog roundtrip");
                 var january=new DateTime(2026,1,31);
                 var numericRows=new[]{
                     testRows[0] with{LateStart=january,LateFinish=january,ReferenceCost=2m,SlackMinutes=120,FreeMinutes=120,Job=testRows[0].Job with{Cost=4m,BaseStart=friday.AddDays(2)}},
