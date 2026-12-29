@@ -33,7 +33,7 @@ public partial class MainWindow
             "Двоен клик за промяна. Отрицателното отместване е изпреварване. Процентът е от продължителността на предшественика."));
         var grid=new DataGrid{Height=254,RowHeight=32,ColumnHeaderHeight=32,CanUserAddRows=false,CanUserDeleteRows=false,
             SelectionMode=DataGridSelectionMode.Single,AutoGenerateColumns=false,HeadersVisibility=DataGridHeadersVisibility.Column,
-            AlternatingRowBackground=Brushes.AliceBlue,HorizontalGridLinesBrush=Brushes.Gainsboro,VerticalGridLinesBrush=Brushes.Gainsboro};
+            AlternatingRowBackground=(Brush)FindResource("Stripe"),HorizontalGridLinesBrush=(Brush)FindResource("Rule"),VerticalGridLinesBrush=(Brush)FindResource("Rule")};
         Binding Edit(string path)=>new(path){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged};
         grid.Columns.Add(new DataGridComboBoxColumn{Header=L.T("Predecessor","Предшественик"),Width=318,
             ItemsSource=choices,DisplayMemberPath="Label",SelectedValuePath="Id",SelectedValueBinding=Edit("Id")});
@@ -71,7 +71,7 @@ public partial class MainWindow
         {
             int kind=Table.SelectedItems.Count==1&&line.Item is Row row?Relation(Table.SelectedItem as Row,row):0;
             if(kind==0)line.ClearValue(Control.BackgroundProperty);
-            else line.Background=kind<0?Brushes.PapayaWhip:Brushes.LightCyan;
+            else line.Background=Palette.Dark?Palette.BrushOf(kind<0?"#463B2B":"#143D42"):kind<0?Brushes.PapayaWhip:Brushes.LightCyan;
         }
         foreach(var pane in new[]{Table,Chart}){
             pane.LoadingRow+=(_,e)=>{visible.Add(e.Row);Paint(e.Row);};

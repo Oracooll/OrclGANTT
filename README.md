@@ -548,3 +548,7 @@ Choose a bracket, a thin line or a rounded bar for summaries in Bar styles. The 
 ## 1.0.100 · Searchable shortcut guide
 
 Press F1 or open Help and Shortcuts to search for keyboard commands and mouse gestures. Finish editing a cell before using task shortcuts.
+
+## 1.0.101 · Compact ribbon and themes
+
+The tabs share the title row. Use the theme button next to the window controls for Light, Dark or System. Ctrl+F1 collapses the ribbon and » lists every command on the current tab. New schedules use 28 px rows. Existing row settings are preserved. The theme is stored locally.

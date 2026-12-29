@@ -42,7 +42,7 @@ public partial class MainWindow
         panel.Children.Add(LabelOf((p.ReportTitle.Length>0?p.ReportTitle:L.Tr("My report"))+"   ·   "+rows.Length,18,true,Sea));
         void AddLine(string[] cells,Row? task)
         {
-            var line=new StackPanel{Orientation=Orientation.Horizontal,Background=task==null?Navy:panel.Children.Count%2==0?Ice:Brushes.White};
+            var line=new StackPanel{Orientation=Orientation.Horizontal,Background=task==null?BannerBrush:panel.Children.Count%2==0?Ice:Paper};
             for(int i=0;i<cells.Length;i++){
                 var cell=LabelOf(cells[i],13,task==null||task.Summary,task==null?Brushes.White:Navy);
                 cell.Width=p.ReportKeys[i] switch{"Name" or "Notes"=>225,"ID" or "WBS"=>62,_=>122};

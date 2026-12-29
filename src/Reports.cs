@@ -8,9 +8,11 @@ using System.Globalization;
 namespace OrclGANTT;
 public partial class MainWindow
 {
-    static readonly Brush Navy=new SolidColorBrush(Color.FromRgb(22,51,78));
-    static readonly Brush Sea=new SolidColorBrush(Color.FromRgb(5,119,104));
-    static readonly Brush Ice=new SolidColorBrush(Color.FromRgb(233,242,249));
+    static Brush Paper=>(Brush)Application.Current.FindResource("Surface");
+    static Brush Navy=>(Brush)Application.Current.FindResource("Ink");
+    static readonly Brush BannerBrush=new SolidColorBrush(Color.FromRgb(22,51,78));
+    static Brush Sea=>Palette.Dark?Brushes.Turquoise:Palette.BrushOf("#057768");
+    static Brush Ice=>(Brush)Application.Current.FindResource("Head");
     static TextBlock LabelOf(string text,int size=14,bool bold=false,Brush? color=null)=>new()
     {
         Text=text,FontSize=size,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
@@ -18,9 +20,9 @@ public partial class MainWindow
     };
     Window Report(string title,UIElement body,UIElement? toolbar=null)
     {
-        var w=new Window{Owner=this,Title="OrclGANTT   /   "+L.Tr(title),Width=Math.Min(1100,SystemParameters.WorkArea.Width*.93),Height=Math.Min(740,SystemParameters.WorkArea.Height*.88),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Brushes.White};
+        var w=new Window{Owner=this,Title="OrclGANTT   /   "+L.Tr(title),Width=Math.Min(1100,SystemParameters.WorkArea.Width*.93),Height=Math.Min(740,SystemParameters.WorkArea.Height*.88),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Paper};
         var dock=new DockPanel();w.Content=dock;
-        var banner=new DockPanel{Background=Navy,LastChildFill=true};
+        var banner=new DockPanel{Background=BannerBrush,LastChildFill=true};
         banner.Children.Add(LabelOf(L.Tr(title),20,true,Brushes.White));
         banner.Children.Add(new TextBlock{Text=L.Tr("As of")+"  "+(Plan.Settings.StatusDate??Plan.Settings.CurrentDate??DateTime.Today).ToString("dd.MM.yyyy"),TextAlignment=TextAlignment.Right,Margin=new Thickness(12),Foreground=Brushes.White});
         DockPanel.SetDock(banner,Dock.Top);dock.Children.Add(banner);
@@ -38,7 +40,7 @@ public partial class MainWindow
         var box=new StackPanel();
         box.Children.Add(LabelOf(r.Id+"   "+r.Job.Name,13,true));
         if(!compact)box.Children.Add(LabelOf($"{r.Start:dd.MM.yy} – {r.Finish:dd.MM.yy}   ·   {r.Percent}",12));
-        var b=new Border{Child=box,BorderThickness=new Thickness(4,0,0,0),BorderBrush=r.Missed?Brushes.Firebrick:r.Critical?Brushes.IndianRed:Sea,Background=Ice,Cursor=System.Windows.Input.Cursors.Hand,
+        var b=new Border{Child=box,BorderThickness=new Thickness(4,0,0,0),BorderBrush=r.Missed?(Palette.Dark?Brushes.LightSalmon:Brushes.Firebrick):r.Critical?Brushes.IndianRed:Sea,Background=Ice,Cursor=System.Windows.Input.Cursors.Hand,
             ToolTip=r.Job.Name+"  ·  "+L.Tr("Links")+"  "+r.Links,ClipToBounds=true};
         b.MouseLeftButtonUp+=(_,_)=>Jump(r,b);return b;
     }
@@ -98,7 +100,7 @@ public partial class MainWindow
                     var item=TaskCard(r,true);item.Margin=new Thickness(1);list.Children.Add(item);
                 }
                 box.Children.Add(new ScrollViewer{Height=count>35?64:82,Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-                grid.Children.Add(new Border{Child=box,BorderThickness=new Thickness(.5),BorderBrush=Brushes.LightSteelBlue,ToolTip=special?.Label,Background=special!=null||Strip.Weekend(day)?Ice:day==(Plan.Settings.CurrentDate??DateTime.Today)?Brushes.LightCyan:day.Month==month.Month?Brushes.White:Brushes.WhiteSmoke});
+                grid.Children.Add(new Border{Child=box,BorderThickness=new Thickness(.5),BorderBrush=Brushes.LightSteelBlue,ToolTip=special?.Label,Background=special!=null||Strip.Weekend(day)?Ice:day==(Plan.Settings.CurrentDate??DateTime.Today)?(Palette.Dark?Brushes.DarkSlateGray:Brushes.LightCyan):day.Month==month.Month?Paper:Ice});
             }
         }
         foreach(var n in new[]{-1,0,1})
@@ -160,16 +162,16 @@ public partial class MainWindow
         string[] fields=title=="Compare"?["Baseline start","Start","Baseline finish","Finish","Variance","Cost variance"]:["Start","Finish","Progress","Expected","Deadline","Fixed cost"];
         StackPanel Line(Row? row)
         {
-            var line=new StackPanel{Orientation=Orientation.Horizontal,Background=row==null?Navy:Brushes.White};
+            var line=new StackPanel{Orientation=Orientation.Horizontal,Background=row==null?BannerBrush:Paper};
             foreach(string k in new[]{"Name"}.Concat(fields))
             {
-                var label=LabelOf(row==null?Header(k):k=="Name"?row.Id+"   "+row.Job.Name:row.Text(k),13,row==null||k=="Name",row==null?Brushes.White:row.Missed&&k=="Deadline"?Brushes.Firebrick:Navy);
+                var label=LabelOf(row==null?Header(k):k=="Name"?row.Id+"   "+row.Job.Name:row.Text(k),13,row==null||k=="Name",row==null?Brushes.White:row.Missed&&k=="Deadline"?(Palette.Dark?Brushes.LightSalmon:Brushes.Firebrick):Navy);
                 label.Width=k=="Name"?242:106;line.Children.Add(label);
             }
             if(row!=null){line.Cursor=System.Windows.Input.Cursors.Hand;line.MouseLeftButtonUp+=(_,_)=>Jump(row,line);}
             return line;
         }
-        if(title=="Compare"&&!rows.Any(r=>r.Job.BaseStart!=null))panel.Children.Add(LabelOf(L.T("Set a baseline under Tracking to compare dates.","Запишете базов план в Отчитане за сравнение на датите."),14,true,Brushes.Firebrick));
+        if(title=="Compare"&&!rows.Any(r=>r.Job.BaseStart!=null))panel.Children.Add(LabelOf(L.T("Set a baseline under Tracking to compare dates.","Запишете базов план в Отчитане за сравнение на датите."),14,true,(Palette.Dark?Brushes.LightSalmon:Brushes.Firebrick)));
         panel.Children.Add(Line(null));
         foreach(var g in rows.GroupBy(r=>r.Text(field)))
         {

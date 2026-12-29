@@ -56,22 +56,22 @@ public partial class Strip
         double to=ViewWidth>0?Math.Min(ActualWidth,from+ViewWidth):ActualWidth;
         if(to<=from)return;
         double lower=head?h*2:0;
-        var grid=ColorOf(head?"#CDD9E5":s.GridColour);
+        var grid=ColorOf(Night&&(head||s.GridColour=="#CBD6E1")?"#3A4C60":head?"#CDD9E5":s.GridColour);
         bool separators=head||s.Grid&&s.CalendarLines;
         void Label(string value,double a,double b,int band)
         {
             a=Math.Max(from,a);b=Math.Min(to,b);
             if(b-a<16)return;
             var text=new FormattedText(value,culture,FlowDirection.LeftToRight,
-                new Typeface("Segoe UI Semibold"),band==0?12:11,ColorOf(band==0?"#FFFFFF":"#193D60"),dpi);
+                new Typeface("Segoe UI Semibold"),band==0?12:11,ColorOf(band==0?"#FFFFFF":Night?"#E2ECF6":"#193D60"),dpi);
             if(text.Width>b-a-1)return;
             dc.DrawText(text,new Point((a+b-text.Width)/2,(band+.5)*h-text.Height/2));
         }
         if(head)
         {
             dc.DrawRectangle(ColorOf("#315774"),null,new Rect(from,0,to-from,h));
-            dc.DrawRectangle(ColorOf("#DBE8F3"),null,new Rect(from,h,to-from,h));
-            dc.DrawRectangle(ColorOf("#F2F6FB"),null,new Rect(from,2*h,to-from,h));
+            dc.DrawRectangle(ColorOf(Night?"#2D4257":"#DBE8F3"),null,new Rect(from,h,to-from,h));
+            dc.DrawRectangle(ColorOf(Night?"#263748":"#F2F6FB"),null,new Rect(from,2*h,to-from,h));
             var d=Origin.AddDays(Math.Floor(from/Zoom));
             for(var year=new DateTime(d.Year,1,1);X(year)<to;year=year.AddYears(1)){
                 Label(year.ToString("yyyy"),X(year),X(year.AddYears(1)),0);

@@ -25,12 +25,13 @@ public partial class MainWindow
         if(p.Pane.IsMouseCaptured)p.Pane.ReleaseMouseCapture();
     }
 
-    void AttachPan(DataGrid pane,ScrollViewer view)
+    void AttachPan(DataGrid pane)
     {
         pane.PreviewMouseDown+=(_,e)=>{
             if(panning!=null){e.Handled=true;return;}
             if(e.ChangedButton!=MouseButton.Middle||busy||editing!=null||gesture!=null||
                e.LeftButton==MouseButtonState.Pressed||e.RightButton==MouseButtonState.Pressed)return;
+            var view=Find<ScrollViewer>(pane);if(view==null)return;
             var start=e.GetPosition(Sheet);
             if(!pane.CaptureMouse())return;
             panning=new(pane,view,start,view.HorizontalOffset,view.VerticalOffset);
@@ -67,40 +68,40 @@ public partial class MainWindow
         Deactivated+=(_,_)=>EndPan();
         PreviewKeyDown+=(_,e)=>{if(panning!=null&&e.Key==Key.Escape){EndPan();e.Handled=true;}};
         Scale.MouseLeftButtonDown+=(_,e)=>{if(e.ClickCount==2){e.Handled=true;Run(ScaleDialog);}};
-        Loaded+=(_,_)=>{
-            var left=Find<ScrollViewer>(Table)!;
+        AttachPan(Table);AttachPan(Chart);
+        Sheet.PreviewMouseWheel+=(_,e)=>{
+            if(panning!=null){e.Handled=true;return;}
+            if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)||e.Delta==0)return;
+            e.Handled=true;
             var right=Find<ScrollViewer>(Chart)!;
-            AttachPan(Table,left);
-            AttachPan(Chart,right);
-            Sheet.PreviewMouseWheel+=(_,e)=>{
-                if(panning!=null){e.Handled=true;return;}
-                if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)||e.Delta==0)return;
+            double x=e.GetPosition(Chart).X;
+            if(x<0||x>right.ViewportWidth)x=right.ViewportWidth/2;
+            Run(()=>WheelZoom(Math.Sign(e.Delta),x));
+        };
+        // Fluent themes can replace both template scroll viewers while the window stays open.
+        void Tie(DataGrid source,DataGrid other)
+        {
+            source.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler((_,e)=>{
+                if(e.OriginalSource is not ScrollViewer scroll||scroll!=Find<ScrollViewer>(source))return;
+                if(source==Chart&&(e.HorizontalChange!=0||e.ViewportWidthChange!=0||e.ExtentWidthChange!=0))HeaderViewport(scroll);
+                if(e.VerticalChange!=0&&Find<ScrollViewer>(other) is ScrollViewer target&&Math.Abs(scroll.VerticalOffset-target.VerticalOffset)>=.1)
+                    target.ScrollToVerticalOffset(scroll.VerticalOffset);
+            }),true);
+            source.PreviewMouseWheel+=(_,e)=>{
+                if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)||Find<ScrollViewer>(source) is not ScrollViewer scroll)return;
+                scroll.ScrollToHorizontalOffset(Math.Max(0,scroll.HorizontalOffset-e.Delta));
                 e.Handled=true;
-                double x=e.GetPosition(Chart).X;
-                if(x<0||x>right.ViewportWidth)x=right.ViewportWidth/2;
-                Run(()=>WheelZoom(Math.Sign(e.Delta),x));
             };
-            void Tie(ScrollViewer source,ScrollViewer other)
-            {
-                source.ScrollChanged+=(_,e)=>{
-                    if(e.OriginalSource!=source||e.VerticalChange==0||Math.Abs(source.VerticalOffset-other.VerticalOffset)<.1)return;
-                    other.ScrollToVerticalOffset(source.VerticalOffset);
-                };
-                source.PreviewMouseWheel+=(_,e)=>{
-                    if(!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))return;
-                    source.ScrollToHorizontalOffset(Math.Max(0,source.HorizontalOffset-e.Delta));
-                    e.Handled=true;
-                };
-            }
-            void HeaderViewport(){
-                Scale.ViewLeft=right.HorizontalOffset;
-                Scale.ViewWidth=right.ViewportWidth;
-                Scale.InvalidateVisual();
-            }
-            right.ScrollChanged+=(_,e)=>{if(e.HorizontalChange!=0||e.ViewportWidthChange!=0||e.ExtentWidthChange!=0)HeaderViewport();};
-            HeaderViewport();
-            Tie(left,right);Tie(right,left);
-            right.ScrollToHorizontalOffset(initialPosition);
+        }
+        void HeaderViewport(ScrollViewer right){
+            Scale.ViewLeft=right.HorizontalOffset;
+            Scale.ViewWidth=right.ViewportWidth;
+            Scale.InvalidateVisual();
+        }
+        Tie(Table,Chart);Tie(Chart,Table);
+        Loaded+=(_,_)=>{
+            var right=Find<ScrollViewer>(Chart)!;
+            HeaderViewport(right);right.ScrollToHorizontalOffset(initialPosition);
         };
         Divider.MouseDoubleClick+=(_,e)=>{
             LeftPane.Width=new GridLength(46,GridUnitType.Star);
@@ -171,7 +172,7 @@ public partial class MainWindow
             if(node is Strip strip){strip.InvalidateVisual();return;}
             for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);i++)Paint(System.Windows.Media.VisualTreeHelper.GetChild(node,i));
         }
-        Paint(Chart);Enable();
+        Paint(Chart);ShowZoom(zoom);Enable();
     }
     DateTime LastChartDate=>Strip.Origin.AddDays(Math.Max(0,Math.Floor(Timeline.Width.Value/Strip.Zoom)-1));
     internal void CenterDate(DateTime? date)

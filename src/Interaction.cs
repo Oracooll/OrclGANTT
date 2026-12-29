@@ -10,7 +10,8 @@ public partial class MainWindow
 {
     void Localize()
     {
-        VersionTag.Text=VersionText;
+        UpdateChrome();VersionTag.Text="v"+VersionText;
+        if(IsLoaded)AdaptCommands();
         Divider.ToolTip=L.T("Drag to resize panes. Double-click to reset.","Влачете за промяна на ширината. Двоен клик за възстановяване.");
         string[] labels=["File","Task","Project","Format","Data","View","Tracking","Reports","Help"];
         for(int i=0;i<labels.Length;i++)((TabItem)Tools.Items[i]).Header=L.Tr(labels[i]);
@@ -234,7 +235,7 @@ public partial class MainWindow
             var rule=new Binding{Converter=new StyleRule(Plan.Settings)};
             foreach(var (kind,format) in new[]{("Summary",Plan.Settings.SummaryText),("Milestone",Plan.Settings.MilestoneText),("Highlight",Plan.Settings.HighlightText)}){
                 var trigger=new DataTrigger{Binding=rule,Value=kind};
-                trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,(Brush)new BrushConverter().ConvertFromString(format.Colour)!));
+                trigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,Palette.Readable(format.Colour)));
                 if(format.Bold)trigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.SemiBold));
                 style.Triggers.Add(trigger);
             }

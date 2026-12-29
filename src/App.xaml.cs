@@ -21,6 +21,7 @@ public partial class App:Application
             return;
         }
         if(!e.Args.Contains("--audit")){
+            Palette.Start();
             try{if(!e.Args.Contains("--selected")&&OrclGANTT.MainWindow.Forward()){Shutdown();return;}}catch(Exception ex){MessageBox.Show(ex.Message);}
             var window=new MainWindow{history=new Recent(L.Home)};window.Show();window.EnableRecovery();return;
         }
@@ -346,6 +347,46 @@ public partial class App:Application
             }
         }
         Capture("empty");
+        {
+            Check(w.Tools.ActualHeight==74&&w.Table.RowHeight==28&&w.Chart.RowHeight==28,"Compact header and synchronized default rows");
+            Check(w.Tools.Items.Cast<TabItem>().All(tab=>System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(tab)),"All ribbon tabs accept clicks within caption");
+            Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(w.ThemeButton)&&!System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(w.Caption),"Theme control and draggable caption separated");
+            w.ToggleRibbon();w.UpdateLayout();Check(w.Tools.ActualHeight==36,"Collapse command strip");
+            w.ToggleRibbon();w.UpdateLayout();
+            Check(w.CommandsMenu().Items.OfType<MenuItem>().Any(item=>item.Header.ToString()=="100%"),"Overflow includes progress buttons");
+            Check(Palette.IsDark(Appearance.System,true)&&!Palette.IsDark(Appearance.System,false)&&!Palette.IsDark(Appearance.Light,true)&&Palette.IsDark(Appearance.Dark,false),"Three appearance modes");
+            var modePath=Path.Combine(dir,"theme-test.txt");
+            File.WriteAllText(modePath,"Unknown");Check(Palette.Load(modePath)==Appearance.System,"Theme fallback");
+            File.WriteAllText(modePath,"Dark");Check(Palette.Load(modePath)==Appearance.Dark,"Read saved dark mode");
+            w.Reset(OrclGANTT.MainWindow.Demo(),null,true);
+            w.Table.SelectedIndex=2;w.Table.SelectedItems.Add(w.Table.Items[4]);
+            var stateBeforeTheme=w.Plan.Current;
+            w.UpdateLayout();
+            var oldChart=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Chart)!;
+            oldChart.ScrollToHorizontalOffset(124);w.UpdateLayout();
+            double expectedX=oldChart.HorizontalOffset;
+            w.ChangeTheme(Appearance.Dark,false);w.UpdateLayout();
+            Check(Palette.Dark&&w.ThemeMenu().Items.OfType<MenuItem>().Single(m=>m.IsChecked).Header.ToString()=="Dark","Dark option checked");
+            Check(w.Table.SelectedItems.Count==2&&ReferenceEquals(w.Plan.Current,stateBeforeTheme),"Preserve selected tasks and project on theme change");
+            var darkTable=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!;
+            var darkChart=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Chart)!;
+            Check(Math.Abs(expectedX-darkChart.HorizontalOffset)<1,"Preserve chart offset on theme change");
+            darkTable.ScrollToVerticalOffset(121);w.UpdateLayout();w.UpdateLayout();
+            Check(darkTable.VerticalOffset>100&&Math.Abs(darkChart.VerticalOffset-darkTable.VerticalOffset)<1,"Dark scroll synchronization");
+            darkTable.ScrollToVerticalOffset(0);w.UpdateLayout();w.UpdateLayout();
+            Capture("compact-dark-en");
+            w.ChangeTheme(Appearance.Light,false);w.UpdateLayout();
+            Check(!Palette.Dark&&w.ThemeMenu().Items.Count==3,"Return to light mode");
+            var oldZoomLevel=w.ZoomSlider.Value;
+            w.ZoomSlider.Value++;
+            Check(w.Plan.Settings.Zoom==32&&w.ZoomLabel.Text=="114%"&&!w.Plan.CanUndo,"Zoom slider changes view without task history");
+            w.ZoomSlider.Value=oldZoomLevel;
+            Check(w.Plan.Settings.Zoom==28&&w.ZoomLabel.Text=="100%","Zoom slider restore");
+            var lightChart=OrclGANTT.MainWindow.Find<ScrollViewer>(w.Chart)!;
+            lightChart.ScrollToVerticalOffset(85);w.UpdateLayout();w.UpdateLayout();
+            Check(lightChart.VerticalOffset>70&&Math.Abs(OrclGANTT.MainWindow.Find<ScrollViewer>(w.Table)!.VerticalOffset-lightChart.VerticalOffset)<1,"Light scroll synchronization");
+            w.Reset([],null,true,Prefs.Fresh());w.UpdateLayout();
+        }
         var binaryVersion=typeof(App).Assembly.GetName().Version!.ToString(3);
         Check(binaryVersion==OrclGANTT.MainWindow.VersionText,"Binary and UI version "+binaryVersion);
         var beforeEmptyFit=w.Plan.Current;w.FitSchedule();
@@ -1132,7 +1173,7 @@ public partial class App:Application
         w.WheelZoom(-1,160);w.UpdateLayout();Check(Strip.Zoom==28&&!w.Plan.CanUndo,"Zoom keeps task history");
         Check(Strip.Tiers(new Prefs{Zoom=4})==(14,"Quarter")&&Strip.Tiers(new Prefs{Zoom=10})==(7,"Month")&&Strip.Tiers(new Prefs{Zoom=28})==(1,"Week"),"Year, quarter, month, week and day levels");
         Check(Strip.Weekend(friday.AddDays(1))&&Strip.Weekend(friday.AddDays(2))&&!Strip.Weekend(friday),"Weekend shading");
-        Check(w.Chart.ColumnHeaderHeight==69&&w.Table.ColumnHeaderHeight==69,"Three header tiers aligned");
+        Check(w.Chart.ColumnHeaderHeight==60&&w.Table.ColumnHeaderHeight==w.Chart.ColumnHeaderHeight&&w.Scale.Height==w.Chart.ColumnHeaderHeight,"Three compact header tiers aligned");
         {
             var specialLabels=new BarLabels("ID","Progress","Name","Start","Finish");
             var labelled=J("Custom labels",1) with{Labels=specialLabels,Progress=45,Color="#17678A"};
@@ -1345,16 +1386,18 @@ public partial class App:Application
             w.Table.UnselectAll();w.Table.SelectedItems.Add(w.Table.Items[0]);w.Table.SelectedItems.Add(w.Table.Items[1]);
             w.UpdateLayout();w.UpdateLayout();
             var multiPoint=BarPoint();
-            Check(w.PickTask(multiPoint,false)&&w.MovePointer(multiPoint+new Vector(0,98),false),"Drag selected bars");
-            w.ReleasePointer(multiPoint+new Vector(0,98));
+            var groupDrop=multiPoint+new Vector(0,w.Chart.RowHeight*2.25);
+            Check(w.PickTask(multiPoint,false)&&w.MovePointer(groupDrop,false),"Drag selected bars");
+            w.ReleasePointer(groupDrop);
             Check(w.Plan.Jobs[0].Name=="C"&&w.Plan.Jobs[1].Name=="A"&&w.Plan.Jobs[2].Name=="B","Drop adjacent bars as one block");
             w.Plan.Back(false);
             Check(!w.Plan.CanUndo&&w.Plan.Jobs[0].Name=="A","Single undo for selected bars");
             w.Reset([J("First",3),J("Second",2),J("Third",2)],null,true);w.UpdateLayout();w.UpdateLayout();
         }
         var startPoint=BarPoint();
-        Check(w.PickTask(startPoint,false)&&w.MovePointer(startPoint+new Vector(0,83),false),"Hit chart and preview vertical drag");
-        Capture("drop");w.ReleasePointer(startPoint+new Vector(0,83));
+        var singleDrop=startPoint+new Vector(0,w.Chart.RowHeight*2.25);
+        Check(w.PickTask(startPoint,false)&&w.MovePointer(singleDrop,false),"Hit chart and preview vertical drag");
+        Capture("drop");w.ReleasePointer(singleDrop);
         Check(w.Plan.Jobs[2].Name=="First","Bar drag reorders tasks");
         w.UpdateLayout();w.UpdateLayout();
         startPoint=BarPoint();
@@ -1733,6 +1776,9 @@ public partial class App:Application
         L.Bg=true;var bg=new MainWindow{Width=960,Height=680,ShowInTaskbar=false,Left=-10000,Top=-10000,WindowStartupLocation=WindowStartupLocation.Manual};
         bg.Show();bg.Reset(OrclGANTT.MainWindow.Example().Select((j,i)=>tracked[i] with{Name=j.Name}).ToArray(),null,true,new Prefs{Zoom=10,Left="ID",Above="Name",Right="None",Critical=true,StatusDate=demo[1].Earliest.AddDays(10)});
         Check(((TabItem)bg.Tools.Items[bg.Tools.Items.Count-1]).Header.ToString()==L.Tr("Help"),"BG Help is last");
+        Check(bg.ThemeMenu().Items.OfType<MenuItem>().Select(m=>m.Header.ToString()).SequenceEqual(["Светла","Тъмна","Система"]),"BG appearance menu");
+        bg.ChangeTheme(Appearance.Dark,false);DpiAudit(bg,"night-bg");
+        bg.ChangeTheme(Appearance.Light,false);DpiAudit(bg,"day-bg");
         bg.Tools.SelectedIndex=6;bg.Table.SelectedIndex=2;bg.UpdateLayout();var bmp=new RenderTargetBitmap(960,680,96,96,PixelFormats.Pbgra32);bmp.Render(bg);
         var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("bg.png"))enc.Save(stream);
         DpiAudit(bg,"bg-grid");

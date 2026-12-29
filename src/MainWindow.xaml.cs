@@ -20,7 +20,7 @@ public partial class MainWindow:Window
         InitializeComponent();DataContext=Plan;
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
-        BuildRibbon();
+        AttachChrome();BuildRibbon();
         Table.SelectionChanged+=(_,_)=>{if(!selectingChain){Enable();SelectionTip();}};
         Table.MouseDoubleClick+=DoubleClick;AttachPanes();SheetEvents();AttachLinkHighlight();
         Table.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,new System.Windows.Controls.Primitives.DragCompletedEventHandler((_,e)=>{
@@ -38,13 +38,16 @@ public partial class MainWindow:Window
         Group(Files,"Project",("New",0xE710,New),("Open",0xE8DA,Open),("Save",0xE74E,()=>Save(false)),("Save as",0xE792,()=>Save(true)));
         Group(Files,"Exchange",("Restore backup",0xE777,RestoreBackup),("Export XML",0xEDE1,Export));
         Group(Files,"Explore",("Recent projects",0xE823,RecentProjects),("Sample",0xE8A5,Sample));
+        Group(Tasks,"File",("QuickSave",0xE74E,()=>Save(false)),("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
         Group(Tasks,"Insert",("Add task",0xE710,()=>EditJob(1)),("Milestone",0xE734,()=>EditJob(0)));
         Group(Tasks,"Selection",("Edit",0xE70F,()=>EditJob(-1)),("Delete",0xE74D,Delete));
         Group(Tasks,"Progress",("Complete",0xE73E,Complete));
-        Group(Tasks,"History",("Undo",0xE7A7,()=>History(false)),("Redo",0xE7A6,()=>History(true)));
         Group(Views,"Timescale",("Hourly",0xE823,()=>{Configure(Plan.Settings with{ScaleMode="Hourly",Zoom=576,GroupDays=0,MiddleTier="Auto"});GoToTask();}),("Days",0xE787,()=>Zoom(28)),("Weeks",0xE8C0,()=>Zoom(10)),("4 weeks",0xE71F,()=>Zoom(4)),("Fit schedule",0xE9A6,FitSchedule));
         Group(Views,"Navigate",("Fit selection",0xE8A3,FitSelection),("Go to ID",0xE71B,GoToId),("Go to date",0xE787,GoToDate),("Go to task",0xE72A,GoToTask),("Project start",0xE892,()=>Scroll(0)));
         Group(Tasks,"Outline",("Indent",0xE72A,()=>Indent(1)),("Outdent",0xE72B,()=>Indent(-1)),("Fold",0xE70D,Fold));
+        Group(Tasks,"Dependencies",("QuickLink",0xE71B,()=>SetLinks(true)),("QuickUnlink",0xE711,()=>SetLinks(false)));
+        Group(Tasks,"Progress",new[]{0,25,50,75,100}.Select(p=>(p+"%",0,(Action)(()=>QuickProgress(p)))).ToArray());
+        Group(Tasks,"Data",("QuickFilter",0xE71C,FilterDialog),("QuickFind",0xE721,FindTask));
         Group(Projects,"Schedule",("Project information",0xE946,OptionsDialog),("BG holidays",0xE787,HolidayDialog),("Calendar",0xE787,WorkCalendar),("Critical path",0xE945,()=>Configure(Plan.Settings with{Critical=!Plan.Settings.Critical})));
         Group(Projects,"Baseline",("Set baseline",0xE74E,()=>Baseline(false)),("Copy baseline",0xE8C8,()=>{var f=CopyBaselineForm(out var save);f.ShowForm(save);}),("Clear baseline",0xE75C,()=>Baseline(true)));
         Group(Projects,"Dependencies",("Link",0xE71B,()=>SetLinks(true)),("Unlink",0xE711,()=>SetLinks(false)));
@@ -68,22 +71,33 @@ public partial class MainWindow:Window
     }
     void Group(Panel host,string title,params (string Name,int Glyph,Action Action)[] items)
     {
-        var box=new StackPanel();
         var line=new StackPanel{Orientation=Orientation.Horizontal};
-        box.Children.Add(line);
         foreach(var item in items)
         {
-            var icon=new TextBlock{Text=char.ConvertFromUtf32(item.Glyph),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=21,Foreground=StripColor(item.Name),HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,5)};
-            var content=new StackPanel();content.Children.Add(icon);
-            content.Children.Add(new TextBlock{Text=L.Tr(item.Name),HorizontalAlignment=HorizontalAlignment.Center});
-            var b=new Button{Content=content,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(5,6,5,5),MinWidth=61,Margin=new Thickness(1)};
+            string key=item.Name switch{"QuickSave"=>"Save","QuickLink"=>"Link","QuickUnlink"=>"Unlink","QuickFilter"=>"Filter & sort","QuickFind"=>"Find",_=>item.Name};
+            var content=new StackPanel{Orientation=Orientation.Horizontal};
+            if(item.Glyph!=0){
+                var icon=new TextBlock{Text=char.ConvertFromUtf32(item.Glyph),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=15,VerticalAlignment=VerticalAlignment.Center};
+                if(key is "Delete" or "Milestone")icon.Foreground=key=="Delete"?Brushes.IndianRed:Brushes.DarkOrange;
+                content.Children.Add(icon);
+            }
+            if(key is not ("Complete" or "Fold")){
+                var label=new TextBlock{Text=L.Tr(key),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(item.Glyph==0?0:5,0,0,0)};
+                if(host==Tasks&&item.Glyph!=0){
+                    label.Tag=key switch{"Save" or "Undo" or "Redo" or "Delete"=>1260,"Indent" or "Outdent" or "Link" or "Unlink"=>1550,"Filter & sort" or "Find"=>1060,_=>0};
+                    label.Visibility=Width>=(int)label.Tag?Visibility.Visible:Visibility.Collapsed;
+                }
+                content.Children.Add(label);
+            }
+            var b=new Button{Content=content,Style=(Style)FindResource("CommandKey"),Height=33,ToolTip=L.Tr(key)};
+            ToolTipService.SetShowOnDisabled(b,true);
             System.Windows.Automation.AutomationProperties.SetName(b,item.Name);
             b.Click+=(_,_)=>Run(item.Action);line.Children.Add(b);buttons[item.Name]=b;
         }
-        box.Children.Add(new TextBlock{Text=L.Tr(title),HorizontalAlignment=HorizontalAlignment.Center,Foreground=Brushes.SlateGray,FontSize=11,Margin=new Thickness(0,4,0,0)});
-        host.Children.Add(new Border{Child=box,BorderThickness=new Thickness(0,0,1,0),BorderBrush=Brushes.Gainsboro,Padding=new Thickness(9,0,9,0),VerticalAlignment=VerticalAlignment.Center});
+        var divider=new Border{Child=line,BorderThickness=new Thickness(0,0,1,0),Padding=new Thickness(3,0,3,0),VerticalAlignment=VerticalAlignment.Center};
+        divider.SetResourceReference(Border.BorderBrushProperty,"Rule");
+        host.Children.Add(divider);
     }
-    static Brush StripColor(string name)=>name switch {"Delete"=>Brushes.IndianRed,"Milestone"=>Brushes.DarkOrange,"Complete" or "Add task"=>Brushes.Teal,_=>Brushes.SteelBlue};
     void Enable()
     {
         foreach(string name in new[]{"Edit","Delete","Complete","Go to task"})buttons[name].IsEnabled=Index>=0;
@@ -122,9 +136,13 @@ public partial class MainWindow:Window
             if(BlockEnd(SelectedIndices())<0)buttons["Move up"].IsEnabled=buttons["Move down"].IsEnabled=false;
         }
         buttons["Details"].IsEnabled=Table.SelectedItems.Count==1&&Index>=0&&Index<Plan.Rows.Length&&!Plan.Rows[Index].Summary;
-        foreach(var b in buttons.Values)b.Opacity=b.IsEnabled?1:.45;
+        buttons["QuickLink"].IsEnabled=buttons["Link"].IsEnabled;
+        buttons["QuickUnlink"].IsEnabled=buttons["Unlink"].IsEnabled;
+        bool finished=Selection().Any(r=>!r.Summary&&r.Job.ActualFinish!=null);
+        foreach(int percent in new[]{0,25,50,75,100})
+            buttons[percent+"%"].IsEnabled=buttons["Complete"].IsEnabled&&(!finished||percent==100);
         foreach(var (key,on) in new[]{("Critical path",Plan.Settings.Critical),("Show links",Plan.Settings.Links),("Show baseline",Plan.Settings.Baseline),("English",!L.Bg),("Български",L.Bg),("Hourly",Plan.Settings.ScaleMode=="Hourly"),("Days",Strip.Zoom==28),("Weeks",Strip.Zoom==10),("4 weeks",Strip.Zoom==4)})
-            buttons[key].Background=on?Brushes.AliceBlue:Brushes.Transparent;
+            buttons[key].Background=on?(Brush)FindResource("Hover"):Brushes.Transparent;
     }
     internal void JumpBoundary(bool last)
     {
@@ -153,7 +171,7 @@ public partial class MainWindow:Window
         var list=new ListBox{Height=Math.Min(440,SystemParameters.WorkArea.Height*.54)};
         f.Add(list);
         string[] lines=[
-            "F1    "+L.Tr("Shortcuts"),
+            "F1    "+L.Tr("Shortcuts"),"Ctrl+F1    "+L.T("Collapse or expand ribbon","Свий или разгъни лентата"),
             "F5    "+L.T("Show the selected task on the chart","Покажи избраната задача на диаграмата"),
             "Ctrl+G    "+L.Tr("Go to ID"),
             "Ctrl+Home / Ctrl+End    "+L.T("First / last visible task","Първа / последна видима задача"),
@@ -187,6 +205,7 @@ public partial class MainWindow:Window
     }
     void KeyDownHandler(object sender,KeyEventArgs e)
     {
+        if(e.Key==Key.F1&&Keyboard.Modifiers==ModifierKeys.Control){ToggleRibbon();e.Handled=true;return;}
         if(e.Key==Key.F1&&Keyboard.Modifiers==ModifierKeys.None&&!busy&&editing==null){
             e.Handled=true;Run(ShowShortcuts);return;
         }
@@ -347,7 +366,8 @@ public partial class MainWindow:Window
             s.RowLines?(vertical?DataGridGridLinesVisibility.All:DataGridGridLinesVisibility.Horizontal):
             vertical?DataGridGridLinesVisibility.Vertical:DataGridGridLinesVisibility.None;
         Table.GridLinesVisibility=Lines(s.ColumnLines);Chart.GridLinesVisibility=Lines(s.CalendarLines);
-        var lineBrush=(Brush)new BrushConverter().ConvertFromString(s.GridColour)!;
+        ShowZoom(s.Zoom);
+        var lineBrush=Palette.Dark&&s.GridColour=="#CBD6E1"?(Brush)FindResource("Rule"):Palette.BrushOf(s.GridColour);
         Table.HorizontalGridLinesBrush=Table.VerticalGridLinesBrush=Chart.HorizontalGridLinesBrush=Chart.VerticalGridLinesBrush=lineBrush;
         Timeline.Width=width;Scale.Width=width;Scale.InvalidateVisual();
         SetupColumns();
@@ -360,7 +380,7 @@ public partial class MainWindow:Window
         Legend.Inlines.Clear();
         void Mark(string symbol,string label,string colour)
         {
-            Legend.Inlines.Add(new System.Windows.Documents.Run("     "+symbol+" "){Foreground=(Brush)new BrushConverter().ConvertFromString(colour)!});
+            Legend.Inlines.Add(new System.Windows.Documents.Run("     "+symbol+" "){Foreground=Palette.Readable(colour)});
             Legend.Inlines.Add(L.Tr(label));
         }
         Mark("▰","Bar",s.Bar);
@@ -374,6 +394,7 @@ public partial class MainWindow:Window
         if(s.StatusDate!=null)CalendarTag.Text=L.Tr("As of")+"  "+s.StatusDate.Value.ToString("dd.MM.yyyy");
         else if(s.AllDays)CalendarTag.Text=L.Tr("Calendar days");
         else CalendarTag.Text=L.T("WORKDAYS  ","РАБОТНИ ДНИ  ")+string.Join(" ",s.Week.Select((c,n)=>c=='1'?(n+1).ToString():"·"));
+        CalendarTag.ToolTip=CalendarTag.Text;VersionTag.ToolTip=CalendarTag.Text;
         UpdateCaption();Enable();
     }
     internal void Zoom(int n){Configure(Plan.Settings with{Zoom=n,ScaleMode="Auto",GroupDays=0,MiddleTier="Auto"});GoToTask();}

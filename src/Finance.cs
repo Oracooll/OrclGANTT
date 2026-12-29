@@ -30,7 +30,7 @@ public partial class MainWindow
             string N(decimal? n)=>n?.ToString("N2")??"—";
             string[] cells=m==null?[L.Tr("Name"),L.Tr("Budget"),"PV","EV","AC","CV","SV","CPI","SPI","EAC"]:
                 [name,N(m.Budget),N(m.Planned),N(m.Earned),N(m.Actual),N(m.Earned-m.Actual),N(m.Earned-m.Planned),N(m.Cpi),N(m.Spi),N(m.Forecast)];
-            var line=new StackPanel{Orientation=Orientation.Horizontal,Background=row==null?Ice:Brushes.White};
+            var line=new StackPanel{Orientation=Orientation.Horizontal,Background=row==null?Ice:Paper};
             for(int i=0;i<cells.Length;i++){
                 var cell=LabelOf(cells[i],13,row==null,i==0?Sea:Navy);cell.Width=i==0?162:76;
                 if(i>0)cell.TextAlignment=TextAlignment.Right;

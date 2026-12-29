@@ -102,8 +102,8 @@ public record Prefs
         return highlight?"Highlight":row.TextKind;
     }
     internal TaskTextStyle? RowStyle(Row row)=>StyleKey(row) switch{"Summary"=>SummaryText,"Milestone"=>MilestoneText,"Highlight"=>HighlightText,_=>null};
-    public int Height {get;init;}=18;
-    public int RowSize {get;init;}=38;
+    public int Height {get;init;}=14;
+    public int RowSize {get;init;}=28;
     public int Zoom {get;init;}=28;
     public string Shape {get;init;}="Rounded";
     public string MilestoneShape {get;init;}="Diamond";

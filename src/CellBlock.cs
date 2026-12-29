@@ -110,7 +110,7 @@ public partial class MainWindow
         var form=new Form(this,"Paste cells"){Width=Math.Min(780,SystemParameters.WorkArea.Width*.92)};
         form.Hint(L.T($"Preview of {changes.Count} cells in visible order. Empty cells are skipped. Dependent dates may change.",
             $"Преглед на {changes.Count} клетки в показания ред. Празните клетки се пропускат. Датите на зависимите задачи може да се променят."));
-        var table=new DataGrid{Height=320,RowHeight=30,ColumnHeaderHeight=32,CanUserResizeRows=false,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal,HorizontalGridLinesBrush=System.Windows.Media.Brushes.Gainsboro,AlternatingRowBackground=System.Windows.Media.Brushes.AliceBlue,IsReadOnly=true,AutoGenerateColumns=false,CanUserAddRows=false,HeadersVisibility=DataGridHeadersVisibility.Column};
+        var table=new DataGrid{Height=320,RowHeight=30,ColumnHeaderHeight=32,CanUserResizeRows=false,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal,HorizontalGridLinesBrush=(System.Windows.Media.Brush)FindResource("Rule"),AlternatingRowBackground=(System.Windows.Media.Brush)FindResource("Stripe"),IsReadOnly=true,AutoGenerateColumns=false,CanUserAddRows=false,HeadersVisibility=DataGridHeadersVisibility.Column};
         void Column(string name,string path,double width)=>table.Columns.Add(new DataGridTextColumn{Header=name,Binding=new System.Windows.Data.Binding(path),Width=width,MinWidth=50});
         double part=Math.Max(160,(form.Width-290)/2);
         Column("#","Id",56);Column(L.T("Field","Поле"),"Field",156);

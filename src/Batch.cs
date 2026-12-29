@@ -53,7 +53,7 @@ public partial class MainWindow
         panel.Children.Add(LabelOf(L.T("Review these tasks. Select a row to locate it on the chart.","Прегледайте задачите. Изберете ред за показване на диаграмата.")));
         foreach(var x in warnings)
         {
-            var line=new StackPanel{Background=panel.Children.Count%2==0?Ice:Brushes.White,Cursor=System.Windows.Input.Cursors.Hand};
+            var line=new StackPanel{Background=panel.Children.Count%2==0?Ice:Paper,Cursor=System.Windows.Input.Cursors.Hand};
             line.Children.Add(LabelOf(x.Task.Wbs+"    "+x.Task.Job.Name,14,true));
             line.Children.Add(LabelOf(x.Notes,13,false,Sea));
             line.MouseLeftButtonUp+=(_,_)=>Jump(x.Task,line);

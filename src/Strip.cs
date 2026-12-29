@@ -223,10 +223,18 @@ public partial class Strip:FrameworkElement
         Cursor=hit?(resize?Cursors.SizeWE:Cursors.SizeAll):Cursors.Arrow;
     }
     internal double PrintOffset {get;init;}
-    internal void Paint(DrawingContext dc)=>OnRender(dc);
+    bool printing;
+    bool Night=>!printing&&Palette.Dark;
+    internal void Paint(DrawingContext dc)
+    {
+        printing=true;
+        try{OnRender(dc);}finally{printing=false;}
+    }
     protected override void OnRender(DrawingContext dc)
     {
-        var s=Settings;var ink=ColorOf("#213E5B");var culture=CultureInfo.GetCultureInfo(L.Bg?"bg-BG":"en-GB");
+        var s=Settings;
+        if(Night)s=s with{Arrow=s.Arrow=="#536B87"?"#A4BFD4":s.Arrow,Summary=s.Summary=="#203957"?"#BCD7ED":s.Summary};
+        var ink=ColorOf(Night?"#E2ECF6":"#213E5B");var culture=CultureInfo.GetCultureInfo(L.Bg?"bg-BG":"en-GB");
         var typeface=new Typeface("Segoe UI Semibold");
         var dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
         void Label(string text,double x,double y,int align=0,Brush? color=null,double width=230,bool mask=false)
@@ -235,7 +243,7 @@ public partial class Strip:FrameworkElement
             var ft=new FormattedText(text.Replace('\n',' ').Replace('\r',' '),culture,FlowDirection.LeftToRight,typeface,11,color??ink,dpi);
             double w=Math.Min(width,ft.WidthIncludingTrailingWhitespace+2);
             ft.MaxTextWidth=w;ft.MaxLineCount=1;ft.Trimming=TextTrimming.CharacterEllipsis;
-            if(mask)dc.DrawRoundedRectangle(ColorOf("#EFFFFFFF"),null,new Rect(x-w*align/2-1,y-8,w+2,16),2,2);
+            if(mask)dc.DrawRoundedRectangle(ColorOf(Night?"#EF18222E":"#EFFFFFFF"),null,new Rect(x-w*align/2-1,y-8,w+2,16),2,2);
             dc.DrawText(ft,new Point(x-w*align/2,y-8));
         }
         PaintCalendar(dc,culture,dpi);
@@ -324,7 +332,7 @@ public partial class Strip:FrameworkElement
             foreach(var pause in r.Breaks)
             {
                 double x=X(pause.From),to=X(pause.To)+(r.ClockStart==null?Zoom:0);
-                dc.DrawRectangle(Brushes.White,null,new Rect(x,mid-h/2-1,to-x,h+2));
+                dc.DrawRectangle(Night?ColorOf("#18222E"):Brushes.White,null,new Rect(x,mid-h/2-1,to-x,h+2));
                 dc.DrawLine(new Pen(fill,2){DashStyle=DashStyles.Dot},new(x,mid),new(to,mid));
             }
             if(r.Breaks.Length>0){width=X(r.Breaks[0].From)-left;center=left+width/2;}

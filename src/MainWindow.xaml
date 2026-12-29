@@ -1,53 +1,92 @@
 <Window x:Class="OrclGANTT.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:OrclGANTT"
-Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Foreground="#173451" Background="#F4F7FA" UseLayoutRounding="True">
-<DockPanel>
-<Border DockPanel.Dock="Top" Background="#12304D" Padding="18,9"><DockPanel>
-<TextBlock Foreground="White" FontSize="18" FontWeight="SemiBold"><Run Foreground="#5AE2C4">▰ </Run> OrclGANTT   <Run x:Name="VersionTag" FontSize="12"/></TextBlock>
-<TextBlock x:Name="CalendarTag" DockPanel.Dock="Right" FontSize="11" Foreground="#B4CCDF" VerticalAlignment="Center"/>
-<TextBlock x:Name="Caption" Foreground="White" TextAlignment="Center" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-</DockPanel></Border>
-<TabControl x:Name="Tools" DockPanel.Dock="Top" Height="143" BorderThickness="0,1" BorderBrush="#DAE3EC" SelectedIndex="1" Background="White">
-<TabItem Header="File"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Files" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Task"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tasks" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Project"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Projects" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Format"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Formats" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Data"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="DataPanel" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="View"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Views" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Tracking"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tracking" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Reports"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Reports" Orientation="Horizontal"/></ScrollViewer></TabItem>
-<TabItem Header="Help"><ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="HelpBar" Orientation="Horizontal"/></ScrollViewer></TabItem>
-</TabControl>
-<Border DockPanel.Dock="Bottom" Background="#12304D" Padding="14,7"><DockPanel>
-<TextBlock DockPanel.Dock="Right" Foreground="#D7E6F2" x:Name="Tip"/>
-<TextBlock x:Name="Status" Foreground="White"/>
-</DockPanel></Border>
-<DockPanel DockPanel.Dock="Top" Margin="16,12">
-<TextBlock x:Name="ChartTitle" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
-<Button x:Name="ClearFilter" Visibility="Collapsed" Click="ClearFilterClick" Margin="9,0,9,0" Padding="6,1" MinWidth="0" Foreground="#006E60"/>
-<TextBlock x:Name="Legend" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+Title="OrclGANTT" Width="1340" Height="790" MinWidth="960" MinHeight="540" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource Ink}" Background="{DynamicResource Surface}" UseLayoutRounding="True">
+<WindowChrome.WindowChrome>
+<WindowChrome CaptionHeight="35" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+</WindowChrome.WindowChrome>
+<DockPanel x:Name="Frame">
+<TabControl x:Name="Tools" DockPanel.Dock="Top" SelectedIndex="1" Background="{DynamicResource Surface}" Height="74">
+<TabControl.Tag>
+<DockPanel LastChildFill="True" TextElement.Foreground="White">
+<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+<Button x:Name="ThemeButton" Style="{StaticResource ChromeKey}" Width="Auto" Click="ChooseTheme">
+<StackPanel Orientation="Horizontal"><TextBlock x:Name="ThemeGlyph" VerticalAlignment="Center"/><TextBlock x:Name="ThemeLabel" FontFamily="Segoe UI" Margin="6,0,2,0" VerticalAlignment="Center"/></StackPanel>
+</Button>
+<Button x:Name="MinButton" Style="{StaticResource ChromeKey}" Click="MinimizeClick" Content="&#xE921;"/>
+<Button x:Name="MaxButton" Style="{StaticResource ChromeKey}" Click="MaximizeClick" Content="&#xE922;"/>
+<Button x:Name="CloseButton" Style="{StaticResource ChromeKey}" Click="CloseClick" Content="&#xE8BB;" Tag="Close"/>
+</StackPanel>
+<TextBlock x:Name="Caption" Foreground="#DAE7F2" FontSize="12" Margin="8,0" TextAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
 </DockPanel>
+</TabControl.Tag>
+<TabControl.Template>
+<ControlTemplate TargetType="TabControl">
+<Grid ClipToBounds="True">
+<Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+<DockPanel Background="#092943">
+<TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15" Foreground="White" Margin="12,0,14,0"><Run Foreground="#43DEBF">▰</Run>  OrclGANTT</TextBlock>
+<StackPanel IsItemsHost="True" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once" WindowChrome.IsHitTestVisibleInChrome="True"/>
+<ContentPresenter Content="{TemplateBinding Tag}"/>
+</DockPanel>
+<Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" ClipToBounds="True" WindowChrome.IsHitTestVisibleInChrome="True">
+<DockPanel>
+<Button DockPanel.Dock="Right" Click="OverflowClick" ToolTip="{DynamicResource MoreLabel}" Style="{StaticResource CommandKey}" Content="»" FontSize="19" Width="34"/>
+<ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+</DockPanel>
+</Border>
+</Grid>
+</ControlTemplate>
+</TabControl.Template>
+<TabItem Header="File"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Files" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Task"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tasks" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Project"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Projects" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Format"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Formats" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Data"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="DataPanel" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="View"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Views" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Tracking"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Tracking" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Reports"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="Reports" Orientation="Horizontal"/></ScrollViewer></TabItem>
+<TabItem Header="Help"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="HelpBar" Orientation="Horizontal"/></ScrollViewer></TabItem>
+</TabControl>
+<Border DockPanel.Dock="Bottom" Background="{DynamicResource Head}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Height="29" Padding="9,0">
+<DockPanel TextElement.FontSize="12">
+<StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+<Button Style="{StaticResource CommandKey}" Content="−" Click="LessZoom" FontSize="16" Width="28"/>
+<Slider x:Name="ZoomSlider" VerticalAlignment="Center" Width="86" Minimum="0" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderChanged"/>
+<TextBlock x:Name="ZoomLabel" VerticalAlignment="Center" TextAlignment="Center" MinWidth="44"/>
+<Button Style="{StaticResource CommandKey}" Content="+" Click="MoreZoom" FontSize="16" Width="28"/>
+</StackPanel>
+<TextBlock x:Name="VersionTag" VerticalAlignment="Center" Margin="0,0,12,0"/>
+<TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="340" ToolTip="{Binding Text,ElementName=Tip}"/>
+<TextBlock x:Name="Tip" Visibility="Collapsed"/>
+<TextBlock x:Name="CalendarTag" Visibility="Collapsed"/>
+<TextBlock x:Name="ChartTitle" VerticalAlignment="Center" Visibility="{Binding Visibility,ElementName=ClearFilter}" Margin="12,0,0,0" MaxWidth="230" TextTrimming="CharacterEllipsis"/>
+<Button x:Name="ClearFilter" Visibility="Collapsed" Click="ClearFilterClick" Margin="6,1" Padding="5,0" MinWidth="0"/>
+<TextBlock x:Name="Legend" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+</DockPanel></Border>
 <Grid x:Name="Sheet" ClipToBounds="True"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LeftPane" Width="46*" MinWidth="250"/><ColumnDefinition Width="6"/><ColumnDefinition x:Name="RightPane" Width="54*" MinWidth="220"/></Grid.ColumnDefinitions>
 <Grid.Resources>
-<SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#D6E8FF"/>
-<SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#113453"/>
-<SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#E2EEFE"/>
-<Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EAF0F7"/><Setter Property="Foreground" Value="#36506D"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="6,0"/><Setter Property="BorderBrush" Value="#D6DFEB"/><Setter Property="BorderThickness" Value="0,0,1,1"/></Style>
+<SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="{DynamicResource SelectColor}"/>
+<SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="{DynamicResource TextColor}"/>
+<SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="{DynamicResource SelectColor}"/>
+<Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{DynamicResource Head}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="6,0"/><Setter Property="BorderBrush" Value="{DynamicResource Rule}"/><Setter Property="BorderThickness" Value="0,0,1,1"/></Style>
 <Style TargetType="DataGridCell"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-<Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#00816E"/><Setter Property="Foreground" Value="#173451"/></Trigger></Style.Triggers></Style>
+<Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+<Style.Triggers>
+<Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Trigger>
+<Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="BorderBrush" Value="#009981"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Trigger></Style.Triggers></Style>
 <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
 </Grid.Resources>
-<DataGrid x:Name="Table" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Visible" ScrollViewer.VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="All" HorizontalGridLinesBrush="#CBD6E1" VerticalGridLinesBrush="#CBD6E1" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="69" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
+<DataGrid x:Name="Table" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Visible" ScrollViewer.VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="All" HorizontalGridLinesBrush="#CBD6E1" VerticalGridLinesBrush="#CBD6E1" BorderThickness="0" Background="{DynamicResource Surface}" RowBackground="{DynamicResource Surface}" RowHeight="28" ColumnHeaderHeight="60" AlternatingRowBackground="{DynamicResource Stripe}" Foreground="{DynamicResource Ink}">
 </DataGrid>
-<GridSplitter x:Name="Divider" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#94ADBD" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
-<DataGrid x:Name="Chart" Grid.Column="2" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Visible" ScrollViewer.VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="All" HorizontalGridLinesBrush="#CBD6E1" VerticalGridLinesBrush="#CBD6E1" BorderThickness="0" Background="White" RowHeight="36" ColumnHeaderHeight="69" AlternatingRowBackground="#F9FBFE" Foreground="#183350">
+<GridSplitter x:Name="Divider" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource DividerBrush}" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+<DataGrid x:Name="Chart" Grid.Column="2" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Visible" ScrollViewer.VerticalScrollBarVisibility="Visible" AutoGenerateColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserResizeColumns="True" CanUserSortColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Extended" ClipboardCopyMode="None" FrozenColumnCount="0" HeadersVisibility="Column" GridLinesVisibility="All" HorizontalGridLinesBrush="#CBD6E1" VerticalGridLinesBrush="#CBD6E1" BorderThickness="0" Background="{DynamicResource Surface}" RowBackground="{DynamicResource Surface}" RowHeight="28" ColumnHeaderHeight="60" AlternatingRowBackground="{DynamicResource Stripe}" Foreground="{DynamicResource Ink}">
 <DataGrid.Columns>
 <DataGridTemplateColumn x:Name="Timeline" CanUserResize="False" MaxWidth="2000000">
-<DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="#EAF0F7"/><Setter Property="BorderThickness" Value="0"/></Style></DataGridTemplateColumn.HeaderStyle><DataGridTemplateColumn.Header><local:Strip x:Name="Scale" Height="69"/></DataGridTemplateColumn.Header>
+<DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader"><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="{DynamicResource Head}"/><Setter Property="BorderThickness" Value="0"/></Style></DataGridTemplateColumn.HeaderStyle><DataGridTemplateColumn.Header><local:Strip x:Name="Scale" Height="60"/></DataGridTemplateColumn.Header>
 <DataGridTemplateColumn.CellTemplate><DataTemplate><local:Strip Item="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
 </DataGridTemplateColumn>
 </DataGrid.Columns></DataGrid>
 <Border Grid.ColumnSpan="3" x:Name="Guide" IsHitTestVisible="False" Visibility="Collapsed" Height="3" VerticalAlignment="Top" Background="#00816E"/>
 <Border Grid.ColumnSpan="3" x:Name="DragBadge" IsHitTestVisible="False" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#14344D" CornerRadius="4" Padding="10,6" MaxWidth="225">
 <TextBlock x:Name="DragText" Foreground="White" TextTrimming="CharacterEllipsis"/></Border>
-<TextBox x:Name="Editor" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Left" VerticalContentAlignment="Center" Padding="5,0" BorderThickness="2" BorderBrush="#00816E" Background="White"/>
+<TextBox x:Name="Editor" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Left" VerticalContentAlignment="Center" Padding="5,0" BorderThickness="2" BorderBrush="#00816E"/>
 </Grid></DockPanel></Window>

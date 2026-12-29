@@ -330,13 +330,20 @@ public class Form:Window
     readonly StackPanel body=new(){Margin=new Thickness(18,10,18,14)};
     public Form(Window owner,string title)
     {
+        SetResourceReference(BackgroundProperty,"Surface");
+        SetResourceReference(ForegroundProperty,"Ink");
         Owner=owner;Title=L.Tr(title);Width=490;SizeToContent=SizeToContent.Height;MaxHeight=SystemParameters.WorkArea.Height*.94;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     }
     public void Add(UIElement el)=>body.Children.Add(el);
-    public void Hint(string text)=>body.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,6),Foreground=System.Windows.Media.Brushes.SlateGray});
+    public void Hint(string text)=>body.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,6),Foreground=Palette.Dark?Palette.BrushOf("#B6C7DC"):System.Windows.Media.Brushes.SlateGray});
     public T Field<T>(string label,T input) where T:Control
     {
+        if(Palette.Dark&&input is TextBox or ComboBox or DatePicker){
+            input.SetResourceReference(BackgroundProperty,"Head");
+            input.SetResourceReference(ForegroundProperty,"Ink");
+            input.SetResourceReference(BorderBrushProperty,"DividerBrush");
+        }
         var line=new DockPanel{Margin=new Thickness(0,4,0,3)};
         line.Children.Add(new TextBlock{Text=L.Tr(label),Width=175,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
         if(input is DatePicker picker&&L.Bg)
@@ -360,7 +367,7 @@ public class Form:Window
     }
     public void ShowForm(Action apply)
     {
-        var message=new TextBlock{TextWrapping=TextWrapping.Wrap,Foreground=System.Windows.Media.Brushes.Firebrick};body.Children.Add(message);
+        var message=new TextBlock{TextWrapping=TextWrapping.Wrap,Foreground=Palette.Dark?System.Windows.Media.Brushes.LightSalmon:System.Windows.Media.Brushes.Firebrick};body.Children.Add(message);
         var cancel=new Button{Content=L.Tr("Cancel"),IsCancel=true};var ok=new Button{Content=L.Tr("Apply"),IsDefault=true};
         var line=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
         line.Children.Add(cancel);line.Children.Add(ok);body.Children.Add(line);
